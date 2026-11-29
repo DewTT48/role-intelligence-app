@@ -709,7 +709,7 @@
       input.placeholder = full ? 'ครบ ' + max + ' อีเมลแล้ว' : 'name@company.com';
     }
     function add() {
-      var v = input.value.trim().toLowerCase();
+      var v = input.value.replace(/[;,\s]+/g, '').toLowerCase();   // a pasted "name@x.co;" must not keep the ;
       msg.textContent = '';
       if (!v) return;
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) { msg.textContent = 'รูปแบบอีเมลไม่ถูกต้อง'; return; }
