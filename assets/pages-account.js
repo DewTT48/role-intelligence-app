@@ -121,43 +121,107 @@
         empty: 'ยังไม่ได้กำหนด ตอนนี้ AI คิด Leadership ให้แต่ละตำแหน่งแยกกัน',
         hint: 'เช่น สอนงานลูกน้อง ตัดสินใจเร็ว เป็นตัวอย่างที่ดี', example: 'พัฒนาทีม (Developing People)' }
     };
+    // Section 1 has its own save; typing in it without saving shows "ยังไม่ได้บันทึก", and the last card saves it before moving on.
+    var dirty = false;
+    var unsaved = h('span.unsaved', { hidden: true, text: 'ยังไม่ได้บันทึก' });
+    function markDirty() { if (dirty) return; dirty = true; unsaved.hidden = false; drawFinish(); }
+    /** Saves section 1. → promise of true (saved), false (stay here: a duplicate taxpayer id to read). Errors show in msg. */
+    function saveCompany() {
+      var payload = { name: name.value, business_type: type.value, main_goal: goal.value, jd_lang: jdLang.value };
+      if (billFilled()) payload.billing = bill.value();
+      return api.call('org.update', payload).then(function (r) {
+        app.setMe(r.me);
+        dirty = false; unsaved.hidden = true;
+        if (r.bonus) ui.toast('ได้ +' + r.bonus + ' เครดิต ขอบคุณที่กรอกข้อมูลบริษัท');
+        else ui.toast('บันทึกแล้ว');
+        if (r.me.org.billing) { org = r.me.org; editingBill = false; drawBill(); }
+        ui.mount(msg, null);
+        drawSet('core'); drawSet('leadership');   // their "+1 credit" notes depend on the taxpayer id just saved
+        drawFinish();
+        if (r.me.org.bonus && r.me.org.bonus.duplicate && !B.duplicate) {   // just found out: say so here instead of moving on
+          B = r.me.org.bonus; ui.mount(topNote, dupNote()); drawSet('core'); drawSet('leadership');
+          topNote.scrollIntoView({ behavior: 'smooth', block: 'center' }); return false;
+        }
+        return true;
+      }, function (e) {
+        ui.mount(msg, ui.note('err', ui.errorText(e)));
+        companyCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        throw e;
+      });
+    }
     var save = ui.button('primary', 'บันทึก', function () {
       ui.busy(save, 'กำลังบันทึก…', function () {
-        var payload = { name: name.value, business_type: type.value, main_goal: goal.value, jd_lang: jdLang.value };
-        if (billFilled()) payload.billing = bill.value();
-        return api.call('org.update', payload).then(function (r) {
-          app.setMe(r.me);
-          if (r.bonus) ui.toast('ได้ +' + r.bonus + ' เครดิต ขอบคุณที่กรอกข้อมูลบริษัท');
-          else ui.toast('บันทึกแล้ว');
-          if (r.me.org.billing) { org = r.me.org; editingBill = false; drawBill(); }
-          if (r.me.org.bonus && r.me.org.bonus.duplicate && !B.duplicate) {   // just found out: say so here instead of moving on
-            B = r.me.org.bonus; ui.mount(topNote, dupNote()); drawSet('core'); drawSet('leadership');
-            topNote.scrollIntoView({ behavior: 'smooth', block: 'center' }); return;
-          }
-          if ((r.me.org.core || []).length) { app.go('#quest'); return; }
-          ui.mount(msg, null);
-          drawSet('core'); drawSet('leadership');   // their "+1 credit" notes depend on the taxpayer id just saved
-          sets.core.box.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        });
-      }).catch(function (e) { ui.mount(msg, ui.note('err', ui.errorText(e))); });
+        return saveCompany().then(function (ok) { if (ok) goNext('company'); });
+      }).catch(function () { /* shown in msg */ });
     });
+    var companyCard = h('section.card.narrow', { id: 'company-info', oninput: markDirty, onchange: markDirty },
+      h('h2', { text: '1. ข้อมูลบริษัท' }),
+      h('p', { text: 'ข้อมูลนี้ช่วยให้ AI เขียนหมวด "ความเชื่อมโยงกับธุรกิจ" ได้ตรงกับบริษัท ชื่อบริษัทจะไม่ถูกส่งให้ AI' }),
+      topNote,
+      h('label.field', { for: 'org-name' }, 'ชื่อบริษัท (แสดงบนเอกสาร)', name),
+      h('label.field', { for: 'org-type' }, 'ธุรกิจทำอะไร', type),
+      h('label.field', { for: 'org-goal' }, 'เป้าหมายหลักปีนี้', goal),
+      h('label.field', { for: 'org-lang' }, 'ภาษาเริ่มต้นของ JD ใหม่ (เปลี่ยนได้ทีละตำแหน่งในหน้าสร้าง JD)', jdLang),
+      bill ? h('h3.sub-head', { text: 'ข้อมูลสำหรับออกใบกำกับภาษี' }) : null,
+      bill ? h('p.small.muted', { text: 'ใช้ออกใบกำกับภาษีเมื่อซื้อเครดิต ไม่ต้องกรอกซ้ำ · เครดิตฟรีจากข้อมูลบริษัทและ Competency ให้ 1 ครั้งต่อเลขผู้เสียภาษี' }) : null,
+      billBox,
+      msg,
+      h('div.row.end', {}, unsaved, save));
+
+    // ---------------- 4. start making JDs: what is done, one button to move on ----------------
+    var finish = h('section.card.narrow.finish-card', { id: 'start-jd' });
+    function stepDone(k) {
+      var o = app.me.org;
+      if (k === 'company') return !dirty && !!o.complete && !!o.billing;
+      return (o[k] || []).length > 0;
+    }
+    function stepBonus(k) {
+      var b = app.me.org.bonus || {};
+      if (b.duplicate || (b.paid && b.paid[k])) return 0;
+      return k === 'company' ? 2 : 1;
+    }
+    var STEPS = [{ k: 'company', label: 'ข้อมูลบริษัท' }, { k: 'core', label: 'Core Competency' }, { k: 'leadership', label: 'Leadership Competency' }];
+    function boxOf(k) { return k === 'company' ? companyCard : k === 'core' ? sets.core.box : sets.leadership.box; }
+    /** After saving step k: scroll to the next step not done yet, or to the last card. */
+    function goNext(k) {
+      var i = STEPS.map(function (s) { return s.k; }).indexOf(k);
+      var next = STEPS.slice(i + 1).concat(STEPS.slice(0, i)).filter(function (s) { return !stepDone(s.k); })[0];
+      (next ? boxOf(next.k) : finish).scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    function drawFinish() {
+      var left = STEPS.filter(function (s) { return !stepDone(s.k); });
+      var credits = left.reduce(function (n, s) { return n + stepBonus(s.k); }, 0);
+      var go = ui.button('primary', app.me.onboarding && app.me.onboarding.steps && app.me.onboarding.steps.firstJd ? 'สร้าง JD ใหม่' : 'สร้าง JD แรก', function () {
+        if (!dirty) { app.go('#quest'); return; }
+        ui.busy(go, 'กำลังบันทึกข้อมูลบริษัท…', function () {
+          return saveCompany().then(function (ok) { if (ok) app.go('#quest'); });
+        }).catch(function () { /* shown in section 1 */ });
+      });
+      ui.mount(finish, [
+        h('h2', { text: '4. เริ่มสร้าง JD' }),
+        h('ul.finish-list', {}, STEPS.map(function (s) {
+          var done = stepDone(s.k), b = stepBonus(s.k);
+          var label = s.k === 'company' && dirty ? s.label + ' (ยังไม่ได้บันทึก)' : s.label;
+          return h(done ? 'li.done' : 'li', {}, h('span.tick', { text: done ? '✓' : '○' }),
+            done ? h('span', { text: label })
+              : h('a', { href: '#company', text: label, onclick: function (e) { e.preventDefault(); boxOf(s.k).scrollIntoView({ behavior: 'smooth', block: 'start' }); } }),
+            !done && b ? h('span.small.muted', { text: ' +' + b + ' เครดิต' }) : null);
+        })),
+        left.length
+          ? h('p.small.muted', { text: 'ข้อที่ยังไม่ทำ ข้ามไปก่อนได้ กลับมาทำทีหลังก็' + (credits ? 'ยังได้เครดิต ' + credits + ' เครดิตเหมือนเดิม' : 'ได้') +
+              (dirty ? ' · ข้อมูลบริษัทที่กรอกไว้ ระบบจะบันทึกให้ก่อนไปต่อ' : '') })
+          : h('p.small.muted', { text: 'ครบแล้ว JD ทุกฉบับจะใช้ข้อมูลและ Competency ชุดนี้' }),
+        h('div.row.end', {}, go)
+      ]);
+    }
     ui.mount(view, [
       ui.pageHead('ใช้กับทุก JD ของบริษัท', 'ข้อมูลบริษัท'),
-      h('section.card.narrow', {},
-        h('h2', { text: '1. ข้อมูลบริษัท' }),
-        h('p', { text: 'ข้อมูลนี้ช่วยให้ AI เขียนหมวด "ความเชื่อมโยงกับธุรกิจ" ได้ตรงกับบริษัท ชื่อบริษัทจะไม่ถูกส่งให้ AI' }),
-        topNote,
-        h('label.field', { for: 'org-name' }, 'ชื่อบริษัท (แสดงบนเอกสาร)', name),
-        h('label.field', { for: 'org-type' }, 'ธุรกิจทำอะไร', type),
-        h('label.field', { for: 'org-goal' }, 'เป้าหมายหลักปีนี้', goal),
-        h('label.field', { for: 'org-lang' }, 'ภาษาเริ่มต้นของ JD ใหม่ (เปลี่ยนได้ทีละตำแหน่งในหน้าสร้าง JD)', jdLang),
-        bill ? h('h3.sub-head', { text: 'ข้อมูลสำหรับออกใบกำกับภาษี' }) : null,
-        bill ? h('p.small.muted', { text: 'ใช้ออกใบกำกับภาษีเมื่อซื้อเครดิต ไม่ต้องกรอกซ้ำ · เครดิตฟรีจากข้อมูลบริษัทและ Competency ให้ 1 ครั้งต่อเลขผู้เสียภาษี' }) : null,
-        billBox,
-        msg,
-        h('div.row.end', {}, org.complete ? null : ui.button('ghost', 'ข้ามไปก่อน', function () { app.go('#quest'); }), save)),
-      sets.core.box, sets.leadership.box
+      companyCard,
+      sets.core.box, sets.leadership.box, finish
     ]);
+    // leaving the page (closing the tab) with section 1 unsaved
+    window.onbeforeunload = function (e) { if (dirty && document.body.contains(companyCard)) { e.preventDefault(); e.returnValue = ''; return ''; } };
+    drawFinish();
     drawSet('core');
     drawSet('leadership');
     var target = location.hash.indexOf('leadership') >= 0 ? sets.leadership.box : location.hash.indexOf('core') >= 0 ? sets.core.box : null;
@@ -316,6 +380,8 @@
             app.setMe(res.me);
             ui.toast(res.bonus ? 'บันทึกแล้ว ได้ +' + res.bonus + ' เครดิต' : 'บันทึกแล้ว');
             drawSet(kind);
+            drawFinish();
+            goNext(kind);
           });
         }).catch(function (e) { ui.mount(saveMsg, ui.note('err', ui.errorText(e))); });
       }

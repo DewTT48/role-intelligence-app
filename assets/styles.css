@@ -393,6 +393,12 @@ h1 { font-size: 32px; }
 
 /* codes, versions, duplicate */
 .row-tight { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.unsaved { align-self: center; font-size: 13px; font-weight: 600; color: #B42318; }
+.finish-card { border-left: 6px solid #2E9D5B; }
+.finish-list { list-style: none; padding: 0; margin: 0 0 8px; display: grid; gap: 6px; }
+.finish-list li { display: flex; gap: 8px; align-items: baseline; }
+.finish-list .tick { width: 1.2em; font-weight: 700; color: var(--muted); }
+.finish-list li.done .tick { color: #2E9D5B; }
 .ref-no { font-family: var(--font-mono); font-size: 11px; color: var(--muted, #888); }
 .code-tag { font-family: var(--font-mono); font-size: 12px; letter-spacing: .04em; color: var(--blue); background: var(--blue-soft); padding: 2px 8px; border-radius: 4px; }
 .changed-tag { margin-left: 10px; font-family: var(--font); font-size: 12px; font-weight: 600; color: var(--pink-ink); background: var(--pink-soft);
