@@ -149,10 +149,10 @@
   }
 
   // ======================= admin home: tabs =======================
-  var TABS = [['overview', 'ภาพรวม'], ['cost', 'ค่า AI'], ['customers', 'ลูกค้าและเครดิต'], ['payments', 'การชำระเงิน'], ['followup', 'ผู้ใช้ใหม่ที่ยังไม่เริ่ม'], ['queue', 'คิวเข้าใช้'], ['inquiries', 'คำขอองค์กร'], ['ai', 'ตั้งค่า AI']];
+  var TABS = [['overview', 'ภาพรวม'], ['cost', 'ค่า AI'], ['customers', 'ลูกค้าและเครดิต'], ['payments', 'การชำระเงิน'], ['followup', 'ผู้ใช้ใหม่ที่ยังไม่เริ่ม'], ['queue', 'คิวเข้าใช้'], ['inquiries', 'คำขอองค์กร'], ['feedback', 'ความเห็นผู้ใช้'], ['ai', 'ตั้งค่า AI']];
   var KIND_LABEL = { 'new': 'สร้างใหม่', upgrade: 'อัปเกรดจากระดับก่อน', rewrite: 'เขียนใหม่ทั้งฉบับ' };
   var FUNNEL_LABEL = { signup: 'สมัคร', company: 'กรอกข้อมูลบริษัท', firstJd: 'สร้าง JD แรก', paid: 'ซื้อเครดิต' };
-  var ACTION_LABEL = { signup_bonus: 'เครดิตฟรีเมื่อสมัคร', company_profile_bonus: 'โบนัสข้อมูลบริษัท', core_competency_bonus: 'โบนัส Core Competency',
+  var ACTION_LABEL = { feedback_bonus: 'ขอบคุณที่ตอบแบบสอบถาม', signup_bonus: 'เครดิตฟรีเมื่อสมัคร', company_profile_bonus: 'โบนัสข้อมูลบริษัท', core_competency_bonus: 'โบนัส Core Competency',
     leadership_competency_bonus: 'โบนัส Leadership Competency', admin_grant: 'ผู้ดูแลเพิ่มให้', admin_deduct: 'ผู้ดูแลหักออก', purchase: 'ซื้อเครดิต',
     refund: 'คืนเครดิต', jd_silver: 'สร้าง Role Profile', jd_gold: 'สร้าง Role Blueprint', jd_bronze: 'สร้าง Role Brief', jd_duplicate: 'ทำซ้ำทั้งฉบับ',
     ai_edit_item: 'AI แก้ทีละข้อ', ai_edit_section: 'AI แก้ทั้งหมวด', jd_translate: 'เปลี่ยนภาษา JD', expire: 'เครดิตหมดอายุ', account_deleted: 'ลบบัญชี (ยกเลิกเครดิตที่เหลือ)' };
@@ -219,7 +219,7 @@
         return h('a' + (t[0] === tab ? '.on' : ''), { href: '#admin/' + t[0], text: t[1], 'aria-current': t[0] === tab ? 'page' : null });
       })),
       body]);
-    ({ overview: overviewTab, cost: costTab, customers: customersTab, payments: paymentsTab, followup: followupTab, queue: queueTab, inquiries: inquiriesTab, ai: aiSettings })[tab](body);
+    ({ overview: overviewTab, cost: costTab, customers: customersTab, payments: paymentsTab, followup: followupTab, queue: queueTab, inquiries: inquiriesTab, feedback: feedbackTab, ai: aiSettings })[tab](body);
   };
   window.pages['ai-settings'] = function (view) { window.pages.admin(view, 'ai'); };
 
@@ -310,6 +310,37 @@
     }
     ui.mount(out, h('p.muted', { text: 'กำลังโหลด…' }));
     api.call('admin.inquiries').then(draw, function (e) { ui.mount(out, ui.note('err', ui.errorText(e))); });
+  }
+
+  // ---------------- ความเห็นผู้ใช้ (UserFeedback.js) ----------------
+  function feedbackTab(el) {
+    var out = h('div.stack');
+    ui.mount(el, out);
+    var SEC = { responsibilities: 'หน้าที่หลัก', outputs: 'ผลงานที่ต้องได้', kpi: 'ตัวชี้วัด', qualifications: 'คุณสมบัติ', competency: 'Competency',
+      scope: 'ขอบเขตงานและอำนาจ', purpose: 'วัตถุประสงค์', other: 'หมวดอื่น', none: 'ไม่ต้องแก้' };
+    var USE = { none: 'ไม่ให้ใช้', anon: 'ใช้ได้ ไม่ระบุชื่อ', named: 'ใช้ได้ พร้อมชื่อบริษัท' };
+    function draw(d) {
+      var secs = Object.keys(d.sections).sort(function (a, b) { return d.sections[b] - d.sections[a]; });
+      var rows = d.rows.map(function (r) {
+        return h('tr', {},
+          h('td.small', { text: when(r.created_at) }),
+          h('td', {}, h('div', { text: r.email }), r.org ? h('div.small.muted', { text: r.org }) : null, h('div.small.muted', { text: r.position })),
+          h('td', {}, h('strong', { text: '★'.repeat(r.rating) + '☆'.repeat(5 - r.rating) }), h('div.small', { text: 'แนะนำ ' + r.nps + '/10' })),
+          h('td.small', { text: r.sections.map(function (k) { return SEC[k] || k; }).join(', ') }),
+          h('td.small', { text: r.comment }),
+          h('td.small', { text: USE[r.use] || r.use }));
+      });
+      ui.mount(out, [
+        ui.note('info', 'แบบสอบถามหลัง Role Profile / Blueprint ฉบับแรก ถามครั้งเดียวต่อบริษัท ตอบแล้วได้ 2 เครดิต (1 ครั้งต่อเลขผู้เสียภาษี) · ให้ 1–2 ดาว ระบบส่งอีเมลแจ้งคุณทันที'),
+        h('div.stats', {},
+          stat('ตอบแล้ว', num(d.answered) + ' บริษัท', 'กดไม่ตอบ ' + num(d.dismissed)),
+          stat('คะแนนเฉลี่ย', d.avgRating === null ? '–' : d.avgRating + ' / 5', 'ใช้งานได้จริงแค่ไหน', d.avgRating !== null && d.avgRating < 3 ? 'pink' : null),
+          stat('NPS', d.nps === null ? '–' : String(d.nps), '% แนะนำ (9–10) ลบ % ไม่แนะนำ (0–6)'),
+          stat('หมวดที่ต้องแก้บ่อย', secs.length ? (SEC[secs[0]] || secs[0]) : '–', secs.slice(0, 4).map(function (k) { return (SEC[k] || k) + ' ' + d.sections[k]; }).join(' · '))),
+        d.rows.length ? table(['เมื่อ', 'ผู้ใช้ / ตำแหน่ง', 'คะแนน', 'ต้องแก้', 'อยากให้ปรับ', 'ใช้ประชาสัมพันธ์'], rows) : h('p.muted', { text: 'ยังไม่มีคนตอบ' })]);
+    }
+    ui.mount(out, h('p.muted', { text: 'กำลังโหลด…' }));
+    api.call('admin.feedback').then(draw, function (e) { ui.mount(out, ui.note('err', ui.errorText(e))); });
   }
 
   // ---------------- ภาพรวม ----------------

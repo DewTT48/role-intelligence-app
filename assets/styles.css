@@ -707,3 +707,15 @@ html.poster .lang-opt.on { background: var(--indigo); border-color: var(--indigo
 /* company page: tax-invoice block inside section 1; admin: taxpayer id under the company name */
 .sub-head { margin: 14px 0 0; font-size: 1.02rem; padding-top: 14px; border-top: 1px solid var(--line, #e5e7eb); }
 .tax-line { margin-top: 6px; display: grid; gap: 4px; }
+
+/* feedback survey card at the end of a Role Profile / Blueprint (pages-jd.js feedbackCard) */
+.card.fb-card, html.poster .card.fb-card { border-left: 6px solid #FF4FA3; }
+.fb-card h2 { margin-bottom: 6px; }
+.fb-q { display: grid; gap: 8px; margin: 14px 0; }
+.fb-picks { display: flex; flex-wrap: wrap; gap: 8px; }
+.fb-pick { font: inherit; font-size: 14px; padding: 6px 12px; border: 1px solid #c9ccd2; border-radius: 4px; background: #fff; cursor: pointer; }
+.fb-pick.on { background: var(--pink, #FF4FA3); border-color: #080808; color: #080808; font-weight: 700; }
+.fb-picks.stars .fb-pick { color: #b07a00; letter-spacing: 1px; }
+.fb-picks.stars .fb-pick.on { color: #080808; }
+.fb-picks.nps .fb-pick { min-width: 40px; text-align: center; }
+.fb-card .fb-q > strong { color: #080808; font-size: 15px; font-weight: 700; }   /* question 4 sits in a label.field, keep it like the others */

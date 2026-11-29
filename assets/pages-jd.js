@@ -475,6 +475,7 @@
           'คำตอบที่ใช้เขียนหมวด ' + changed.map(function (k) { return '"' + (titleOf[k] || k) + '"'; }).join(', ') +
           ' เปลี่ยนไปหลังจากเขียนหมวดแล้ว หมวดเดิมยังไม่เปลี่ยน ถ้าอยากให้ตรงกับคำตอบใหม่ กด "เขียนใหม่จากคำตอบล่าสุด" ที่หมวดนั้น') : null,
         v.latest ? nextPanel() : null,
+        feedbackSlot(),
         v.tier === 'bronze' ? ui.note('info', 'นี่คือ Role Brief สำหรับดูบนจอ ดาวน์โหลดไฟล์ Word ได้ตั้งแต่ Role Profile') : null,
         coreNudge(),
         qualityBox,
@@ -489,6 +490,72 @@
           jd.omitted && jd.omitted.length ? h('p.muted.small', { text: D.omitted + jd.omitted.map(function (o) { return o.title; }).join(', ') }) : null),
         bar
       ]);
+
+      // ---- one short survey per company after its first Role Profile / Blueprint (backend UserFeedback.js) ----
+      // Sits under "ทำอะไรต่อได้". Not right after the JD is written (nothing to judge yet): it shows once the JD is
+      // 10+ minutes old (they came back to it) or right after they download the Word file.
+      function feedbackSlot() {
+        var slot = h('div', { id: 'fb-slot' });
+        var fresh = Date.now() - new Date(v.created_at).getTime() < 10 * 60 * 1000;
+        window.__riShowFeedback = function () { if (document.body.contains(slot) && !slot.firstChild) { var c = feedbackCard(); if (c) ui.mount(slot, c); } };
+        if (!fresh) { var c = feedbackCard(); if (c) slot.appendChild(c); }
+        return slot;
+      }
+      function feedbackCard() {
+        var fb = app.me.org.feedback || {};
+        if (!fb.ask || !v.latest || (v.tier !== 'silver' && v.tier !== 'gold')) return null;
+        var bs = app.me.org.bonus || {};
+        var reward = bs.duplicate ? '' : bs.hasTaxId ? ' · รับ 2 เครดิตฟรี' : ' · รับ 2 เครดิตฟรี (เข้าเมื่อกรอกเลขผู้เสียภาษี)';
+        var card = h('section.card.fb-card', { id: 'feedback', 'aria-labelledby': 'fb-h' });
+        var st = { rating: 0, nps: null, sections: [], use: 'none' };
+        function closed() {
+          ui.mount(card, [h('h2', { id: 'fb-h', text: 'JD ฉบับนี้เป็นอย่างไรบ้าง' + reward }),
+            h('p', { text: 'ตอบ 5 ข้อสั้น ๆ ราว 1 นาที ความเห็นของคุณช่วยให้เราปรับระบบช่วง Beta ได้ตรงจุด · ถามครั้งเดียวต่อบริษัท' }),
+            h('div.row', {}, ui.button('primary', 'ตอบแบบสอบถาม', open),
+              ui.button('ghost', 'ไม่ตอบ', function () {
+                api.call('feedback.dismiss', {}).then(function (r) { app.setMe(r.me); card.remove(); }, function (e) { ui.toast(ui.errorText(e), 'err'); });
+              }))]);
+        }
+        function picks(list, isOn, onPick, cls) {
+          return h('div.fb-picks' + (cls || ''), { role: 'group' }, list.map(function (it) {
+            return h('button.fb-pick' + (isOn(it.v) ? '.on' : ''), { type: 'button', 'aria-pressed': String(isOn(it.v)), text: it.t, onclick: function () { onPick(it.v); open(); } });
+          }));
+        }
+        var comment = h('textarea', { id: 'fb-comment', rows: '3', maxlength: '1500', placeholder: 'เช่น อยากให้ตัวชี้วัดมีตัวเลขเป้าหมายตั้งต้น' });
+        var msg = h('div');
+        var SEC = [['responsibilities', 'หน้าที่หลัก'], ['outputs', 'ผลงานที่ต้องได้'], ['kpi', 'ตัวชี้วัด'], ['qualifications', 'คุณสมบัติ'],
+          ['competency', 'Competency'], ['scope', 'ขอบเขตงานและอำนาจ'], ['purpose', 'วัตถุประสงค์'], ['other', 'หมวดอื่น'], ['none', 'ไม่ต้องแก้']];
+        function open() {
+          var keep = comment.value;
+          ui.mount(card, [h('h2', { id: 'fb-h', text: 'JD ฉบับนี้เป็นอย่างไรบ้าง' + reward }),
+            h('div.fb-q', {}, h('strong', { text: '1. ใช้งานได้จริงแค่ไหน' }),
+              picks([1, 2, 3, 4, 5].map(function (n) { return { v: n, t: '★'.repeat(n) }; }), function (n) { return st.rating === n; }, function (n) { st.rating = n; }, '.stars')),
+            h('div.fb-q', {}, h('strong', { text: '2. ต้องแก้มากที่สุดหมวดไหน (เลือกได้หลายข้อ)' }),
+              picks(SEC.map(function (s) { return { v: s[0], t: s[1] }; }), function (k) { return st.sections.indexOf(k) >= 0; }, function (k) {
+                if (k === 'none') st.sections = st.sections.indexOf('none') >= 0 ? [] : ['none'];
+                else { st.sections = st.sections.filter(function (x) { return x !== 'none'; }); var i = st.sections.indexOf(k); if (i >= 0) st.sections.splice(i, 1); else st.sections.push(k); }
+              })),
+            h('div.fb-q', {}, h('strong', { text: '3. จะแนะนำให้ HR คนอื่นใช้ไหม (0 = ไม่แนะนำเลย · 10 = แนะนำแน่นอน)' }),
+              picks([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(function (n) { return { v: n, t: String(n) }; }), function (n) { return st.nps === n; }, function (n) { st.nps = n; }, '.nps')),
+            h('label.field.fb-q', { for: 'fb-comment' }, h('strong', { text: '4. อยากให้ปรับอะไรมากที่สุด' }), comment),
+            h('div.fb-q', {}, h('strong', { text: '5. ให้เรานำความเห็นนี้ไปใช้ประชาสัมพันธ์ได้ไหม (ไม่บังคับ)' }),
+              picks([{ v: 'none', t: 'ไม่ใช้' }, { v: 'anon', t: 'ใช้ได้ ไม่ระบุชื่อบริษัท' }, { v: 'named', t: 'ใช้ได้ พร้อมชื่อบริษัท' }], function (k) { return st.use === k; }, function (k) { st.use = k; })),
+            msg,
+            h('div.row', {}, sendBtn, ui.button('ghost', 'ไว้ทีหลัง', closed))]);
+          comment.value = keep;
+        }
+        var sendBtn = ui.button('primary', 'ส่งความเห็น', function () {
+          ui.busy(sendBtn, 'กำลังส่ง…', function () {
+            return api.call('feedback.submit', { positionId: positionId, rating: st.rating, sections: st.sections, nps: st.nps, comment: comment.value, use: st.use }).then(function (r) {
+              app.setMe(r.me);
+              ui.toast(r.bonus ? 'ขอบคุณครับ ได้ +' + r.bonus + ' เครดิต' : r.pending ? 'ขอบคุณครับ เครดิตจะเข้าเมื่อกรอกเลขผู้เสียภาษีในหน้าข้อมูลบริษัท' : 'ขอบคุณสำหรับความเห็นครับ');
+              ui.mount(card, h('p', { text: 'ขอบคุณสำหรับความเห็นครับ เราอ่านทุกข้อ' }));
+            });
+          }).catch(function (e) { ui.mount(msg, ui.note('err', ui.errorText(e))); });
+        });
+        closed();
+        return card;
+      }
 
       function coreNudge() {
         var st = v.competencyStatus;
@@ -730,6 +797,9 @@
               var a = h('a', { href: url, download: r.fileName });
               document.body.appendChild(a); a.click(); a.remove();
               setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+              if (window.__riShowFeedback) window.__riShowFeedback();
+              var fbc = document.getElementById('feedback');
+              if (fbc) { ui.toast('ดาวน์โหลดแล้ว · ช่วยตอบแบบสอบถามสั้น ๆ ด้านบนหน่อยนะครับ'); fbc.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
             });
           }).catch(function (e) { ui.toast(ui.errorText(e), 'err'); });
         }, { icon: 'download' });

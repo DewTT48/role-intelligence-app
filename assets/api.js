@@ -125,7 +125,8 @@
     return total;
   }
   function me() {
-    return { user: db.user, org: Object.assign({ complete: complete(), bonus: bonusStatus(), billing: db.billing || null, core: [], leadership: [], competencyLimits: { core: demoLimits('core'), leadership: demoLimits('leadership') } }, db.org),
+    var paidTier = db.versions.some(function (v) { return v.tier === 'silver' || v.tier === 'gold'; });
+    return { user: db.user, org: Object.assign({ complete: complete(), bonus: bonusStatus(), billing: db.billing || null, feedback: { ask: paidTier && !db.feedback, done: !!(db.feedback && !db.feedback.dismissed) }, core: [], leadership: [], competencyLimits: { core: demoLimits('core'), leadership: demoLimits('leadership') } }, db.org),
       credits: { balance: balance(), freeBronzeLeft: Math.max(0, FREE - bronzeUsed()), costs: D.costs, packs: D.packs, pricing: D.pricing },
       onboarding: onboarding(), hasSample: !!db.sample,
       isFinance: ((db.paySet || {}).financeEmails || []).indexOf(db.user && db.user.email) >= 0 };
@@ -276,6 +277,21 @@
     'admin.payment.reject': function (p) {
       if (String(p.reason || '').trim().length < 3) throw fail('BAD_VALUE', 'ใส่เหตุผลให้ลูกค้าเห็น');
       var o = (db.orders || []).filter(function (x) { return x.id === p.id; })[0]; o.status = 'rejected'; o.note = p.reason; return o;
+    },
+    'feedback.submit': function (p) {
+      if (!(p.rating >= 1 && p.rating <= 5)) throw fail('BAD_VALUE', 'ให้คะแนน 1–5 ดาว');
+      if (!(p.sections || []).length) throw fail('BAD_VALUE', 'เลือกหมวดที่ต้องแก้มากที่สุด (หรือ "ไม่ต้องแก้")');
+      if (!(p.nps >= 0 && p.nps <= 10) || p.nps === null) throw fail('BAD_VALUE', 'เลือกคะแนน 0–10 ว่าจะแนะนำให้คนอื่นใช้ไหม');
+      if (String(p.comment || '').trim().length < 10) throw fail('BAD_VALUE', 'ช่วยเขียนสิ่งที่อยากให้ปรับสักหนึ่งประโยค');
+      db.feedback = Object.assign({ at: now() }, p); var bonus = 0;
+      if (bonusStatus().hasTaxId && !bonusStatus().duplicate) { db.ledger.push({ action: 'feedback_bonus', amount: 2, note: 'ขอบคุณที่ตอบแบบสอบถาม', at: now() }); bonus = 2; }
+      return { bonus: bonus, pending: !bonusStatus().hasTaxId, me: me() };
+    },
+    'feedback.dismiss': function () { db.feedback = { dismissed: true }; return { me: me() }; },
+    'admin.feedback': function () {
+      var f = db.feedback && !db.feedback.dismissed ? [{ id: 'fb1', created_at: db.feedback.at, email: (db.user || {}).email || '', org: db.org.name || '', position: 'JD-0001 · ตัวอย่าง', tier: 'silver', rating: db.feedback.rating, nps: db.feedback.nps, sections: db.feedback.sections, comment: db.feedback.comment, use: db.feedback.use }] : [];
+      var sec = {}; f.forEach(function (r) { r.sections.forEach(function (k) { sec[k] = (sec[k] || 0) + 1; }); });
+      return { rows: f, answered: f.length, dismissed: db.feedback && db.feedback.dismissed ? 1 : 0, avgRating: f.length ? f[0].rating : null, nps: f.length ? (f[0].nps >= 9 ? 100 : f[0].nps <= 6 ? -100 : 0) : null, sections: sec };
     },
     'admin.payment.remove': function (p) {
       var o = (db.orders || []).filter(function (x) { return x.id === p.id; })[0];
