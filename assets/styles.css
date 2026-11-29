@@ -719,3 +719,9 @@ html.poster .lang-opt.on { background: var(--indigo); border-color: var(--indigo
 .fb-picks.stars .fb-pick.on { color: #080808; }
 .fb-picks.nps .fb-pick { min-width: 40px; text-align: center; }
 .fb-card .fb-q > strong { color: #080808; font-size: 15px; font-weight: 700; }   /* question 4 sits in a label.field, keep it like the others */
+
+/* wide screens: the sidebar stays in view while the page scrolls, so credits and the account link are always visible
+   (it used to be as tall as the page, which pushed the credit box down to the end of long JDs) */
+@media (min-width: 900px) {
+  .side { position: sticky; top: 0; height: 100vh; overflow-y: auto; align-self: flex-start; }
+}
