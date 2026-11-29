@@ -585,7 +585,7 @@
           h('p', { text: 'เลือก JD ที่จะแสดงเป็นตัวอย่างให้ผู้ใช้ทุกคน ระบบจะคัดลอกฉบับล่าสุดไปเก็บไว้ (ถ้าเจ้าของแก้ภายหลัง ตัวอย่างไม่เปลี่ยน) และเอาชื่อบริษัทออก' }),
           h('div.stack-tight', {}, list.map(function (x) {
             return h('label.provider', {}, h('span', {}, h('input', { type: 'radio', name: 'sample-pick', value: x.id, onchange: function () { chosen = x; } }),
-              ' ' + (x.code ? x.code + ' · ' : '') + x.title), h('small', {}, ui.tierPill(x.tier), ' Rev. ' + x.version));
+              ' ' + (x.code ? x.code + (x.refNo && x.refNo !== x.code ? ' (' + x.refNo + ')' : '') + ' · ' : '') + x.title), h('small', {}, ui.tierPill(x.tier), ' Rev. ' + x.version));
           })),
           h('p.small.muted', { text: 'ควรขออนุญาตเจ้าของ JD ก่อน ถ้าไม่ใช่บัญชีของคุณเอง' }));
         ui.confirmBox('ใช้เป็น JD ตัวอย่าง · ' + (o.name || o.users[0].email), body, 'ใช้ JD นี้').then(function (yes) {

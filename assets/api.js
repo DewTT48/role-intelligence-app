@@ -138,12 +138,13 @@
     return Object.assign({}, p, { latestVersion: last ? last.version : 0, latestTier: last ? last.tier : '',
       jdLang: last ? (last.jd.lang || 'th') : (p.jdLang || db.org.jd_lang || 'th'), answerLang: p.answerLang || 'th' });
   }
-  function nextCode() {
-    var pre = db.org.code_prefix || 'JD-';
+  // Demo mode copy of Positions.js: a fixed system number JD-#### per position (never reused) + the code the customer may change.
+  function nextNum() {
     var max = 0;
-    db.positions.forEach(function (x) { var c = String(x.code || ''); if (c.indexOf(pre) === 0 && /^\d+$/.test(c.slice(pre.length))) max = Math.max(max, Number(c.slice(pre.length))); });
-    return pre + ('000' + (max + 1)).slice(-4);
+    db.positions.forEach(function (x) { [x.refNo, x.code].forEach(function (c) { var m = /^JD-(\d+)$/i.exec(String(c || '')); if (m) max = Math.max(max, Number(m[1])); }); });
+    return max + 1;
   }
+  function newIds(row) { var n = ('000' + nextNum()).slice(-4); row.refNo = 'JD-' + n; row.code = (db.org.code_prefix || 'JD-') + n; return row; }
   function vers(id) { return db.versions.filter(function (v) { return v.positionId === id; }); }
   function addVersion(id, tier, jd) {
     var n = vers(id).length + 1;
@@ -372,12 +373,14 @@
       return { stage: p.stage, chips: out, cached: true };
     },
     'positions.list': function () {
-      db.positions.forEach(function (x) { if (!x.code) x.code = nextCode(); });
+      db.positions.forEach(function (x) { if (!x.code) newIds(x); else if (!x.refNo) x.refNo = /^JD-\d+$/i.test(x.code) ? x.code : 'JD-' + ('000' + nextNum()).slice(-4); });
       return db.positions.map(view).reverse();
     },
     'positions.setCode': function (p) {
       var row = pos(p.id);
-      var code = String(p.code || '').trim();
+      row.refNo = row.refNo || row.code;
+      var code = String(p.code || '').trim() || row.refNo;
+      if (db.positions.some(function (x) { return x !== row && String(x.refNo || '').toLowerCase() === code.toLowerCase(); })) throw fail('CODE_TAKEN', code + ' เป็นเลขระบบของตำแหน่งอื่น ใช้รหัสอื่นแทน');
       if (!/^[A-Za-z0-9ก-๙._\-\/]{1,30}$/.test(code)) throw fail('BAD_VALUE', 'รหัสใช้ได้ 1–30 ตัว: ตัวอักษร ตัวเลข และ - _ . /');
       if (db.positions.some(function (x) { return x !== row && String(x.code).toLowerCase() === code.toLowerCase(); })) throw fail('CODE_TAKEN', 'รหัส ' + code + ' มีตำแหน่งอื่นใช้แล้ว');
       row.code = code;
@@ -390,8 +393,9 @@
       if (full && !last) throw fail('NOT_FOUND', 'ตำแหน่งนี้ยังไม่มี JD ให้คัดลอก ใช้แบบคัดลอกคำตอบแทน');
       if (full && balance() < 1) throw fail('NOT_ENOUGH_CREDITS', 'เครดิตไม่พอ', { needed: 1, balance: balance() });
       var title = String(p.title || '').trim() || src.title + ' (สำเนา)';
-      var row = { id: 'pos_' + Date.now(), status: 'draft', paidTier: '', code: nextCode(), answers: Object.assign({}, src.answers, { position_title: title }),
+      var row = { id: 'pos_' + Date.now(), status: 'draft', paidTier: '', answers: Object.assign({}, src.answers, { position_title: title }),
         skipped: (src.skipped || []).slice(), title: title, department: src.department, updated_at: now() };
+      newIds(row);
       db.positions.push(row);
       if (full) {
         db.ledger.push({ action: 'jd_duplicate', amount: -1, note: src.code + ' → ' + row.code, at: now() });
@@ -425,7 +429,7 @@
     'positions.get': function (p) { return view(pos(p.id)); },
     'positions.save': function (p) {
       var row = p.id ? pos(p.id) : null;
-      if (!row) { row = { id: 'pos_' + Date.now(), status: 'draft', paidTier: '', code: nextCode() }; db.positions.push(row); }
+      if (!row) { row = newIds({ id: 'pos_' + Date.now(), status: 'draft', paidTier: '' }); db.positions.push(row); }
       row.answers = p.answers || {}; row.skipped = p.skipped || [];
       if (p.jdLang) row.jdLang = p.jdLang;
       if (p.answerLang) row.answerLang = p.answerLang;
@@ -478,7 +482,7 @@
       if (!v) throw fail('NOT_FOUND', 'ยังไม่มี JD');
       var used = (db.edits || []).filter(function (e) { return e.positionId === p.positionId; }).length;
       return { version: v.version, tier: v.tier, jd: v.jd, created_at: v.created_at, versions: vs.length, latest: v === vs[vs.length - 1],
-        code: pos(p.positionId).code || '', changedSections: [],
+        code: pos(p.positionId).code || '', refNo: pos(p.positionId).refNo || '', changedSections: [],
         freeAiEdits: Math.max(0, 3 - used), editCosts: { item: 0.2, section: 0.5 }, competencyStatus: competencyStatus(v.jd) };
     },
     'jd.edit.saveMany': function (p) {

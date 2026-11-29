@@ -79,7 +79,6 @@
     var name = h('input', { type: 'text', id: 'org-name', value: org.name || '', placeholder: 'เช่น บริษัท ตัวอย่าง จำกัด' });
     var type = h('input', { type: 'text', id: 'org-type', value: org.business_type || '', placeholder: 'เช่น ค้าปลีกสินค้าอุปโภคบริโภค 25 สาขา' });
     var goal = h('input', { type: 'text', id: 'org-goal', value: org.main_goal || '', placeholder: 'เช่น ขยายเป็น 40 สาขา และลดสินค้าขาดชั้น' });
-    var prefix = h('input', { type: 'text', id: 'org-prefix', value: org.code_prefix || '', placeholder: 'JD-', maxlength: '12' });
     var jdLang = h('select', { id: 'org-lang' },
       h('option', { value: 'th', text: 'ภาษาไทย', selected: org.jd_lang !== 'en' }),
       h('option', { value: 'en', text: 'ภาษาอังกฤษ (English)', selected: org.jd_lang === 'en' }));
@@ -124,7 +123,7 @@
     };
     var save = ui.button('primary', 'บันทึก', function () {
       ui.busy(save, 'กำลังบันทึก…', function () {
-        var payload = { name: name.value, business_type: type.value, main_goal: goal.value, code_prefix: prefix.value, jd_lang: jdLang.value };
+        var payload = { name: name.value, business_type: type.value, main_goal: goal.value, jd_lang: jdLang.value };
         if (billFilled()) payload.billing = bill.value();
         return api.call('org.update', payload).then(function (r) {
           app.setMe(r.me);
@@ -151,7 +150,6 @@
         h('label.field', { for: 'org-name' }, 'ชื่อบริษัท (แสดงบนเอกสาร)', name),
         h('label.field', { for: 'org-type' }, 'ธุรกิจทำอะไร', type),
         h('label.field', { for: 'org-goal' }, 'เป้าหมายหลักปีนี้', goal),
-        h('label.field', { for: 'org-prefix' }, 'คำนำหน้ารหัส JD (ไม่บังคับ เช่น HR- ได้รหัส HR-0001; เว้นว่าง = JD-)', prefix),
         h('label.field', { for: 'org-lang' }, 'ภาษาเริ่มต้นของ JD ใหม่ (เปลี่ยนได้ทีละตำแหน่งในหน้าสร้าง JD)', jdLang),
         bill ? h('h3.sub-head', { text: 'ข้อมูลสำหรับออกใบกำกับภาษี' }) : null,
         bill ? h('p.small.muted', { text: 'ใช้ออกใบกำกับภาษีเมื่อซื้อเครดิต ไม่ต้องกรอกซ้ำ · เครดิตฟรีจากข้อมูลบริษัทและ Competency ให้ 1 ครั้งต่อเลขผู้เสียภาษี' }) : null,

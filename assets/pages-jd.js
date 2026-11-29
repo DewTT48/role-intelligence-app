@@ -306,6 +306,9 @@
     name.select();
   }
 
+  /** Small grey system number next to a code the customer changed. */
+  function refNote(p) { return p.refNo && p.refNo !== p.code ? h('span.ref-no', { text: p.refNo, title: 'เลขระบบ' }) : null; }
+
   /** p: {id, code, title, latestVersion}; onDone after the position is removed. */
   function confirmDelete(p, onDone) {
     var label = [p.code, p.title || 'ตำแหน่งที่ยังไม่ตั้งชื่อ'].filter(Boolean).join(' ');
@@ -340,7 +343,7 @@
         var href = p.latestVersion ? '#jd/' + p.id : '#quest/' + p.id;
         return h('div.card.pos-row', {},
           h('a.pos-main', { href: href },
-            h('div.row-tight', {}, p.code ? h('span.code-tag', { text: p.code }) : null, h('strong', { text: p.title || 'ยังไม่ตั้งชื่อตำแหน่ง' })),
+            h('div.row-tight', {}, p.code ? h('span.code-tag', { text: p.code }) : null, refNote(p), h('strong', { text: p.title || 'ยังไม่ตั้งชื่อตำแหน่ง' })),
             h('div.muted.small', { text: (p.department || '-') + (p.latestVersion ? ' · Rev. ' + p.latestVersion : '') + ' · แก้ล่าสุด ' + new Date(p.updated_at).toLocaleString('th-TH') })),
           h('div.pos-side', {},
             p.latestVersion ? ui.tierPill(p.latestTier) : h('span.pill.gray', { text: 'กำลังตอบคำถาม' }),
@@ -466,7 +469,7 @@
       }
 
       ui.mount(view, [
-        ui.pageHead([v.code, 'Rev. ' + v.version, new Date(v.created_at).toLocaleString('th-TH'), isEn ? 'JD ภาษาอังกฤษ' : ''].filter(Boolean).join(' · '), jd.title || 'JD', ui.tierPill(v.tier)),
+        ui.pageHead([v.code, v.refNo && v.refNo !== v.code ? 'เลขระบบ ' + v.refNo : '', 'Rev. ' + v.version, new Date(v.created_at).toLocaleString('th-TH'), isEn ? 'JD ภาษาอังกฤษ' : ''].filter(Boolean).join(' · '), jd.title || 'JD', ui.tierPill(v.tier)),
         actions,
         v.latest ? null : h('div.note.info.core-nudge', { role: 'status' },
           h('span', { text: 'กำลังดู Rev. ' + v.version + ' ซึ่งเป็นฉบับเก่า (ดูอย่างเดียว) · ฉบับล่าสุดคือ Rev. ' + v.versions }),
@@ -744,11 +747,13 @@
       }
 
       function editCode() {
-        var input = h('input', { type: 'text', id: 'code-input', value: v.code || '', maxlength: '30' });
+        var input = h('input', { type: 'text', id: 'code-input', value: v.code || '', maxlength: '30', placeholder: v.refNo || 'JD-0001' });
         var msg = h('div');
         modal('รหัส JD', h('div.stack', {},
-          h('p.small', { text: 'ใช้รหัสของบริษัทเองได้ ต้องไม่ซ้ำกับตำแหน่งอื่น รหัสไม่เปลี่ยนเมื่อแก้หรืออัปเกรด JD' }),
-          h('label.field', { for: 'code-input' }, 'รหัส', input), msg), function (close) {
+          h('p.small', { text: 'ตั้งรหัสเองได้ เช่น ตามแผนก HR-01, SA-03 หรือตามระบบเอกสารของบริษัท รหัสนี้พิมพ์บนไฟล์ Word ต้องไม่ซ้ำกับตำแหน่งอื่น และไม่เปลี่ยนเมื่อแก้หรืออัปเกรด JD' }),
+          h('label.field', { for: 'code-input' }, 'รหัส', input),
+          v.refNo ? h('p.small.muted', { text: 'เลขระบบ ' + v.refNo + ' ไม่เปลี่ยน ใช้ค้นหาหรือแจ้งเราเวลาติดต่อ · เว้นว่างแล้วบันทึก = กลับไปใช้เลขระบบ' }) : null,
+          msg), function (close) {
           var save = ui.button('primary', 'บันทึก', function () {
             ui.busy(save, 'กำลังบันทึก…', function () {
               return api.call('positions.setCode', { id: positionId, code: input.value }).then(function () { close(); ui.toast('เปลี่ยนรหัสแล้ว'); return reload(); });

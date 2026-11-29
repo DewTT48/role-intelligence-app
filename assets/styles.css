@@ -393,6 +393,7 @@ h1 { font-size: 32px; }
 
 /* codes, versions, duplicate */
 .row-tight { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ref-no { font-family: var(--font-mono); font-size: 11px; color: var(--muted, #888); }
 .code-tag { font-family: var(--font-mono); font-size: 12px; letter-spacing: .04em; color: var(--blue); background: var(--blue-soft); padding: 2px 8px; border-radius: 4px; }
 .changed-tag { margin-left: 10px; font-family: var(--font); font-size: 12px; font-weight: 600; color: var(--pink-ink); background: var(--pink-soft);
   border: 1px solid var(--pink-line); padding: 2px 8px; border-radius: 999px; vertical-align: middle; }
