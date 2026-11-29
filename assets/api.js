@@ -277,6 +277,11 @@
       if (String(p.reason || '').trim().length < 3) throw fail('BAD_VALUE', 'ใส่เหตุผลให้ลูกค้าเห็น');
       var o = (db.orders || []).filter(function (x) { return x.id === p.id; })[0]; o.status = 'rejected'; o.note = p.reason; return o;
     },
+    'admin.payment.remove': function (p) {
+      var o = (db.orders || []).filter(function (x) { return x.id === p.id; })[0];
+      if (!o || (o.status !== 'rejected' && o.status !== 'cancelled')) throw fail('NOT_REMOVABLE', 'ลบได้เฉพาะคำสั่งซื้อที่ไม่ผ่านหรือยกเลิกแล้ว');
+      db.orders = db.orders.filter(function (x) { return x.id !== p.id; }); return { rows: db.orders };
+    },
     'user.profile': function (p) {
       if (p.display_name !== undefined) { if (!String(p.display_name).trim()) throw fail('BAD_VALUE', 'ใส่ชื่อที่ใช้แสดง'); db.user.display_name = String(p.display_name).trim().slice(0, 60); }
       if (p.job_title !== undefined) db.user.job_title = String(p.job_title).trim().slice(0, 80);

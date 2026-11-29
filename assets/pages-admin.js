@@ -796,7 +796,8 @@
               o.hasSlip ? ui.button('ghost.small-btn', 'ดูสลิป', function () { showFile(o, 'slip'); }) : null,
               o.hasWhtCert ? ui.button('ghost.small-btn', 'ดู 50 ทวิ', function () { showFile(o, 'whtCert'); }) : null,
               o.status === 'awaiting_review' || o.status === 'awaiting_transfer' ? ui.button('small-btn.go', 'ยืนยันรับเงิน', function () { confirmPay(o); }) : null,
-              o.status === 'awaiting_review' || o.status === 'awaiting_transfer' ? ui.button('ghost.small-btn.danger', 'ไม่ผ่าน', function () { rejectPay(o); }) : null)));
+              o.status === 'awaiting_review' || o.status === 'awaiting_transfer' ? ui.button('ghost.small-btn.danger', 'ไม่ผ่าน', function () { rejectPay(o); }) : null,
+              !financeOnly && (o.status === 'rejected' || o.status === 'cancelled') ? ui.button('ghost.small-btn.danger', 'ลบ', function () { removePay(o); }, { icon: 'trash' }) : null)));
         });
         ui.mount(listBox, [
           r.waiting ? ui.note('info', 'มีสลิปรอตรวจ ' + r.waiting + ' รายการ') : null,
@@ -817,6 +818,12 @@
       ui.confirmBox('ยืนยันรับเงิน ' + o.ref + '?', 'ตรวจแล้วว่าได้รับ ' + baht(o.amountDue) + ' เข้าบัญชีบริษัท ระบบจะเพิ่ม ' + (o.credits + o.bonusCredits) + ' เครดิตให้ ' + o.email + ' และส่งอีเมลแจ้ง', 'ยืนยันรับเงิน').then(function (yes) {
         if (!yes) return;
         api.call('admin.payment.confirm', { id: o.id }).then(function () { ui.toast('เพิ่มเครดิตแล้ว'); loadList(true); }, function (e) { ui.toast(ui.errorText(e), 'err'); });
+      });
+    }
+    function removePay(o) {
+      ui.confirmBox('ลบคำสั่งซื้อ ' + o.ref + '?', 'ลบรายการนี้ออกจากระบบ และย้ายไฟล์สลิปไปถังขยะของ Drive (กู้คืนได้ภายใน 30 วัน) · ลบได้เฉพาะรายการที่ไม่ผ่านหรือยกเลิก ไม่กระทบรายได้หรือเครดิต · ระบบบันทึกไว้ว่าใครลบ', 'ลบ').then(function (yes) {
+        if (!yes) return;
+        api.call('admin.payment.remove', { id: o.id }).then(function () { ui.toast('ลบแล้ว'); loadList(true); }, function (e) { ui.toast(ui.errorText(e), 'err'); });
       });
     }
     function rejectPay(o) {
