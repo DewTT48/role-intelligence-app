@@ -75,8 +75,12 @@
         if (LEVEL_HEAD.test(l)) { cur = { head: l, items: [] }; groups.push(cur); }
         else { if (!cur) { cur = { head: '', items: [] }; groups.push(cur); } cur.items.push(l.replace(/^\s*(?:[•·\-*–])\s*/, '')); }
       });
+      // levels should have the same number of behaviours: mark a level that has fewer than the most common count
+      var counts = groups.map(function (g) { return g.items.length; });
+      var most = counts.slice().sort(function (a, b) { return counts.filter(function (x) { return x === b; }).length - counts.filter(function (x) { return x === a; }).length || b - a; })[0];
       return h('div.doc-groups', {}, groups.map(function (g) {
-        return h('div', {}, g.head ? h('strong.doc-group-head', { text: g.head }) : null, g.items.length ? h('ul.doc-bullets', {}, g.items.map(function (t) { return h('li', { text: t }); })) : null);
+        return h('div', {}, g.head ? h('strong.doc-group-head', {}, g.head, g.items.length < most ? h('span.doc-short', { text: ' · มี ' + g.items.length + ' ข้อ (ระดับอื่นมี ' + most + ')' }) : null) : null,
+          g.items.length ? h('ul.doc-bullets', {}, g.items.map(function (t) { return h('li', { text: t }); })) : null);
       }));
     }
     var ls = raw.map(function (l) { return l.replace(/^\s*(?:[•·\-*–]|\d+[.)])\s*/, '').trim(); }).filter(Boolean);

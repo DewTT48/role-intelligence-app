@@ -27,6 +27,10 @@
     function kindCard(k) {
       var picked = [];
       var status = h('div');
+      // newest first; an older document of the same position is marked, so the latest one is the obvious pick
+      k.sources.sort(function (a, b) { return String(b.updated_at).localeCompare(String(a.updated_at)); });
+      var seenTitle = {};
+      k.sources.forEach(function (s) { s.older = !!seenTitle[s.title]; seenTitle[s.title] = true; });
       var btn = ui.button('primary', 'สร้าง' + k.name + ' · ' + k.credits + ' เครดิต', function () { create(); }, { disabled: true });
       var list = h('div.pick-list');
       function draw() {
@@ -40,7 +44,8 @@
               if (e.target.checked) picked.push(s.id); else picked = picked.filter(function (x) { return x !== s.id; });
               draw();
             } }),
-            h('span.pick-main', {}, h('strong', { text: s.title }), h('small', { text: 'สเกล ' + scaleLabel(s) + ' · ' + (s.lang === 'en' ? 'อังกฤษ' : 'ไทย') + ' · Rev. ' + s.version + ' · ' + when(s.updated_at) })),
+            h('span.pick-main', {}, h('strong', { text: s.title }), h('small', { text: 'สเกล ' + scaleLabel(s) + ' · ' + (s.lang === 'en' ? 'อังกฤษ' : 'ไทย') + ' · Rev. ' + s.version + ' · ' + when(s.updated_at) }),
+              s.older ? h('small.muted', { text: 'ฉบับเก่า · ตำแหน่งนี้มีฉบับที่ใหม่กว่าด้านบน' }) : null),
             h('span.row-tight', {}, !fits ? h('span.small.muted', { text: 'สเกลหรือภาษาไม่ตรงกับที่เลือก' }) : null, h('a.small', { href: '#doc/' + s.id, text: 'เปิด' })));
         }) : h('p.muted', { text: 'ยังไม่มี' + k.fromName + ' · สร้างได้จากหน้า JD แต่ละตำแหน่ง (กล่อง "ต่อยอดจาก JD นี้")' }));
         var n = picked.length;

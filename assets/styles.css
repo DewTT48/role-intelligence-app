@@ -802,3 +802,4 @@ html.poster .btn.ind-btn { background: var(--indigo); color: #fff; border-color:
 @media (max-width: 640px) { .scale-row { display: flex; flex-wrap: wrap; } .scale-row input { flex: 1 1 100%; } }
 .doc-groups { display: flex; flex-direction: column; gap: 6px; }
 .doc-group-head { display: block; font-size: 13px; }
+.doc-short { font-weight: 400; color: #B42318; font-size: 12px; }
