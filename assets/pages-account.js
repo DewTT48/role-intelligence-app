@@ -390,7 +390,7 @@
 
   // ---------------- credits ----------------
   var ACTION_LABEL = { feedback_bonus: 'ขอบคุณที่ตอบแบบสอบถาม',
-    signup_bonus: 'เครดิตฟรีเมื่อสมัคร', company_profile_bonus: 'โบนัสข้อมูลบริษัท', core_competency_bonus: 'โบนัส Core Competency', jd_translate: 'เปลี่ยนภาษา JD', jd_duplicate: 'คัดลอก JD ทั้งฉบับ', ai_edit_item: 'AI แก้ทีละข้อ', ai_edit_section: 'AI แก้ทั้งหมวด', leadership_competency_bonus: 'โบนัส Leadership Competency', admin_grant: 'เครดิตจากผู้ดูแลระบบ', admin_deduct: 'ผู้ดูแลปรับลด', purchase: 'ซื้อเครดิต', jd_silver: 'สร้าง Role Profile',
+    signup_bonus: 'เครดิตฟรีเมื่อสมัคร', company_profile_bonus: 'โบนัสข้อมูลบริษัท', core_competency_bonus: 'โบนัส Core Competency', jd_translate: 'เปลี่ยนภาษา JD', out_translate: 'เปลี่ยนภาษาเอกสารต่อยอด', jd_duplicate: 'คัดลอก JD ทั้งฉบับ', ai_edit_item: 'AI แก้ทีละข้อ', ai_edit_section: 'AI แก้ทั้งหมวด', leadership_competency_bonus: 'โบนัส Leadership Competency', admin_grant: 'เครดิตจากผู้ดูแลระบบ', admin_deduct: 'ผู้ดูแลปรับลด', purchase: 'ซื้อเครดิต', jd_silver: 'สร้าง Role Profile',
     jd_gold: 'สร้าง Role Blueprint', refund: 'คืนเครดิต', topup: 'เติมเครดิต', launch_bonus: 'โบนัสเปิดตัว', test: 'ปรับเครดิต', expire: 'เครดิตหมดอายุ'
   };
 
@@ -458,7 +458,7 @@
     api.call('credits.history').then(function (rows) {
       ui.mount(hist, rows.length ? rows.map(function (r) {
         return h('div.price-row', {},
-          h('span', {}, ACTION_LABEL[r.action] || r.action, h('small.muted.block', { text: (r.note || '') + ' · ' + new Date(r.created_at).toLocaleString('th-TH') })),
+          h('span', {}, ACTION_LABEL[r.action] || (/^out_/.test(r.action) ? 'สร้างเอกสารต่อยอดจาก JD' : r.action), h('small.muted.block', { text: (r.note || '') + ' · ' + new Date(r.created_at).toLocaleString('th-TH') })),
           h('strong.' + (r.amount >= 0 ? 'plus' : 'minus'), { text: (r.amount > 0 ? '+' : '') + ui.fmtCredits(r.amount) }));
       }) : h('p.muted', { text: 'ยังไม่มีรายการ' }));
     }, function (e) { ui.mount(hist, ui.note('err', ui.errorText(e))); });

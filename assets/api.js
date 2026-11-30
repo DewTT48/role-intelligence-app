@@ -128,7 +128,7 @@
     var paidTier = db.versions.some(function (v) { return v.tier === 'silver' || v.tier === 'gold'; });
     return { user: db.user, org: Object.assign({ complete: complete(), bonus: bonusStatus(), billing: db.billing || null, feedback: { ask: paidTier && !db.feedback, done: !!(db.feedback && !db.feedback.dismissed) }, core: [], leadership: [], competencyLimits: { core: demoLimits('core'), leadership: demoLimits('leadership') } }, db.org),
       credits: { balance: balance(), freeBronzeLeft: Math.max(0, FREE - bronzeUsed()), costs: D.costs, packs: D.packs, pricing: D.pricing },
-      onboarding: onboarding(), hasSample: !!db.sample,
+      onboarding: onboarding(), hasSample: !!db.sample, outputs: true,
       isFinance: ((db.paySet || {}).financeEmails || []).indexOf(db.user && db.user.email) >= 0 };
   }
   function pos(id) { var p = db.positions.filter(function (x) { return x.id === id; })[0]; if (!p) throw fail('NOT_FOUND', 'ไม่พบตำแหน่งนี้'); return p; }
@@ -182,6 +182,21 @@
       sections.required_competencies = withCompanySets(comps);
     }
     return { tier: tier, title: a.position_title || '', department: a.department || '', reports_to: a.reports_to || '', sections: sections, order: order, omitted: omitted, meta: { provider: 'demo', model: 'demo' } };
+  }
+  function demoKind(key) { var k = (window.RI_DEMO.outputs || []).filter(function (x) { return x.key === key; })[0]; if (!k) throw fail('BAD_KIND', 'ไม่รู้จักเอกสารชนิดนี้'); return k; }
+  function demoKindName(k) { return k.name.th + ' (' + k.name.en + ')'; }
+  function demoOut(id) { var o = (db.outputs || []).filter(function (x) { return x.id === id; })[0]; if (!o) throw fail('NOT_FOUND', 'ไม่พบเอกสารนี้'); return o; }
+  function demoOutput(o, version) {
+    var k = demoKind(o.kind);
+    var v = version ? o.versions.filter(function (x) { return x.version === Number(version); })[0] : o.versions[o.versions.length - 1];
+    if (!v) throw fail('NOT_FOUND', 'ไม่พบเอกสาร Rev. นี้');
+    var latestJd = vers(o.source.positionId).slice(-1)[0];
+    var last = o.versions[o.versions.length - 1];
+    return { output: { id: o.id, kind: o.kind, name: demoKindName(k), title: o.title, status: 'success', version: last.version, lang: last.lang, source: o.source,
+        jdNewer: !!(latestJd && latestJd.version > o.source.version), created_at: o.created_at, updated_at: last.created_at },
+      version: v.version, latest: v === last, content: v.content, sections: k.sections, freeAiEdits: Math.max(0, 3 - o.aiUsed),
+      editCosts: { item: 0.2, section: 0.5, translate: 1 },
+      versions: o.versions.map(function (x) { return { version: x.version, lang: x.lang, note: x.note, created_at: x.created_at, by: 'คุณ (โหมดตัวอย่าง)' }; }).reverse() };
   }
   function demoQueueState() {
     var rows = [], t = Date.now();
@@ -563,6 +578,87 @@
       };
       return { proposal: tweak(target), scope: isItem ? 'item' : 'section', itemIndex: isItem ? p.itemIndex : null, charged: cost, freeLeft: Math.max(0, 3 - used - 1), credits: me().credits };
     },
+    // ---- documents made from a JD (backend Outputs.js); every kind is on in demo mode ----
+    'output.kinds': function (p) {
+      var row = pos(p.positionId);
+      var vs = vers(row.id);
+      var v = p.version ? vs.filter(function (x) { return x.version === Number(p.version); })[0] : vs[vs.length - 1];
+      if (!v) throw fail('NO_JD', 'ตำแหน่งนี้ยังไม่มี JD');
+      var rank = { bronze: 0, silver: 1, gold: 2 };
+      db.outputs = db.outputs || [];
+      return { jdVersion: v.version, jdTier: v.tier, jdLang: v.jd.lang || 'th', credits: me().credits,
+        kinds: (window.RI_DEMO.outputs || []).map(function (k) {
+          var can = rank[v.tier] >= rank[k.minTier];
+          return { key: k.key, name: demoKindName(k), desc: k.desc, credits: k.credits, can: can, reason: can ? '' : 'ต้องเป็น JD ระดับ Role Profile ขึ้นไป',
+            made: db.outputs.filter(function (o) { return o.kind === k.key && o.source.positionId === row.id; }).map(function (o) { return o.id; }) };
+        }) };
+    },
+    'output.generate': function (p) {
+      var k = demoKind(p.kind);
+      var row = pos(p.positionId);
+      var vs = vers(row.id);
+      var v = p.version ? vs.filter(function (x) { return x.version === Number(p.version); })[0] : vs[vs.length - 1];
+      if (balance() < k.credits) throw fail('NOT_ENOUGH_CREDITS', 'เครดิตไม่พอ', { needed: k.credits, balance: balance() });
+      db.ledger.push({ action: 'out_' + k.key, amount: -k.credits, note: demoKindName(k) + ' · ' + row.title, at: now() });
+      db.outputs = db.outputs || [];
+      var o = { id: 'out' + (db.outputs.length + 1), kind: k.key, title: [row.code, row.title].filter(Boolean).join(' · '), source: { positionId: row.id, version: v.version },
+        versions: [{ version: 1, lang: p.lang || 'th', note: 'สร้างจาก JD Rev. ' + v.version, created_at: now(),
+          content: { lang: p.lang || 'th', order: k.sections.map(function (x) { return x.key; }), sections: JSON.parse(JSON.stringify(k.sample)), meta: {} } }],
+        aiUsed: 0, created_at: now() };
+      db.outputs.push(o);
+      return Object.assign(demoOutput(o), { charged: k.credits });
+    },
+    'output.list': function (p) {
+      return (db.outputs || []).filter(function (o) { return !p || !p.positionId || o.source.positionId === p.positionId; }).map(function (o) { return demoOutput(o).output; });
+    },
+    'output.get': function (p) { return demoOutput(demoOut(p.id), p.version); },
+    'output.save': function (p) {
+      var o = demoOut(p.id), last = o.versions[o.versions.length - 1];
+      if (p.version && Number(p.version) !== last.version) throw fail('STALE_VERSION', 'มีการแก้เอกสารนี้จากที่อื่นแล้ว กรุณาโหลดหน้าใหม่');
+      var c = JSON.parse(JSON.stringify(last.content));
+      var k = demoKind(o.kind);
+      Object.keys(p.sections || {}).forEach(function (key) {
+        var sec = k.sections.filter(function (x) { return x.key === key; })[0], v = p.sections[key];
+        if (sec && sec.total) {   // same rule as the backend: weights add up to the total
+          var w = sec.schema.type === 'array' ? v.map(function (it) { return Number(it[sec.weightField]) || 0; })
+            : Object.keys(sec.schema.properties).map(function (pk) { return Number(v[pk]) || 0; });
+          if (!w.length) throw fail('WEIGHTS_EMPTY', sec.title.th + ' ต้องมีอย่างน้อย 1 ข้อ');
+          var t = w.reduce(function (a, b) { return a + b; }, 0);
+          if (t !== sec.total) throw fail('WEIGHTS_NOT_100', 'น้ำหนักใน "' + sec.title.th + '" รวมได้ ' + t + '% ต้องรวมเป็น ' + sec.total + '% ก่อนบันทึก');
+        }
+        c.sections[key] = v;
+      });
+      o.versions.push({ version: last.version + 1, lang: c.lang, content: c, created_at: now(),
+        note: p.note || 'แก้ไข: ' + Object.keys(p.sections || {}).map(function (key) { return k.sections.filter(function (x) { return x.key === key; })[0].title.th; }).join(', ') });
+      return demoOutput(o);
+    },
+    'output.aiEdit': function (p) {
+      var o = demoOut(p.id), last = o.versions[o.versions.length - 1];
+      var cur = last.content.sections[p.sectionKey];
+      var item = p.itemIndex !== undefined && p.itemIndex !== null && p.itemIndex !== '';
+      var target = JSON.parse(JSON.stringify(item ? cur[p.itemIndex] : cur));
+      var tweak = function (v) {
+        if (typeof v === 'string') return v + ' (AI แก้ตามที่ขอ: ' + p.instruction + ')';
+        if (Array.isArray(v)) return v.map(tweak);
+        if (v && typeof v === 'object') { var out = {}; Object.keys(v).forEach(function (x) { out[x] = typeof v[x] === 'string' ? tweak(v[x]) : v[x]; }); return out; }
+        return v;
+      };
+      var cost = o.aiUsed < 3 ? 0 : (item ? 0.2 : 0.5);
+      o.aiUsed++;
+      if (cost) db.ledger.push({ action: item ? 'ai_edit_item' : 'ai_edit_section', amount: -cost, note: o.title, at: now() });
+      return { editId: 'e' + Date.now(), proposal: tweak(target), scope: item ? 'item' : 'section', itemIndex: item ? Number(p.itemIndex) : null, charged: cost,
+        freeLeft: Math.max(0, 3 - o.aiUsed), credits: me().credits };
+    },
+    'output.reject': function () { return { ok: true }; },
+    'output.translate': function (p) {
+      var o = demoOut(p.id), last = o.versions[o.versions.length - 1];
+      if (last.lang === p.lang) throw fail('SAME_LANG', 'เอกสารนี้เป็นภาษานี้อยู่แล้ว');
+      db.ledger.push({ action: 'out_translate', amount: -1, note: o.title, at: now() });
+      var c = JSON.parse(JSON.stringify(last.content)); c.lang = p.lang;
+      o.versions.push({ version: last.version + 1, lang: p.lang, content: c, created_at: now(), note: 'เปลี่ยนภาษาเป็น' + (p.lang === 'en' ? 'อังกฤษ' : 'ไทย') });
+      return Object.assign(demoOutput(o), { charged: 1 });
+    },
+    'output.exportDocx': function () { throw fail('DEMO', 'โหมดตัวอย่างดาวน์โหลดไฟล์ Word ไม่ได้ ใช้ได้เมื่อเชื่อมระบบจริง'); },
     'jd.exportDocx': function () { db.wordDone = true; throw fail('DEMO', 'โหมดตัวอย่างดาวน์โหลดไฟล์ Word ไม่ได้ ใช้ได้เมื่อเชื่อมระบบจริง'); },
     'credits.history': function () { return db.ledger.slice().reverse().map(function (r, i) { return { id: 'l' + i, action: r.action, amount: r.amount, note: r.note, created_at: r.at }; }); },
     'ai.settings.get': demoAiSettings,

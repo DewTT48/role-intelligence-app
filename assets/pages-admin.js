@@ -3,7 +3,7 @@
   var h = ui.h;
   window.pages = window.pages || {};
   var TASK_LABEL = {
-    full_jd: 'สร้าง JD', ai_edit: 'AI แก้ทีละข้อ / ทั้งหมวด', suggest_chips: 'เสนอตัวเลือก (chips)', org_competency: 'เสนอ Core / Leadership Competency ของบริษัท', quality_check: 'ตรวจคุณภาพ JD ก่อนส่ง'
+    full_jd: 'สร้าง JD', ai_edit: 'AI แก้ทีละข้อ / ทั้งหมวด', suggest_chips: 'เสนอตัวเลือก (chips)', org_competency: 'เสนอ Core / Leadership Competency ของบริษัท', quality_check: 'ตรวจคุณภาพ JD ก่อนส่ง', jd_output: 'เอกสารต่อยอดจาก JD'
   };
 
   function aiSettings(view) {
@@ -155,7 +155,7 @@
   var ACTION_LABEL = { feedback_bonus: 'ขอบคุณที่ตอบแบบสอบถาม', signup_bonus: 'เครดิตฟรีเมื่อสมัคร', company_profile_bonus: 'โบนัสข้อมูลบริษัท', core_competency_bonus: 'โบนัส Core Competency',
     leadership_competency_bonus: 'โบนัส Leadership Competency', admin_grant: 'ผู้ดูแลเพิ่มให้', admin_deduct: 'ผู้ดูแลหักออก', purchase: 'ซื้อเครดิต',
     refund: 'คืนเครดิต', jd_silver: 'สร้าง Role Profile', jd_gold: 'สร้าง Role Blueprint', jd_bronze: 'สร้าง Role Brief', jd_duplicate: 'ทำซ้ำทั้งฉบับ',
-    ai_edit_item: 'AI แก้ทีละข้อ', ai_edit_section: 'AI แก้ทั้งหมวด', jd_translate: 'เปลี่ยนภาษา JD', expire: 'เครดิตหมดอายุ', account_deleted: 'ลบบัญชี (ยกเลิกเครดิตที่เหลือ)' };
+    ai_edit_item: 'AI แก้ทีละข้อ', ai_edit_section: 'AI แก้ทั้งหมวด', jd_translate: 'เปลี่ยนภาษา JD', out_translate: 'เปลี่ยนภาษาเอกสารต่อยอด', expire: 'เครดิตหมดอายุ', account_deleted: 'ลบบัญชี (ยกเลิกเครดิตที่เหลือ)' };
   var period = 30;
 
   function baht(n) {
@@ -679,7 +679,7 @@
     function ledger(o) {
       api.call('admin.org.ledger', { orgId: o.id }).then(function (rows) {
         var body = table(['วันที่', 'รายการ', 'เครดิต', 'หมายเหตุ'], rows.map(function (r) {
-          return h('tr', {}, h('td.small', { text: when(r.created_at) }), h('td', { text: ACTION_LABEL[r.action] || r.action }),
+          return h('tr', {}, h('td.small', { text: when(r.created_at) }), h('td', { text: ACTION_LABEL[r.action] || (/^out_/.test(r.action) ? 'สร้างเอกสารต่อยอดจาก JD' : r.action) }),
             h('td.mono' + (r.amount < 0 ? '.neg' : '.pos'), { text: (r.amount > 0 ? '+' : '') + ui.fmtCredits(r.amount) }), h('td.small', { text: r.note || '' }));
         }), 'ledger');
         ui.confirmBox('ประวัติเครดิต · ' + (o.name || o.users[0] && o.users[0].email || ''), body, 'ปิด');

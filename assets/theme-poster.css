@@ -241,3 +241,5 @@ html.poster .video-link-play { display: inline-grid; place-items: center; width:
 html.poster .video-side { display: block; color: #FFB3D7; text-decoration: none; margin-bottom: 6px; }
 html.poster .jsteps i { border-color: #080808; border-radius: 1px; }
 html.poster .jsteps i.on { background: var(--indigo); border-color: var(--indigo); }
+html.poster .out-tile, html.poster .doc-item, html.poster .doc-edit-item { border-color: #080808; border-radius: var(--radius); }
+html.poster .out-card { border-left: 4px solid var(--indigo); }
