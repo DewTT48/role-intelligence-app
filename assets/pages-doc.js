@@ -89,8 +89,8 @@
     var recKey = Object.keys(props).filter(function (k) { return props[k].role === 'recommended'; })[0];
     function pickTag(it) {
       if (!sec.pickField) return null;
-      var on = !!it[sec.pickField], scored = sec.pickField === 'scored';
-      return on ? h('span.pill.doc-in', { text: scored ? '✓ ให้คะแนน' : '✓ อยู่ในแบบฟอร์ม' }) : h('span.small.muted', { text: scored ? 'ไม่ให้คะแนน' : 'ไม่อยู่ในแบบฟอร์ม' });
+      var on = !!it[sec.pickField], t = ((props[sec.pickField] || {}).title || {}).th || '';
+      return on ? h('span.pill.doc-in', { text: '✓ ' + t }) : h('span.small.muted', { text: 'ยังไม่' + t });
     }
     if (sec.layout === 'cards') {
       return h('div.doc-items', {}, value.map(function (it, i) {
@@ -290,7 +290,7 @@
       app.leaveGuard = null;
 
       var actions = h('div.row', {},
-        ui.button('', 'กลับไปที่ JD', function () { app.go('#jd/' + src.positionId); }),
+        o.scope === 'org' ? ui.button('', 'กลับไปภาพรวมองค์กร', function () { app.go('#org'); }) : ui.button('', 'กลับไปที่ JD', function () { app.go('#jd/' + src.positionId); }),
         wordBtn(),
         ui.button('', 'ประวัติ · ' + d.versions.length + ' Rev.', history, { icon: 'history' }),
         editable ? ui.button('', lang === 'en' ? 'เปลี่ยนเป็นภาษาไทย' : 'เปลี่ยนเป็นภาษาอังกฤษ', changeLang, { icon: 'globe' }) : null);
@@ -328,15 +328,18 @@
           return card;
         }
         var canPick = sec.schema.type === 'array' && (sec.pickField || sec.total) && (c.sections[sec.key] || []).length;
-        var pickLabel = sec.pickField === 'scored' ? 'เลือกและปรับน้ำหนัก' : sec.pickField ? (sec.total ? 'เลือกเข้าแบบฟอร์มและปรับน้ำหนัก' : 'เลือกเข้าแบบฟอร์ม') : 'ปรับน้ำหนัก';
+        var pickTitle = sec.pickField && sec.schema.items && sec.schema.items.properties[sec.pickField] ? (sec.schema.items.properties[sec.pickField].title || {}).th : '';
+        var pickLabel = sec.pickField === 'in_form' ? (sec.total ? 'เลือกเข้าแบบฟอร์มและปรับน้ำหนัก' : 'เลือกเข้าแบบฟอร์ม')
+          : sec.pickField ? 'เลือก "' + pickTitle + '"' + (sec.total ? ' และปรับน้ำหนัก' : '') : 'ปรับน้ำหนัก';
         var empty = sec.schema.type === 'array' && !(c.sections[sec.key] || []).length;
         ui.mount(card, [
           h('div.row-between', {}, h('h2', { text: (i + 1) + '. ' + title }),
-            editable && !editing ? h('div.row-tight', {},
+            editable && !editing && !sec.readonly ? h('div.row-tight', {},
               canPick ? ui.button('small-btn.ind-btn', pickLabel, function () { editing = sec.key; mode = 'pick'; drawSections(); }) : null,
               ui.button('ghost.small-btn', sec.total && sec.schema.type === 'object' ? 'ปรับสัดส่วน' : 'แก้', function () { editing = sec.key; mode = 'edit'; drawSections(); }, { icon: 'edit' }),
               sec.aiEdit ? ui.button('ghost.small-btn.ai-btn', 'AI ช่วยแก้', function () { aiEdit(sec); }, { icon: 'ai' }) : null) : null),
           sec.hint ? h('p.small.muted', { text: sec.hint }) : null,
+          sec.readonly ? h('p.small.muted', { text: 'ระบบสร้างหมวดนี้เอง' + (o.kind === 'comp_library' ? ' จากเอกสารต้นทางและชื่อที่ยืนยันรวม' : '') }) : null,
           empty && sec.key === 'company_topics' ? h('p.muted.small', { text: 'ยังไม่ได้ใช้ (ปกติไม่ต้องใช้) · กด "แก้" เพื่อเพิ่มหัวข้อ แล้วตั้งสัดส่วนส่วนที่ 3 ในหมวดสัดส่วนคะแนน' }) : show(sec, c.sections[sec.key], lang),
           totalLine(sec, c.sections[sec.key])]);
         return card;
@@ -434,7 +437,9 @@
       drawSections();
       ui.mount(view, [
         ui.pageHead((lang === 'en' ? o.name.replace(/^.*\((.*)\)$/, '$1') : o.name) + ' · Rev. ' + d.version, o.title, actions),
-        h('p.muted.small', {}, 'ทำจาก ', h('a', { href: '#jd/' + src.positionId + '/' + src.version, text: 'JD Rev. ' + src.version }),
+        o.scope === 'org' ? h('p.muted.small', { text: 'รวมจาก ' + o.sourceCount + ' เอกสาร · เอกสารต้นทางไม่ถูกแก้ไขจากรายงานนี้' }) : null,
+        o.scope === 'org' && o.sourcesNewer ? ui.note('info', 'เอกสารต้นทาง ' + o.sourcesNewer + ' ฉบับถูกแก้หลังจากสร้างรายงานนี้ ถ้าต้องการให้ตรงกัน สร้างรายงานใหม่ได้ที่ภาพรวมองค์กร (2 เครดิต) ฉบับนี้ยังอยู่') : null,
+        o.scope === 'org' ? null : h('p.muted.small', {}, 'ทำจาก ', h('a', { href: '#jd/' + src.positionId + '/' + src.version, text: 'JD Rev. ' + src.version }),
           ' · JD ไม่ถูกแก้ไขจากเอกสารนี้'),
         o.jdNewer ? ui.note('info', 'JD ของตำแหน่งนี้มี Rev. ใหม่กว่าที่ใช้ทำเอกสารนี้แล้ว ถ้าต้องการให้ตรงกับ JD ล่าสุด สร้างเอกสารใหม่ได้จากหน้า JD (1 เครดิต) ฉบับนี้ยังอยู่') : null,
         !d.latest ? ui.note('warn', 'กำลังดู Rev. ' + d.version + ' (ฉบับเก่า อ่านอย่างเดียว)') : null,
@@ -455,7 +460,7 @@
       if (!k.kinds.length) return;
       ui.mount(slot, h('section.card.out-card', { 'aria-labelledby': 'out-h' },
         h('div', {}, h('span.eyebrow', { text: 'ต่อยอดจาก JD นี้ · Rev. ' + k.jdVersion }), h('h2', { id: 'out-h', text: 'ใช้ JD นี้ทำเอกสาร HR ต่อ' }),
-          h('p.muted.small', { text: 'อ่านจาก JD อย่างเดียว ไม่แก้ JD · เอกสารละ 1 เครดิต แก้ต่อเองได้ฟรี' })),
+          h('p.muted.small', {}, 'อ่านจาก JD อย่างเดียว ไม่แก้ JD · เอกสารละ 1 เครดิต แก้ต่อเองได้ฟรี · ', h('a', { href: '#org', text: 'ภาพรวมองค์กร (รวมหลายตำแหน่ง) →' }))),
         h('div.out-tiles', {}, k.kinds.map(function (x) {
           var made = x.made && x.made.length;
           return h('div.out-tile' + (x.can ? '' : '.disabled'), {},
@@ -472,15 +477,29 @@
         return h('label.option' + (val === lang ? '.on' : ''), {}, h('input', { type: 'radio', name: 'out-lang', value: val, checked: val === lang ? 'checked' : null,
           onchange: function () { lang = val; document.querySelectorAll('[name=out-lang]').forEach(function (r) { r.parentNode.classList.toggle('on', r.checked); }); } }), ' ' + text);
       };
+      var scale = null, scaleBox = null;
+      if (x.key === 'comp_dictionary' && k.scale) {
+        var cur = k.scale.current;
+        scale = cur.mode === 'own' ? 'org' : (cur.preset || 's5');
+        var opt = function (val, text, sub) {
+          return h('label.option' + (val === scale ? '.on' : ''), {}, h('span', {}, h('input', { type: 'radio', name: 'out-scale', value: val, checked: val === scale ? 'checked' : null,
+            onchange: function () { scale = val; document.querySelectorAll('[name=out-scale]').forEach(function (r) { r.closest('.option').classList.toggle('on', r.checked); }); } }), ' ' + text), h('small', { text: sub }));
+        };
+        scaleBox = h('div', {}, h('span.small', { text: 'สเกลระดับ (Dictionary ที่จะรวมเป็นคลังเดียวกันต้องใช้สเกลเดียวกัน)' }),
+          h('div.stack-tight', {}, k.scale.presets.map(function (p) { return opt(p.key, p.label.th + ' (ฟรี)', p.levels.map(function (l) { return l.name; }).join(' · ')); })
+            .concat(cur.mode === 'own' || (cur.levels && cur.levels.length) ? [opt('org', 'สเกลของบริษัท', (cur.levels || []).map(function (l) { return l.name; }).join(' · '))] : [])),
+          h('a.small', { href: '#org/scale', text: 'ตั้งสเกลของบริษัทเอง (' + k.scale.cost + ' เครดิต) →', onclick: function () { document.querySelectorAll('.modal-back').forEach(function (m) { m.remove(); }); } }));
+      }
       var body = h('div.stack', {},
         h('p', { text: 'AI อ่าน JD Rev. ' + k.jdVersion + ' แล้วเขียน' + x.name + ' · JD ไม่ถูกแก้' }),
         h('div', {}, h('span.small', { text: 'ภาษาของเอกสาร' }), h('div.row', {}, pick('th', 'ไทย'), pick('en', 'อังกฤษ'))),
+        scaleBox,
         h('p', {}, 'ใช้ ', h('strong', { text: x.credits + ' เครดิต' }), ' · เหลือ ' + ui.fmtCredits(app.me.credits.balance) + ' เครดิต'),
         h('p.muted.small', { text: 'ใช้เวลาราว 1–2 นาที ถ้าระบบขัดข้องจะคืนเครดิตอัตโนมัติ' }));
-      ui.confirmBox('สร้าง' + x.name, body, 'สร้าง · ' + x.credits + ' เครดิต').then(function (yes) {
+      ui.confirmBox('สร้าง' + (/^[A-Za-z]/.test(x.name) ? ' ' : '') + x.name, body, 'สร้าง · ' + x.credits + ' เครดิต').then(function (yes) {
         if (!yes) return;
-        var done = waiting('กำลังเขียน' + x.name);
-        api.call('output.generate', { kind: x.key, positionId: positionId, version: k.jdVersion, lang: lang }).then(function (r) {
+        var done = waiting('กำลังเขียน' + (/^[A-Za-z]/.test(x.name) ? ' ' : '') + x.name);
+        api.call('output.generate', { kind: x.key, positionId: positionId, version: k.jdVersion, lang: lang, scale: scale || undefined }).then(function (r) {
           done();
           if (r.running) { ui.toast('เอกสารนี้กำลังสร้างอยู่ รอสักครู่แล้วเปิดใหม่'); return; }
           app.refreshMe();

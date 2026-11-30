@@ -184,20 +184,55 @@
     return { tier: tier, title: a.position_title || '', department: a.department || '', reports_to: a.reports_to || '', sections: sections, order: order, omitted: omitted, meta: { provider: 'demo', model: 'demo' } };
   }
   function demoKind(key) { var k = (window.RI_DEMO.outputs || []).filter(function (x) { return x.key === key; })[0]; if (!k) throw fail('BAD_KIND', 'ไม่รู้จักเอกสารชนิดนี้'); return k; }
-  function demoKindName(k) { return k.name.th + ' (' + k.name.en + ')'; }
+  function demoKindName(k) { return k.name.th === k.name.en ? k.name.th : k.name.th + ' (' + k.name.en + ')'; }
   function demoOut(id) { var o = (db.outputs || []).filter(function (x) { return x.id === id; })[0]; if (!o) throw fail('NOT_FOUND', 'ไม่พบเอกสารนี้'); return o; }
   function demoOutput(o, version) {
     var k = demoKind(o.kind);
     var v = version ? o.versions.filter(function (x) { return x.version === Number(version); })[0] : o.versions[o.versions.length - 1];
     if (!v) throw fail('NOT_FOUND', 'ไม่พบเอกสาร Rev. นี้');
-    var latestJd = vers(o.source.positionId).slice(-1)[0];
+    var latestJd = o.source.positionId ? vers(o.source.positionId).slice(-1)[0] : null;
     var last = o.versions[o.versions.length - 1];
     return { output: { id: o.id, kind: o.kind, name: demoKindName(k), title: o.title, status: 'success', version: last.version, lang: last.lang, source: o.source,
+        scope: k.scope || 'jd', sourceCount: o.count || 1, sourcesNewer: 0,
         jdNewer: !!(latestJd && latestJd.version > o.source.version), created_at: o.created_at, updated_at: last.created_at },
       version: v.version, latest: v === last, content: v.content, sections: k.sections, freeAiEdits: Math.max(0, 3 - o.aiUsed),
       scale: k.scaleAfter ? { after: k.scaleAfter, rows: (window.RI_DEMO.outputScale || {})[v.content.lang === 'en' ? 'en' : 'th'] || [] } : null, hasForm: !!k.hasForm,
       editCosts: { item: 0.2, section: 0.5, translate: 1 },
       versions: o.versions.map(function (x) { return { version: x.version, lang: x.lang, note: x.note, created_at: x.created_at, by: 'คุณ (โหมดตัวอย่าง)' }; }).reverse() };
+  }
+  function demoMethodGet(lang) {
+    var P = (window.RI_DEMO.methodPresets || {}).comp_scale || {};
+    var cur = db.scale || { mode: 'preset', preset: 's5', levels: null, version: 0 };
+    return { presets: Object.keys(P).map(function (key) { return { key: key, label: P[key].label, levels: P[key].levels[lang === 'en' ? 'en' : 'th'].map(function (l, i) { return { level: i + 1, name: l[0], desc: l[1] }; }) }; }),
+      current: cur, cost: 1 };
+  }
+  function demoResolve(choice, lang) {
+    var cur = db.scale || { mode: 'preset', preset: 's5' };
+    var pick = choice || (cur.mode === 'own' ? 'org' : cur.preset) || 's5';
+    if (pick === 'org') return { key: 'org', label: { th: 'สเกลของบริษัท', en: 'Company scale' }, version: cur.version || 1, levels: (cur.levels || []).map(function (l, i) { return { level: i + 1, name: l.name, desc: l.desc || '' }; }) };
+    if (choice) db.scale = { mode: 'preset', preset: pick, levels: cur.levels || null, version: cur.version || 0 };
+    var P = window.RI_DEMO.methodPresets.comp_scale[pick];
+    return { key: pick, label: P.label, version: 0, levels: P.levels[lang === 'en' ? 'en' : 'th'].map(function (l, i) { return { level: i + 1, name: l[0], desc: l[1] }; }) };
+  }
+  /** A report over several documents (demo): the library lists every competency of the chosen dictionaries. */
+  function demoOrgGenerate(k, p) {
+    var ids = p.outputIds || [];
+    if (ids.length < 2) throw fail('NEED_INPUT', 'เลือกเอกสารอย่างน้อย 2 ฉบับ');
+    if (balance() < k.credits) throw fail('NOT_ENOUGH_CREDITS', 'เครดิตไม่พอ', { needed: k.credits, balance: balance() });
+    var items = ids.map(demoOut);
+    db.ledger.push({ action: 'out_' + k.key, amount: -k.credits, note: demoKindName(k), at: now() });
+    var c = JSON.parse(JSON.stringify(k.sample));
+    c.library = [];
+    items.forEach(function (o) {
+      var last = o.versions[o.versions.length - 1].content;
+      (last.sections.competencies || []).forEach(function (x) { c.library.push({ competency: x.competency, type: x.type, definition: x.definition, levels: x.levels, positions: o.title + ' · ระดับ ' + x.required_level }); });
+    });
+    (c.merge_suggestions || []).forEach(function (s) { s.accepted = false; });
+    var o = { id: 'out' + (db.outputs.length + 1), kind: k.key, title: 'ภาพรวมองค์กร · ' + items.length + ' ตำแหน่ง', source: {}, scope: 'org', count: items.length,
+      versions: [{ version: 1, lang: 'th', note: 'รวมจาก ' + items.length + ' เอกสาร', created_at: now(), content: { lang: 'th', order: k.sections.map(function (x) { return x.key; }), sections: c, meta: {} } }],
+      aiUsed: 0, created_at: now() };
+    db.outputs.push(o);
+    return Object.assign(demoOutput(o), { charged: k.credits });
   }
   function demoQueueState() {
     var rows = [], t = Date.now();
@@ -588,7 +623,8 @@
       var rank = { bronze: 0, silver: 1, gold: 2 };
       db.outputs = db.outputs || [];
       return { jdVersion: v.version, jdTier: v.tier, jdLang: v.jd.lang || 'th', credits: me().credits,
-        kinds: (window.RI_DEMO.outputs || []).map(function (k) {
+        scale: demoMethodGet(v.jd.lang),
+        kinds: (window.RI_DEMO.outputs || []).filter(function (k) { return k.scope !== 'org'; }).map(function (k) {
           var can = rank[v.tier] >= rank[k.minTier];
           return { key: k.key, name: demoKindName(k), desc: k.desc, credits: k.credits, can: can, reason: can ? '' : 'ต้องเป็น JD ระดับ Role Profile ขึ้นไป',
             made: db.outputs.filter(function (o) { return o.kind === k.key && o.source.positionId === row.id; }).map(function (o) { return o.id; }) };
@@ -596,6 +632,7 @@
     },
     'output.generate': function (p) {
       var k = demoKind(p.kind);
+      if (k.scope === 'org') return demoOrgGenerate(k, p);
       var row = pos(p.positionId);
       var vs = vers(row.id);
       var v = p.version ? vs.filter(function (x) { return x.version === Number(p.version); })[0] : vs[vs.length - 1];
@@ -606,8 +643,37 @@
         versions: [{ version: 1, lang: p.lang || 'th', note: 'สร้างจาก JD Rev. ' + v.version, created_at: now(),
           content: { lang: p.lang || 'th', order: k.sections.map(function (x) { return x.key; }), sections: JSON.parse(JSON.stringify(k.sample)), meta: {} } }],
         aiUsed: 0, created_at: now() };
+      if (k.methodKind) {
+        var m = demoResolve(p.scale, p.lang);
+        o.method = m;
+        o.versions[0].content.meta = { method: m };
+        o.versions[0].content.sections.scale = m.levels.map(function (l) { return { level: l.level, name: l.name, desc: l.desc }; });
+      }
       db.outputs.push(o);
       return Object.assign(demoOutput(o), { charged: k.credits });
+    },
+    'output.orgKinds': function () {
+      db.outputs = db.outputs || [];
+      return { credits: me().credits, kinds: (window.RI_DEMO.outputs || []).filter(function (k) { return k.scope === 'org'; }).map(function (k) {
+        var from = demoKind(k.from);
+        return { key: k.key, name: demoKindName(k), desc: k.desc, credits: k.credits, from: k.from, fromName: demoKindName(from), cap: 20,
+          sources: db.outputs.filter(function (o) { return o.kind === k.from; }).map(function (o) {
+            var last = o.versions[o.versions.length - 1];
+            return { id: o.id, title: o.title, lang: last.lang, version: last.version, updated_at: last.created_at,
+              method: o.method ? { key: o.method.key, version: o.method.version || 0, label: o.method.label, levels: o.method.levels.length } : null };
+          }),
+          reports: db.outputs.filter(function (o) { return o.kind === k.key; }).map(function (o) { return demoOutput(o).output; }) };
+      }) };
+    },
+    'method.get': function (p) { return demoMethodGet(p.lang); },
+    'method.choose': function (p) { db.scale = { mode: 'preset', preset: p.preset, levels: (db.scale || {}).levels || null, version: (db.scale || {}).version || 0 }; return demoMethodGet(); },
+    'method.saveOwn': function (p) {
+      if (!p.levels || p.levels.length < 3 || p.levels.length > 6) throw fail('BAD_VALUE', 'สเกลต้องมี 3–6 ระดับ');
+      if (p.levels.some(function (l) { return !String(l.name || '').trim(); })) throw fail('BAD_VALUE', 'ใส่ชื่อให้ครบทุกระดับ');
+      if (balance() < 1) throw fail('NOT_ENOUGH_CREDITS', 'เครดิตไม่พอ', { needed: 1, balance: balance() });
+      db.ledger.push({ action: 'method_comp_scale', amount: -1, note: 'ตั้งสเกล Competency ของบริษัท', at: now() });
+      db.scale = { mode: 'own', levels: p.levels, version: ((db.scale || {}).version || 0) + 1 };
+      return Object.assign(demoMethodGet(), { charged: 1, credits: me().credits });
     },
     'output.list': function (p) {
       return (db.outputs || []).filter(function (o) { return !p || !p.positionId || o.source.positionId === p.positionId; }).map(function (o) { return demoOutput(o).output; });

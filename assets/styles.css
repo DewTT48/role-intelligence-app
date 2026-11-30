@@ -796,3 +796,7 @@ p.doc-total { margin: 8px 0 0; }
 .scale-anchor td:first-child { color: var(--pink-ink); font-weight: 700; }
 .doc-check { flex-direction: row; align-items: center; gap: 8px; }
 html.poster .btn.ind-btn { background: var(--indigo); color: #fff; border-color: var(--indigo); }
+.scale-row { display: grid; grid-template-columns: 24px minmax(0, 1fr) minmax(0, 2fr) 36px; gap: 8px; align-items: center; }
+.scale-row input { width: 100%; box-sizing: border-box; }
+.plain-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+@media (max-width: 640px) { .scale-row { display: flex; flex-wrap: wrap; } .scale-row input { flex: 1 1 100%; } }
