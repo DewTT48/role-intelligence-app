@@ -12,7 +12,7 @@
   }
   function waiting(title) {
     var back = h('div.modal-back', { role: 'alertdialog', 'aria-label': title },
-      h('div.modal.center', {}, h('div.spinner', { 'aria-hidden': 'true' }), h('h2', { text: title }), h('p.muted.small', { text: 'ใช้เวลาราว 1 นาที อย่าเพิ่งปิดหน้านี้' })));
+      h('div.modal.center', {}, h('div.spinner', { 'aria-hidden': 'true' }), h('h2', { text: title }), h('p.muted.small', { text: 'ใช้เวลาราว 1–2 นาที อย่าเพิ่งปิดหน้านี้' })));
     document.body.appendChild(back);
     return function () { back.remove(); };
   }
@@ -354,7 +354,7 @@
         h('p', { text: 'AI อ่าน JD Rev. ' + k.jdVersion + ' แล้วเขียน' + x.name + ' · JD ไม่ถูกแก้' }),
         h('div', {}, h('span.small', { text: 'ภาษาของเอกสาร' }), h('div.row', {}, pick('th', 'ไทย'), pick('en', 'อังกฤษ'))),
         h('p', {}, 'ใช้ ', h('strong', { text: x.credits + ' เครดิต' }), ' · เหลือ ' + ui.fmtCredits(app.me.credits.balance) + ' เครดิต'),
-        h('p.muted.small', { text: 'ใช้เวลาราว 1 นาที ถ้าระบบขัดข้องจะคืนเครดิตอัตโนมัติ' }));
+        h('p.muted.small', { text: 'ใช้เวลาราว 1–2 นาที ถ้าระบบขัดข้องจะคืนเครดิตอัตโนมัติ' }));
       ui.confirmBox('สร้าง' + x.name, body, 'สร้าง · ' + x.credits + ' เครดิต').then(function (yes) {
         if (!yes) return;
         var done = waiting('กำลังเขียน' + x.name);
