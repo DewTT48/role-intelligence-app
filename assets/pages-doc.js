@@ -28,9 +28,11 @@
 
   // ---------------- weights that must add up to sec.total (backend Outputs.js checks it too) ----------------
   function numKeys(schema) { return Object.keys(schema.properties || {}).filter(function (k) { var t = schema.properties[k].type; return t === 'integer' || t === 'number'; }); }
+  /** Indexes of the items that count: all, or those ticked in sec.pickField (e.g. "in the form"). */
+  function counted(sec, value) { var out = []; (value || []).forEach(function (it, i) { if (!sec.pickField || it[sec.pickField]) out.push(i); }); return out; }
   function weights(sec, value) {
     if (!sec.total) return null;
-    if (sec.schema.type === 'array') return (value || []).map(function (it) { return Number(it[sec.weightField]) || 0; });
+    if (sec.schema.type === 'array') return counted(sec, value).map(function (i) { return Number(value[i][sec.weightField]) || 0; });
     return numKeys(sec.schema).map(function (k) { return Number((value || {})[k]) || 0; });
   }
   function sum(a) { return a.reduce(function (x, y) { return x + y; }, 0); }
@@ -46,7 +48,10 @@
     return out;
   }
   function withWeights(sec, value, nums) {
-    if (sec.schema.type === 'array') return value.map(function (it, i) { var o = Object.assign({}, it); o[sec.weightField] = nums[i]; return o; });
+    if (sec.schema.type === 'array') {
+      var idx = counted(sec, value);
+      return value.map(function (it, i) { var o = Object.assign({}, it); var at = idx.indexOf(i); if (at >= 0) o[sec.weightField] = nums[at]; return o; });
+    }
     var o = Object.assign({}, value);
     numKeys(sec.schema).forEach(function (k, i) { o[k] = nums[i]; });
     return o;
@@ -55,7 +60,8 @@
     var w = weights(sec, value);
     if (!w || sec.schema.type !== 'array') return null;
     var t = sum(w);
-    return h('p.small.doc-total' + (t === sec.total ? '' : '.bad'), { text: 'รวมน้ำหนัก ' + t + '%' + (t === sec.total ? '' : ' · ต้องรวมเป็น ' + sec.total + '%') });
+    if (!w.length) return null;
+    return h('p.small.doc-total' + (t === sec.total ? '' : '.bad'), { text: 'รวมน้ำหนัก ' + t + '%' + (sec.pickField ? ' (เฉพาะที่อยู่ในแบบฟอร์ม)' : '') + (t === sec.total ? '' : ' · ต้องรวมเป็น ' + sec.total + '%') });
   }
 
   /** Text of one field: several lines become a bullet list (the AI puts one point per line); 3–5 never breaks at the dash. */
@@ -78,12 +84,19 @@
     if (s.type !== 'array') return h('p', { text: String(value) });
     if (!value || !value.length) return h('p.muted', { text: '-' });
     if (s.items.type !== 'object') return h('ol.jd-list', {}, value.map(function (x) { return h('li', { text: x }); }));
-    var keys = Object.keys(s.items.properties);
+    var props = s.items.properties;
+    var keys = Object.keys(props).filter(function (k) { return props[k].type !== 'boolean'; });
+    var recKey = Object.keys(props).filter(function (k) { return props[k].role === 'recommended'; })[0];
+    function pickTag(it) {
+      if (!sec.pickField) return null;
+      var on = !!it[sec.pickField], scored = sec.pickField === 'scored';
+      return on ? h('span.pill.doc-in', { text: scored ? '✓ ให้คะแนน' : '✓ อยู่ในแบบฟอร์ม' }) : h('span.small.muted', { text: scored ? 'ไม่ให้คะแนน' : 'ไม่อยู่ในแบบฟอร์ม' });
+    }
     if (sec.layout === 'cards') {
       return h('div.doc-items', {}, value.map(function (it, i) {
-        return h('div.doc-item', {},
+        return h('div.doc-item' + (sec.pickField && !it[sec.pickField] ? '.doc-out' : ''), {},
           h('div.doc-item-head', {}, h('span.doc-no', { text: String(i + 1) }), h('strong', { text: String(it[keys[0]] || '-') }),
-            it.type ? h('span.pill', { text: it.type }) : null),
+            it.type ? h('span.pill', { text: it.type }) : null, recKey && it[recKey] ? h('span.rec-tag', { text: 'แนะนำ' }) : null, pickTag(it)),
           h('dl.doc-dl', {}, keys.slice(1).filter(function (k) { return k !== 'type'; }).map(function (k) {
             return [h('dt', { text: label(s, k, lang) }), h('dd', {}, textBlock(it[k]))];
           })));
@@ -92,6 +105,7 @@
     return h('div.table-wrap', {}, h('table.doc-table', {},
       h('thead', {}, h('tr', {}, keys.map(function (k) { return h('th', { text: label(s, k, lang) }); }))),
       h('tbody', {}, value.map(function (it) { return h('tr', {}, keys.map(function (k) { return h('td', {}, textBlock(it[k])); })); }))));
+    // (tables never carry ticks: kinds with ticks use cards)
   }
 
   // ---------------- editing a section from its schema → {el, value()} ----------------
@@ -104,7 +118,7 @@
   }
   function blank(schema) {
     if (schema.type === 'object') { var o = {}; Object.keys(schema.properties).forEach(function (k) { o[k] = blank(schema.properties[k]); }); return o; }
-    return schema.type === 'integer' || schema.type === 'number' ? 0 : '';
+    return schema.type === 'integer' || schema.type === 'number' ? 0 : schema.type === 'boolean' ? false : '';
   }
   function editor(sec, value, lang) {
     var s = sec.schema;
@@ -124,9 +138,12 @@
       var rows = Object.keys(s.properties).map(function (k) {
         var p = s.properties[k], num = p.type === 'integer' || p.type === 'number';
         var input = num ? h('input', { type: 'number', min: p.minimum, max: p.maximum, value: String((value || {})[k]), oninput: function () {
-          // a split of two numbers (e.g. results / behaviours): the other one follows, so they always add up
-          var nk = numKeys(s);
-          if (sec.total && nk.length === 2) { var other = inputs[nk[0] === k ? nk[1] : nk[0]].el; other.value = String(Math.max(0, sec.total - (Number(input.value) || 0))); }
+          // a split where only one other number is in use (e.g. results / behaviours, Part 3 at 0): that one follows, so they always add up
+          if (sec.total) {
+            var others = numKeys(s).filter(function (x) { return x !== k && Number(inputs[x].el.value) > 0; });
+            var zeros = numKeys(s).filter(function (x) { return x !== k && others.indexOf(x) < 0; });
+            if (others.length === 1 && zeros.every(function (x) { return !Number(inputs[x].el.value); })) inputs[others[0]].el.value = String(Math.max(0, sec.total - (Number(input.value) || 0)));
+          }
           refreshTotal();
         } }) : area((value || {})[k], k);
         inputs[k] = { el: input, num: num };
@@ -139,9 +156,15 @@
     }
     var items = JSON.parse(JSON.stringify(value || []));
     var box = h('div.doc-edit-list');
-    var getters = [], weightInputs = [];
+    var getters = [], weightInputs = [], pickInputs = [];
+    /** A newly ticked item without a weight gets an average share, so the form never shows 0%; the total then says what to fix. */
+    function gaveShare(i) {
+      if (!sec.total || !pickInputs[i] || !pickInputs[i].checked || !weightInputs[i] || Number(weightInputs[i].value)) return;
+      var n = pickInputs.filter(function (x) { return x && x.checked; }).length;
+      weightInputs[i].value = String(Math.round(sec.total / Math.max(1, n)));
+    }
     function draw() {
-      getters = []; weightInputs = [];
+      getters = []; weightInputs = []; pickInputs = [];
       ui.mount(box, items.map(function (it, i) {
         var row;
         if (s.items.type !== 'object') {
@@ -151,13 +174,16 @@
         } else {
           var fields = Object.keys(s.items.properties).map(function (k) {
             var p = s.items.properties[k];
-            var input = p.type === 'integer' || p.type === 'number'
-              ? h('input', { type: 'number', min: p.minimum, max: p.maximum, value: String(it[k] === undefined ? 0 : it[k]), oninput: refreshTotal })
-              : area(it[k], label(s, k, lang));
-            if (k === sec.weightField) weightInputs.push(input);
-            return { k: k, el: h('label.field.doc-field', {}, h('span', { text: label(s, k, lang) }), input), input: input, num: p.type !== 'string' };
+            var input = p.type === 'boolean'
+              ? h('input', { type: 'checkbox', checked: it[k] ? 'checked' : null, onchange: function () { if (k === sec.pickField) gaveShare(i); refreshTotal(); } })
+              : p.type === 'integer' || p.type === 'number'
+                ? h('input', { type: 'number', min: p.minimum, max: p.maximum, value: String(it[k] === undefined ? 0 : it[k]), oninput: refreshTotal })
+                : area(it[k], label(s, k, lang));
+            if (k === sec.weightField) weightInputs[i] = input;
+            if (k === sec.pickField) pickInputs[i] = input;
+            return { k: k, el: h('label.field.doc-field' + (p.type === 'boolean' ? '.doc-check' : ''), {}, h('span', { text: label(s, k, lang) }), input), input: input, type: p.type };
           });
-          getters.push(function () { var o = {}; fields.forEach(function (f) { o[f.k] = f.num ? Number(f.input.value) : f.input.value; }); return o; });
+          getters.push(function () { var o = {}; fields.forEach(function (f) { o[f.k] = f.type === 'boolean' ? f.input.checked : f.type === 'string' ? f.input.value : Number(f.input.value); }); return o; });
           row = h('div.doc-edit-fields', {}, fields.map(function (f) { return f.el; }));
         }
         return h('fieldset.doc-edit-item', {}, h('legend', { text: 'ข้อ ' + (i + 1) }), row,
@@ -167,10 +193,56 @@
     }
     function collect() { items = getters.map(function (g) { return g(); }); }
     api_.value = function () { collect(); return items; };
-    setWeights = function (nums) { weightInputs.forEach(function (inp, i) { inp.value = String(nums[i]); }); refreshTotal(); };
+    setWeights = function (nums) { counted(sec, api_.value()).forEach(function (i, j) { if (weightInputs[i]) weightInputs[i].value = String(nums[j]); }); refreshTotal(); };
     draw();
     var add = ui.button('small-btn', 'เพิ่มข้อ', function () { collect(); items.push(blank(s.items)); draw(); }, { icon: 'plus' });
     return { el: h('div.stack', {}, box, h('div.row', {}, add), totalBox), value: api_.value };
+  }
+
+  // ---------------- picking what goes into the form + weights, without opening every text → {el, value()} ----------------
+  /** warn(items) → [{ok, text}] extra lines for this kind (time, topics without questions, Core taken out …). */
+  function picker(sec, value, lang, warn) {
+    var s = sec.schema, props = s.items.properties;
+    var keys = Object.keys(props).filter(function (k) { return props[k].type === 'string'; });
+    var recKey = Object.keys(props).filter(function (k) { return props[k].role === 'recommended'; })[0];
+    var items = JSON.parse(JSON.stringify(value || []));
+    var box = h('div.pick-list'), status = h('div.stack-tight');
+    function total() { var w = weights(sec, items); return w ? sum(w) : 0; }
+    function refresh() {
+      var lines_ = [];
+      if (sec.total) {
+        var w = weights(sec, items), t = sum(w);
+        if (!w.length) lines_.push({ ok: !!sec.allowEmpty, text: sec.allowEmpty ? 'ยังไม่มีหัวข้อที่ให้คะแนน' : 'ต้องเลือกอย่างน้อย 1 ข้อ' });
+        else lines_.push({ ok: t === sec.total, text: 'น้ำหนักรวม ' + t + '%' + (t === sec.total ? ' ✓' : t < sec.total ? ' · ขาดอีก ' + (sec.total - t) + '%' : ' · เกิน ' + (t - sec.total) + '%'),
+          fix: t !== sec.total ? balance(w, sec.total) : null });
+      }
+      (warn ? warn(items) : []).forEach(function (x) { lines_.push(x); });
+      ui.mount(status, lines_.map(function (x) {
+        return h('div.pick-status' + (x.ok ? '.ok' : '.bad'), {}, h('span', { text: x.text }),
+          x.fix ? ui.button('small-btn', 'ให้ระบบเกลี่ยตามสัดส่วน (' + x.fix.join(' / ') + ')', function () { items = withWeights(sec, items, x.fix); draw(); }) : null);
+      }));
+    }
+    function draw() {
+      ui.mount(box, items.map(function (it, i) {
+        var tick = sec.pickField ? h('input', { type: 'checkbox', checked: it[sec.pickField] ? 'checked' : null, 'aria-label': 'เลือกข้อ ' + (i + 1), onchange: function (e) {
+          it[sec.pickField] = e.target.checked;
+          if (e.target.checked && sec.total && !Number(it[sec.weightField])) it[sec.weightField] = Math.round(sec.total / Math.max(1, counted(sec, items).length));
+          draw();
+        } }) : h('span');
+        var active = !sec.pickField || it[sec.pickField];
+        var w = sec.weightField ? (active ? h('input.w-in', { type: 'number', min: 0, max: sec.total, value: String(it[sec.weightField] || 0), 'aria-label': 'น้ำหนัก ข้อ ' + (i + 1),
+          oninput: function (e) { it[sec.weightField] = Number(e.target.value) || 0; refresh(); } }) : h('span.small.muted', { text: '–' })) : null;
+        return h('label.pick-row' + (active ? '' : '.off'), {}, tick,
+          h('span.pick-main', {}, h('strong', { text: String(it[keys[0]] || '-') }), keys[1] && keys[1] !== 'type' ? h('small', { text: String(it[keys[1]] || '').slice(0, 140) }) : null),
+          h('span.row-tight', {}, it.type ? h('span.pill', { text: it.type }) : null, recKey && it[recKey] ? h('span.rec-tag', { text: 'แนะนำ' }) : null, w, w ? h('span.small', { text: '%' }) : null));
+      }));
+      refresh();
+    }
+    var tools = h('div.row', {},
+      recKey && sec.pickField ? ui.button('small-btn', 'ใช้ตามที่แนะนำ', function () { items.forEach(function (it) { it[sec.pickField] = !!it[recKey]; }); draw(); }) : null,
+      sec.pickField ? ui.button('small-btn', 'เลือกทั้งหมด', function () { items.forEach(function (it) { it[sec.pickField] = true; }); draw(); }) : null);
+    draw();
+    return { el: h('div.stack', {}, tools, status, box), value: function () { return items; }, total: total };
   }
 
   // ---------------- #doc/<id>[/<rev>] ----------------
@@ -189,6 +261,32 @@
       var editable = d.latest;
       var src = o.source || {};
       var editing = null;   // section key open for editing (one at a time)
+      var mode = 'edit';    // 'edit' = all fields · 'pick' = ticks and weights only
+      /** Extra warnings while picking, per kind (owner 2026-11-30: time for interviews, topics without questions, Core taken out, too many items). */
+      function warnFor(sec) {
+        if (o.kind === 'interview_kit' && (sec.key === 'competency_questions' || sec.key === 'job_questions')) {
+          return function (items) {
+            var other = sec.key === 'competency_questions' ? c.sections.job_questions : c.sections.competency_questions;
+            var all = items.concat(other || []).filter(function (q) { return q.in_form; });
+            var mins = all.length * 5 + 10;
+            var topics = (c.sections.scorecard || []).map(function (t) { return t.criterion; });
+            var empty = topics.filter(function (t) { return !all.some(function (q) { return q.criterion === t; }); });
+            var out = [{ ok: mins <= 60, text: all.length + ' คำถามในแบบฟอร์ม (รวมทั้งสองหมวด) · สัมภาษณ์ราว ' + mins + ' นาที' + (mins > 60 ? ' · เกิน 60 นาที ลองลดคำถาม' : '') }];
+            if (empty.length) out.push({ ok: false, text: 'หัวข้อที่ยังไม่มีคำถามในแบบฟอร์ม: ' + empty.join(', ') + ' · กรรมการจะไม่มีข้อมูลให้คะแนน' });
+            return out;
+          };
+        }
+        if (o.kind === 'appraisal' && sec.key === 'competencies') {
+          return function (items) {
+            var on = items.filter(function (x) { return x.in_form; });
+            var coreOff = items.filter(function (x) { return /^core$/i.test(x.type) && !x.in_form; }).length;
+            var out = [{ ok: on.length <= 12, text: 'ประเมิน ' + on.length + ' หัวข้อ' + (on.length > 12 ? ' · มากเกินไป หัวหน้ามักให้คะแนนกลาง ๆ ทุกข้อ แนะนำไม่เกิน 12' : '') }];
+            if (coreOff) out.push({ ok: false, text: 'เอา Core ออก ' + coreOff + ' ตัว · Core ควรประเมินเหมือนกันทุกตำแหน่ง เพื่อเทียบคะแนนข้ามฝ่ายได้' });
+            return out;
+          };
+        }
+        return null;
+      }
       app.leaveGuard = null;
 
       var actions = h('div.row', {},
@@ -199,13 +297,23 @@
 
       var secs = h('div.stack');
       function drawSections() {
-        ui.mount(secs, d.sections.map(function (sec, i) { return sectionCard(sec, i); }));
+        var cards = [];
+        d.sections.forEach(function (sec, i) {
+          cards.push(sectionCard(sec, i));
+          if (d.scale && d.scale.after === sec.key) {
+            cards.push(h('section.card.doc-sec', {}, h('h2', { text: lang === 'en' ? 'Rating scale (same in the guide and the form)' : 'สเกลคะแนน (ใช้เหมือนกันทั้งคู่มือและแบบฟอร์ม)' }),
+              h('div.table-wrap', {}, h('table.doc-table', {}, h('thead', {}, h('tr', {}, h('th', { text: lang === 'en' ? 'Score' : 'คะแนน' }), h('th', { text: lang === 'en' ? 'Level' : 'ระดับ' }), h('th', { text: lang === 'en' ? 'Meaning' : 'ความหมาย' }))),
+                h('tbody', {}, d.scale.rows.map(function (r) { return h('tr' + (r[0] % 2 ? '.scale-anchor' : ''), {}, h('td', { text: String(r[0]) }), h('td', { text: r[1] }), h('td', { text: r[2] })); })))),
+              h('p.small.muted', { text: 'ระบบกำหนดสเกลนี้เอง ใช้เหมือนกันทุกเอกสาร' })));
+          }
+        });
+        ui.mount(secs, cards);
       }
       function sectionCard(sec, i) {
         var title = sec.title[lang] || sec.title.th;
         var card = h('section.card.doc-sec', { id: 'sec-' + sec.key });
         if (editing === sec.key) {
-          var ed = editor(sec, c.sections[sec.key], lang);
+          var ed = mode === 'pick' ? picker(sec, c.sections[sec.key], lang, warnFor(sec)) : editor(sec, c.sections[sec.key], lang);
           app.leaveGuard = function () { return true; };
           var saveBtn = ui.button('primary', 'บันทึกเป็น Rev. ' + (d.version + 1), function () {
             ui.busy(saveBtn, 'กำลังบันทึก…', function () {
@@ -219,12 +327,18 @@
             h('div.row.end', {}, ui.button('ghost', 'ยกเลิก', function () { app.leaveGuard = null; editing = null; drawSections(); }), saveBtn)]);
           return card;
         }
+        var canPick = sec.schema.type === 'array' && (sec.pickField || sec.total) && (c.sections[sec.key] || []).length;
+        var pickLabel = sec.pickField === 'scored' ? 'เลือกและปรับน้ำหนัก' : sec.pickField ? (sec.total ? 'เลือกเข้าแบบฟอร์มและปรับน้ำหนัก' : 'เลือกเข้าแบบฟอร์ม') : 'ปรับน้ำหนัก';
+        var empty = sec.schema.type === 'array' && !(c.sections[sec.key] || []).length;
         ui.mount(card, [
           h('div.row-between', {}, h('h2', { text: (i + 1) + '. ' + title }),
             editable && !editing ? h('div.row-tight', {},
-              ui.button('ghost.small-btn', 'แก้', function () { editing = sec.key; drawSections(); }, { icon: 'edit' }),
+              canPick ? ui.button('small-btn.ind-btn', pickLabel, function () { editing = sec.key; mode = 'pick'; drawSections(); }) : null,
+              ui.button('ghost.small-btn', sec.total && sec.schema.type === 'object' ? 'ปรับสัดส่วน' : 'แก้', function () { editing = sec.key; mode = 'edit'; drawSections(); }, { icon: 'edit' }),
               sec.aiEdit ? ui.button('ghost.small-btn.ai-btn', 'AI ช่วยแก้', function () { aiEdit(sec); }, { icon: 'ai' }) : null) : null),
-          show(sec, c.sections[sec.key], lang), totalLine(sec, c.sections[sec.key])]);
+          sec.hint ? h('p.small.muted', { text: sec.hint }) : null,
+          empty && sec.key === 'company_topics' ? h('p.muted.small', { text: 'ยังไม่ได้ใช้ (ปกติไม่ต้องใช้) · กด "แก้" เพื่อเพิ่มหัวข้อ แล้วตั้งสัดส่วนส่วนที่ 3 ในหมวดสัดส่วนคะแนน' }) : show(sec, c.sections[sec.key], lang),
+          totalLine(sec, c.sections[sec.key])]);
         return card;
       }
 
@@ -324,6 +438,7 @@
           ' · JD ไม่ถูกแก้ไขจากเอกสารนี้'),
         o.jdNewer ? ui.note('info', 'JD ของตำแหน่งนี้มี Rev. ใหม่กว่าที่ใช้ทำเอกสารนี้แล้ว ถ้าต้องการให้ตรงกับ JD ล่าสุด สร้างเอกสารใหม่ได้จากหน้า JD (1 เครดิต) ฉบับนี้ยังอยู่') : null,
         !d.latest ? ui.note('warn', 'กำลังดู Rev. ' + d.version + ' (ฉบับเก่า อ่านอย่างเดียว)') : null,
+        d.hasForm ? ui.note('info', 'ไฟล์ Word มี 2 ส่วน: ส่วน ก คู่มือ (ทุกอย่างในหน้านี้) · ส่วน ข แบบฟอร์มพร้อมพิมพ์ สร้างจากข้อที่ "อยู่ในแบบฟอร์ม" และน้ำหนักในหน้านี้ ไม่ใช้เครดิตเพิ่ม') : null,
         editable ? h('div.edit-help', {}, h('strong', { text: 'แก้ได้ทุกหมวด' }),
           h('span', { text: 'กด "แก้" แล้วพิมพ์ได้เลย (ฟรี) · หรือ "AI ช่วยแก้" ฟรี เหลือ ' + d.freeAiEdits + ' ครั้งในเอกสารนี้ จากนั้นทีละข้อ ' + d.editCosts.item +
             ' / ทั้งหมวด ' + d.editCosts.section + ' เครดิต · ทุกการบันทึกเป็น Rev. ใหม่' })) : null,

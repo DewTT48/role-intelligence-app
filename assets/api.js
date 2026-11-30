@@ -195,6 +195,7 @@
     return { output: { id: o.id, kind: o.kind, name: demoKindName(k), title: o.title, status: 'success', version: last.version, lang: last.lang, source: o.source,
         jdNewer: !!(latestJd && latestJd.version > o.source.version), created_at: o.created_at, updated_at: last.created_at },
       version: v.version, latest: v === last, content: v.content, sections: k.sections, freeAiEdits: Math.max(0, 3 - o.aiUsed),
+      scale: k.scaleAfter ? { after: k.scaleAfter, rows: (window.RI_DEMO.outputScale || {})[v.content.lang === 'en' ? 'en' : 'th'] || [] } : null, hasForm: !!k.hasForm,
       editCosts: { item: 0.2, section: 0.5, translate: 1 },
       versions: o.versions.map(function (x) { return { version: x.version, lang: x.lang, note: x.note, created_at: x.created_at, by: 'คุณ (โหมดตัวอย่าง)' }; }).reverse() };
   }
@@ -617,12 +618,17 @@
       if (p.version && Number(p.version) !== last.version) throw fail('STALE_VERSION', 'มีการแก้เอกสารนี้จากที่อื่นแล้ว กรุณาโหลดหน้าใหม่');
       var c = JSON.parse(JSON.stringify(last.content));
       var k = demoKind(o.kind);
+      if (o.kind === 'appraisal' && p.sections && p.sections.split && Number(p.sections.split.custom_weight) > 0 &&
+        !((p.sections.company_topics || c.sections.company_topics || []).some(function (t) { return t.scored && String(t.topic).trim(); }))) {
+        throw fail('PART3_EMPTY', 'ส่วนที่ 3 มีสัดส่วน ' + p.sections.split.custom_weight + '% แต่ยังไม่มีหัวข้อเพิ่มเติมที่ให้คะแนน · เพิ่มหัวข้อ หรือตั้งส่วนที่ 3 เป็น 0%');
+      }
       Object.keys(p.sections || {}).forEach(function (key) {
         var sec = k.sections.filter(function (x) { return x.key === key; })[0], v = p.sections[key];
-        if (sec && sec.total) {   // same rule as the backend: weights add up to the total
-          var w = sec.schema.type === 'array' ? v.map(function (it) { return Number(it[sec.weightField]) || 0; })
+        if (sec && sec.total) {   // same rule as the backend: weights of what counts (ticked "in the form") add up to the total
+          var w = sec.schema.type === 'array' ? v.filter(function (it) { return !sec.pickField || it[sec.pickField]; }).map(function (it) { return Number(it[sec.weightField]) || 0; })
             : Object.keys(sec.schema.properties).map(function (pk) { return Number(v[pk]) || 0; });
-          if (!w.length) throw fail('WEIGHTS_EMPTY', sec.title.th + ' ต้องมีอย่างน้อย 1 ข้อ');
+          if (!w.length && sec.allowEmpty) { c.sections[key] = v; return; }
+          if (!w.length) throw fail('WEIGHTS_EMPTY', sec.title.th + ' ต้องเลือกอย่างน้อย 1 ข้อ');
           var t = w.reduce(function (a, b) { return a + b; }, 0);
           if (t !== sec.total) throw fail('WEIGHTS_NOT_100', 'น้ำหนักใน "' + sec.title.th + '" รวมได้ ' + t + '% ต้องรวมเป็น ' + sec.total + '% ก่อนบันทึก');
         }
