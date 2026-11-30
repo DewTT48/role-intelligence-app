@@ -390,7 +390,7 @@
 
   // ---------------- credits ----------------
   var ACTION_LABEL = { feedback_bonus: 'ขอบคุณที่ตอบแบบสอบถาม',
-    signup_bonus: 'เครดิตฟรีเมื่อสมัคร', company_profile_bonus: 'โบนัสข้อมูลบริษัท', core_competency_bonus: 'โบนัส Core Competency', jd_translate: 'เปลี่ยนภาษา JD', out_translate: 'เปลี่ยนภาษาเอกสารต่อยอด', jd_duplicate: 'คัดลอก JD ทั้งฉบับ', ai_edit_item: 'AI แก้ทีละข้อ', ai_edit_section: 'AI แก้ทั้งหมวด', leadership_competency_bonus: 'โบนัส Leadership Competency', admin_grant: 'เครดิตจากผู้ดูแลระบบ', admin_deduct: 'ผู้ดูแลปรับลด', purchase: 'ซื้อเครดิต', jd_silver: 'สร้าง Role Profile',
+    signup_bonus: 'เครดิตฟรีเมื่อสมัคร', company_profile_bonus: 'โบนัสข้อมูลบริษัท', core_competency_bonus: 'โบนัส Core Competency', jd_translate: 'เปลี่ยนภาษา JD', out_translate: 'เปลี่ยนภาษาเอกสารต่อยอด', method_comp_scale: 'ตั้งสเกล Competency ของบริษัท', method_job_weights: 'ตั้งน้ำหนักประเมินค่างานของบริษัท', jd_duplicate: 'คัดลอก JD ทั้งฉบับ', ai_edit_item: 'AI แก้ทีละข้อ', ai_edit_section: 'AI แก้ทั้งหมวด', leadership_competency_bonus: 'โบนัส Leadership Competency', admin_grant: 'เครดิตจากผู้ดูแลระบบ', admin_deduct: 'ผู้ดูแลปรับลด', purchase: 'ซื้อเครดิต', jd_silver: 'สร้าง Role Profile',
     jd_gold: 'สร้าง Role Blueprint', refund: 'คืนเครดิต', topup: 'เติมเครดิต', launch_bonus: 'โบนัสเปิดตัว', test: 'ปรับเครดิต', expire: 'เครดิตหมดอายุ'
   };
 

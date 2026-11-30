@@ -331,10 +331,23 @@
       }
 
       var secs = h('div.stack');
+      /** Job evaluation: every level of every factor, the level given highlighted, so the result can be explained. */
+      function criteriaCard(cr) {
+        return h('section.card.doc-sec', {}, h('h2', { text: 'เกณฑ์ที่ใช้ (8 ปัจจัย × 6 ระดับ)' }),
+          h('p.small.muted', { text: cr.formula + ' · กดที่ปัจจัยเพื่อดูทุกระดับ' }),
+          h('div.stack-tight', {}, cr.factors.map(function (f, i) {
+            return h('details.crit', {}, h('summary', {}, h('strong', { text: (i + 1) + '. ' + f.name }), h('span.small.muted', { text: ' · ได้ระดับ ' + f.level + ' · น้ำหนัก ' + f.weight + '%' })),
+              h('ol.crit-levels', {}, f.levels.map(function (l) {
+                return h('li' + (l.level === f.level ? '.on' : ''), {}, h('span.mono', { text: String(l.level) }), h('span', { text: l.text }), h('span.small', { text: l.points + ' คะแนน' }));
+              })));
+          })),
+          h('p.small.muted', { text: 'ระดับงาน: ' + cr.grades.map(function (g) { return g.grade + ' ' + g.min + '–' + g.max; }).join(' · ') }));
+      }
       function drawSections() {
         var cards = [];
         d.sections.forEach(function (sec, i) {
           cards.push(sectionCard(sec, i));
+          if (d.criteria && d.criteria.after === sec.key) cards.push(criteriaCard(d.criteria));
           if (d.scale && d.scale.after === sec.key) {
             cards.push(h('section.card.doc-sec', {}, h('h2', { text: lang === 'en' ? 'Rating scale (same in the guide and the form)' : 'สเกลคะแนน (ใช้เหมือนกันทั้งคู่มือและแบบฟอร์ม)' }),
               h('div.table-wrap', {}, h('table.doc-table', {}, h('thead', {}, h('tr', {}, h('th', { text: lang === 'en' ? 'Score' : 'คะแนน' }), h('th', { text: lang === 'en' ? 'Level' : 'ระดับ' }), h('th', { text: lang === 'en' ? 'Meaning' : 'ความหมาย' }))),
@@ -478,7 +491,7 @@
           ' · JD ไม่ถูกแก้ไขจากเอกสารนี้'),
         o.jdNewer ? ui.note('info', 'JD ของตำแหน่งนี้มี Rev. ใหม่กว่าที่ใช้ทำเอกสารนี้แล้ว ถ้าต้องการให้ตรงกับ JD ล่าสุด สร้างเอกสารใหม่ได้จากหน้า JD (1 เครดิต) ฉบับนี้ยังอยู่') : null,
         !d.latest ? ui.note('warn', 'กำลังดู Rev. ' + d.version + ' (ฉบับเก่า อ่านอย่างเดียว)') : null,
-        d.hasForm ? ui.note('info', 'ไฟล์ Word มี 2 ส่วน: ส่วน ก คู่มือ (ทุกอย่างในหน้านี้) · ส่วน ข แบบฟอร์มพร้อมพิมพ์ สร้างจากข้อที่ "อยู่ในแบบฟอร์ม" และน้ำหนักในหน้านี้ ไม่ใช้เครดิตเพิ่ม') : null,
+        d.hasForm ? ui.note('info', d.formNote || 'ไฟล์ Word มี 2 ส่วน: ส่วน ก คู่มือ (ทุกอย่างในหน้านี้) · ส่วน ข แบบฟอร์มพร้อมพิมพ์ สร้างจากข้อที่ "อยู่ในแบบฟอร์ม" และน้ำหนักในหน้านี้ ไม่ใช้เครดิตเพิ่ม') : null,
         editable ? h('div.edit-help', {}, h('strong', { text: 'แก้ได้ทุกหมวด' }),
           h('span', { text: 'กด "แก้" แล้วพิมพ์ได้เลย (ฟรี) · หรือ "AI ช่วยแก้" ฟรี เหลือ ' + d.freeAiEdits + ' ครั้งในเอกสารนี้ จากนั้นทีละข้อ ' + d.editCosts.item +
             ' / ทั้งหมวด ' + d.editCosts.section + ' เครดิต · ทุกการบันทึกเป็น Rev. ใหม่' })) : null,
@@ -525,16 +538,17 @@
             .concat(cur.mode === 'own' || (cur.levels && cur.levels.length) ? [opt('org', 'สเกลของบริษัท', (cur.levels || []).map(function (l) { return l.name; }).join(' · '))] : [])),
           h('a.small', { href: '#org/scale', text: 'ตั้งสเกลของบริษัทเอง (' + k.scale.cost + ' เครดิต) →', onclick: function () { document.querySelectorAll('.modal-back').forEach(function (m) { m.remove(); }); } }));
       }
+      var wp = x.key === 'job_eval' && k.weights ? window.jobWeightPicker(k.weights, 'ใช้คิดคะแนนของเอกสารนี้ · รายงานระดับงานองค์กรเลือกชุดน้ำหนักใหม่ได้ตอนรวม') : null;
       var body = h('div.stack', {},
         h('p', { text: 'AI อ่าน JD Rev. ' + k.jdVersion + ' แล้วเขียน' + x.name + ' · JD ไม่ถูกแก้' }),
         h('div', {}, h('span.small', { text: 'ภาษาของเอกสาร' }), h('div.row', {}, pick('th', 'ไทย'), pick('en', 'อังกฤษ'))),
-        scaleBox,
+        scaleBox, wp ? wp.el : null,
         h('p', {}, 'ใช้ ', h('strong', { text: x.credits + ' เครดิต' }), ' · เหลือ ' + ui.fmtCredits(app.me.credits.balance) + ' เครดิต'),
         h('p.muted.small', { text: 'ใช้เวลาราว 1–2 นาที ถ้าระบบขัดข้องจะคืนเครดิตอัตโนมัติ' }));
       ui.confirmBox('สร้าง' + (/^[A-Za-z]/.test(x.name) ? ' ' : '') + x.name, body, 'สร้าง · ' + x.credits + ' เครดิต').then(function (yes) {
         if (!yes) return;
         var done = waiting('กำลังเขียน' + (/^[A-Za-z]/.test(x.name) ? ' ' : '') + x.name);
-        api.call('output.generate', { kind: x.key, positionId: positionId, version: k.jdVersion, lang: lang, scale: scale || undefined }).then(function (r) {
+        api.call('output.generate', { kind: x.key, positionId: positionId, version: k.jdVersion, lang: lang, scale: scale || undefined, weights: wp ? wp.value() : undefined }).then(function (r) {
           done();
           if (r.running) { ui.toast('เอกสารนี้กำลังสร้างอยู่ รอสักครู่แล้วเปิดใหม่'); return; }
           app.refreshMe();
@@ -544,5 +558,35 @@
       });
     }
     return slot;
+  };
+
+  /** Weight sets of the job evaluation side by side: one row per factor, one column per set. onPick(key) makes the columns choosable. */
+  window.jobWeightTable = function (w, val, onPick) {
+    var sets = w.presets.map(function (p) { return { key: p.key, short: p.short || p.label.th, label: p.label.th, desc: p.desc ? p.desc.th : '', weights: p.weights }; });
+    if (w.current.weights) sets.push({ key: 'org', short: 'บริษัท', label: 'ของบริษัท รุ่น ' + w.current.version, desc: 'ชุดที่บริษัทตั้งเอง', weights: w.current.weights });
+    var table = h('table.doc-table.wt-table'), about = h('p.small');
+    function draw() {
+      var sel = sets.filter(function (st) { return st.key === val; })[0];
+      ui.mount(about, sel ? [h('strong', { text: sel.label }), ' · ' + sel.desc] : []);
+      ui.mount(table, [h('thead', {}, h('tr', {}, h('th', { text: 'ปัจจัย' }), sets.map(function (st) {
+        var head = h('span', { text: st.short });
+        return h('th' + (st.key === val ? '.on' : ''), {}, onPick ? h('label', {}, h('input', { type: 'radio', name: 'out-weights', value: st.key, checked: st.key === val ? 'checked' : null,
+          onchange: function () { val = st.key; onPick(val); draw(); } }), ' ', head) : head);
+      }))),
+      h('tbody', {}, w.factors.map(function (f) {
+        return h('tr', {}, h('td', { text: f.name }), sets.map(function (st) { return h('td.num' + (st.key === val ? '.on' : ''), { text: st.weights[f.key] + '%' }); }));
+      }))]);
+    }
+    draw();
+    return h('div.stack-tight', {}, h('div.table-wrap', {}, table), about);
+  };
+  /** The picker in the create dialogs. → {el, value()} */
+  window.jobWeightPicker = function (w, note) {
+    var cur = w.current, val = cur.mode === 'own' ? 'org' : (cur.preset || 'balanced');
+    var el = h('div.stack-tight', {}, h('span.small', { text: 'ชุดน้ำหนักของปัจจัย · ' + note }),
+      window.jobWeightTable(w, val, function (v) { val = v; }),
+      h('p.small.muted', { text: 'ปัจจัยและเกณฑ์ 6 ระดับเหมือนกันทุกชุด ต่างกันที่น้ำหนัก · ชุดสำเร็จรูปใช้ฟรี' }),
+      h('a.small', { href: '#org/weights', text: 'ดูเกณฑ์ทั้งหมด / ตั้งน้ำหนักของบริษัทเอง (' + w.cost + ' เครดิต) →', onclick: function () { document.querySelectorAll('.modal-back').forEach(function (m) { m.remove(); }); } }));
+    return { el: el, value: function () { return val; } };
   };
 })();

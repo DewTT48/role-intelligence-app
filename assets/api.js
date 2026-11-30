@@ -196,7 +196,8 @@
         scope: k.scope || 'jd', sourceCount: o.count || 1, sourcesNewer: 0,
         jdNewer: !!(latestJd && latestJd.version > o.source.version), created_at: o.created_at, updated_at: last.created_at },
       version: v.version, latest: v === last, content: v.content, sections: k.sections, freeAiEdits: Math.max(0, 3 - o.aiUsed),
-      scale: k.scaleAfter ? { after: k.scaleAfter, rows: (window.RI_DEMO.outputScale || {})[v.content.lang === 'en' ? 'en' : 'th'] || [] } : null, hasForm: !!k.hasForm,
+      scale: k.scaleAfter ? { after: k.scaleAfter, rows: (window.RI_DEMO.outputScale || {})[v.content.lang === 'en' ? 'en' : 'th'] || [] } : null, hasForm: !!k.hasForm, formNote: k.formNote || '',
+      criteria: o.kind === 'job_eval' && o.method ? demoCriteria(v.content, o.method) : null,
       editCosts: { item: 0.2, section: 0.5, translate: 1 },
       versions: o.versions.map(function (x) { return { version: x.version, lang: x.lang, note: x.note, created_at: x.created_at, by: 'คุณ (โหมดตัวอย่าง)' }; }).reverse() };
   }
@@ -205,6 +206,43 @@
     var cur = db.scale || { mode: 'preset', preset: 's5', levels: null, version: 0 };
     return { presets: Object.keys(P).map(function (key) { return { key: key, label: P[key].label, levels: P[key].levels[lang === 'en' ? 'en' : 'th'].map(function (l, i) { return { level: i + 1, name: l[0], desc: l[1] }; }) }; }),
       current: cur, cost: 1 };
+  }
+  // job evaluation weights (demo copy of Methods 'job_weights' and jobScore_)
+  function demoWeightsGet() {
+    var P = window.RI_DEMO.methodPresets.job_weights, F = window.RI_DEMO.jobFactors;
+    var cur = db.weights || { mode: 'preset', preset: 'balanced', weights: null, grades: null, version: 0 };
+    return { presets: Object.keys(P).map(function (key) { return { key: key, label: P[key].label, short: P[key].short, desc: P[key].desc, weights: P[key].weights }; }),
+      current: cur, cost: 1, factors: F, grades: window.RI_DEMO.jobGradeMins.slice() };
+  }
+  function demoWeightsResolve(choice) {
+    var P = window.RI_DEMO.methodPresets.job_weights, cur = db.weights || { mode: 'preset', preset: 'balanced' };
+    var pick = choice || (cur.mode === 'own' ? 'org' : cur.preset) || 'balanced';
+    if (pick === 'org' && cur.weights) return { key: 'org', label: { th: 'น้ำหนักของบริษัท', en: 'Company weights' }, version: cur.version, factorVersion: 'f1', weights: cur.weights, grades: cur.grades || window.RI_DEMO.jobGradeMins };
+    if (!P[pick]) pick = 'balanced';
+    return { key: pick, label: P[pick].label, version: 0, factorVersion: 'f1', weights: P[pick].weights, grades: window.RI_DEMO.jobGradeMins };
+  }
+  function demoJobScore(levels, m) {
+    var total = 0;
+    window.RI_DEMO.jobFactors.forEach(function (f) { total += Math.round((m.weights[f.key] || 0) * 10 * (levels[f.key] || 1) / 6 / 5) * 5; });
+    var g = m.grades, grade = 'G1';
+    g.forEach(function (min, i) { if (total >= min) grade = 'G' + (i + 1); });
+    return { total: total, grade: grade };
+  }
+  function demoJobLevels(factors) { var o = {}; window.RI_DEMO.jobFactors.forEach(function (f, i) { o[f.key] = Number((factors[i] || {}).level) || 1; }); return o; }
+  function demoJobResult(factors, m) {
+    var F = window.RI_DEMO.jobFactors, lv = demoJobLevels(factors), r = demoJobScore(lv, m), i = Number(r.grade.slice(1)) - 1;
+    return { total: r.total, grade: r.grade, range: m.grades[i] + '–' + (i === m.grades.length - 1 ? 1000 : m.grades[i + 1] - 1),
+      weight_set: m.label.th + (m.key === 'org' ? ' รุ่น ' + m.version : ''),
+      points: F.map(function (f) { return f.name + ' · ระดับ ' + lv[f.key] + ' · ' + m.weights[f.key] + '% → ' + Math.round(m.weights[f.key] * 10 * lv[f.key] / 6 / 5) * 5; }).join('\n') };
+  }
+  function demoCriteria(content, m) {
+    var f = content.sections.factors || [];
+    return { after: 'factors', formula: 'คะแนนของระดับ = น้ำหนัก % × 10 × ระดับ ÷ 6 ปัดทีละ 5 · รวมเต็ม 1,000',
+      factors: window.RI_DEMO.jobFactors.map(function (x, i) {
+        return { name: x.name, weight: m.weights[x.key], level: Number((f[i] || {}).level) || 1,
+          levels: x.levels.map(function (t, j) { return { level: j + 1, text: t, points: Math.round(m.weights[x.key] * 10 * (j + 1) / 6 / 5) * 5 }; }) };
+      }),
+      grades: m.grades.map(function (min, i) { return { grade: 'G' + (i + 1), min: min, max: i === m.grades.length - 1 ? 1000 : m.grades[i + 1] - 1 }; }) };
   }
   function demoResolve(choice, lang) {
     var cur = db.scale || { mode: 'preset', preset: 's5' };
@@ -222,7 +260,19 @@
     var items = ids.map(demoOut);
     db.ledger.push({ action: 'out_' + k.key, amount: -k.credits, note: demoKindName(k), at: now() });
     var c = JSON.parse(JSON.stringify(k.sample));
-    c.library = [];
+    if (k.key === 'grade_report') {
+      var m = demoWeightsResolve(p.weights);
+      c.ranking = items.map(function (o) {
+        var f = o.versions[o.versions.length - 1].content.sections.factors || [], lv = demoJobLevels(f), r = demoJobScore(lv, m);
+        return { position: o.title, levels: window.RI_DEMO.jobFactors.map(function (x) { return lv[x.key]; }).join(' · '), points: r.total, grade: r.grade };
+      }).sort(function (a, b) { return b.points - a.points; });
+      c.structure = m.grades.map(function (min, i) {
+        var g = 'G' + (i + 1), ps = c.ranking.filter(function (r) { return r.grade === g; });
+        return { grade: g, range: min + '–' + (i === m.grades.length - 1 ? 1000 : m.grades[i + 1] - 1), positions: ps.length ? ps.map(function (r) { return r.position + ' (' + r.points + ')'; }).join('\n') : '–' };
+      }).reverse();
+      c.checks = [];
+    }
+    c.library = k.key === 'comp_library' ? [] : c.library;
     items.forEach(function (o) {
       var last = o.versions[o.versions.length - 1].content;
       (last.sections.competencies || []).forEach(function (x) { c.library.push({ competency: x.competency, type: x.type, definition: x.definition, levels: x.levels, positions: o.title + ' · ระดับ ' + x.required_level }); });
@@ -623,10 +673,10 @@
       var rank = { bronze: 0, silver: 1, gold: 2 };
       db.outputs = db.outputs || [];
       return { jdVersion: v.version, jdTier: v.tier, jdLang: v.jd.lang || 'th', credits: me().credits,
-        scale: demoMethodGet(v.jd.lang),
+        scale: demoMethodGet(v.jd.lang), weights: demoWeightsGet(),
         kinds: (window.RI_DEMO.outputs || []).filter(function (k) { return k.scope !== 'org'; }).map(function (k) {
           var can = rank[v.tier] >= rank[k.minTier];
-          return { key: k.key, name: demoKindName(k), desc: k.desc, credits: k.credits, can: can, reason: can ? '' : 'ต้องเป็น JD ระดับ Role Profile ขึ้นไป',
+          return { key: k.key, name: demoKindName(k), desc: k.desc, credits: k.credits, can: can, reason: can ? '' : 'ต้องเป็น JD ระดับ ' + (k.minTier === 'gold' ? 'Role Blueprint' : 'Role Profile') + ' ขึ้นไป',
             made: db.outputs.filter(function (o) { return o.kind === k.key && o.source.positionId === row.id; }).map(function (o) { return o.id; }) };
         }) };
     },
@@ -643,7 +693,12 @@
         versions: [{ version: 1, lang: p.lang || 'th', note: 'สร้างจาก JD Rev. ' + v.version, created_at: now(),
           content: { lang: p.lang || 'th', order: k.sections.map(function (x) { return x.key; }), sections: JSON.parse(JSON.stringify(k.sample)), meta: {} } }],
         aiUsed: 0, created_at: now() };
-      if (k.methodKind) {
+      if (k.methodKind === 'job_weights') {
+        var jm = demoWeightsResolve(p.weights);
+        if (p.weights && p.weights !== 'org') db.weights = Object.assign({}, db.weights || { version: 0 }, { mode: 'preset', preset: p.weights });
+        o.method = jm; o.versions[0].content.meta = { method: jm };
+        o.versions[0].content.sections.result = demoJobResult(o.versions[0].content.sections.factors, jm);
+      } else if (k.methodKind) {
         var m = demoResolve(p.scale, p.lang);
         o.method = m;
         o.versions[0].content.meta = { method: m };
@@ -660,14 +715,26 @@
           sources: db.outputs.filter(function (o) { return o.kind === k.from; }).map(function (o) {
             var last = o.versions[o.versions.length - 1];
             return { id: o.id, title: o.title, lang: last.lang, version: last.version, updated_at: last.created_at,
-              method: o.method ? { key: o.method.key, version: o.method.version || 0, label: o.method.label, levels: o.method.levels.length } : null };
+              method: o.method ? { key: o.method.key, version: o.method.version || 0, label: o.method.label, levels: (o.method.levels || []).length } : null,
+              group: o.method && o.method.factorVersion ? last.lang + '|' + o.method.factorVersion : null };
           }),
+          weights: k.methodKind === 'job_weights' ? demoWeightsGet() : null,
           reports: db.outputs.filter(function (o) { return o.kind === k.key; }).map(function (o) { return demoOutput(o).output; }) };
       }) };
     },
-    'method.get': function (p) { return demoMethodGet(p.lang); },
-    'method.choose': function (p) { db.scale = { mode: 'preset', preset: p.preset, levels: (db.scale || {}).levels || null, version: (db.scale || {}).version || 0 }; return demoMethodGet(); },
+    'method.get': function (p) { return p.kind === 'job_weights' ? demoWeightsGet() : demoMethodGet(p.lang); },
+    'method.choose': function (p) {
+      if (p.kind === 'job_weights') { db.weights = Object.assign({}, db.weights || { version: 0 }, { mode: 'preset', preset: p.preset }); return demoWeightsGet(); }
+      db.scale = { mode: 'preset', preset: p.preset, levels: (db.scale || {}).levels || null, version: (db.scale || {}).version || 0 }; return demoMethodGet(); },
     'method.saveOwn': function (p) {
+      if (p.kind === 'job_weights') {
+        var sum = window.RI_DEMO.jobFactors.reduce(function (a, f) { return a + (Number((p.weights || {})[f.key]) || 0); }, 0);
+        if (sum !== 100) throw fail('WEIGHTS_NOT_100', 'น้ำหนักรวมต้องเท่ากับ 100% (ตอนนี้ ' + sum + '%)');
+        if (balance() < 1) throw fail('NOT_ENOUGH_CREDITS', 'เครดิตไม่พอ', { needed: 1, balance: balance() });
+        db.ledger.push({ action: 'method_job_weights', amount: -1, note: 'ตั้งน้ำหนักประเมินค่างานของบริษัท', at: now() });
+        db.weights = { mode: 'own', weights: p.weights, grades: p.grades, version: ((db.weights || {}).version || 0) + 1 };
+        return Object.assign(demoWeightsGet(), { charged: 1, credits: me().credits });
+      }
       if (!p.levels || p.levels.length < 3 || p.levels.length > 6) throw fail('BAD_VALUE', 'สเกลต้องมี 3–6 ระดับ');
       if (p.levels.some(function (l) { return !String(l.name || '').trim(); })) throw fail('BAD_VALUE', 'ใส่ชื่อให้ครบทุกระดับ');
       if (balance() < 1) throw fail('NOT_ENOUGH_CREDITS', 'เครดิตไม่พอ', { needed: 1, balance: balance() });
@@ -700,6 +767,11 @@
         }
         c.sections[key] = v;
       });
+      if (o.kind === 'job_eval' && o.method) {
+        var F = window.RI_DEMO.jobFactors;
+        c.sections.factors = F.map(function (f, i) { var it = c.sections.factors[i] || {}, lv = Math.max(1, Math.min(6, Number(it.level) || 1)); return { factor: f.name, level: lv, level_meaning: f.levels[lv - 1], reason: it.reason || '' }; });
+        c.sections.result = demoJobResult(c.sections.factors, o.method);
+      }
       o.versions.push({ version: last.version + 1, lang: c.lang, content: c, created_at: now(),
         note: p.note || 'แก้ไข: ' + Object.keys(p.sections || {}).map(function (key) { return k.sections.filter(function (x) { return x.key === key; })[0].title.th; }).join(', ') });
       return demoOutput(o);
