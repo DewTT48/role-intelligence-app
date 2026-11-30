@@ -722,6 +722,11 @@
         freeLeft: Math.max(0, 3 - o.aiUsed), credits: me().credits };
     },
     'output.reject': function () { return { ok: true }; },
+    'output.remove': function (p) {
+      var o = demoOut(p.id);
+      db.outputs = db.outputs.filter(function (x) { return x.id !== o.id; });
+      return { ok: true, files: 0, positionId: o.source.positionId || '', scope: demoKind(o.kind).scope || 'jd' };
+    },
     'output.translate': function (p) {
       var o = demoOut(p.id), last = o.versions[o.versions.length - 1];
       if (last.lang === p.lang) throw fail('SAME_LANG', 'เอกสารนี้เป็นภาษานี้อยู่แล้ว');

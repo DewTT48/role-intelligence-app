@@ -309,7 +309,26 @@
         o.scope === 'org' ? ui.button('', 'กลับไปภาพรวมองค์กร', function () { app.go('#org'); }) : ui.button('', 'กลับไปที่ JD', function () { app.go('#jd/' + src.positionId); }),
         wordBtn(),
         ui.button('', 'ประวัติ · ' + d.versions.length + ' Rev.', history, { icon: 'history' }),
-        editable ? ui.button('', lang === 'en' ? 'เปลี่ยนเป็นภาษาไทย' : 'เปลี่ยนเป็นภาษาอังกฤษ', changeLang, { icon: 'globe' }) : null);
+        editable ? ui.button('', lang === 'en' ? 'เปลี่ยนเป็นภาษาไทย' : 'เปลี่ยนเป็นภาษาอังกฤษ', changeLang, { icon: 'globe' }) : null,
+        editable ? ui.button('ghost.danger', 'ลบ', removeDoc, { icon: 'trash' }) : null);
+
+      function removeDoc() {
+        var body = h('div.stack', {},
+          h('p', {}, 'ลบ ', h('strong', { text: o.name + ' · ' + o.title }), ' ทุก Rev.'),
+          h('ul.plain-list', {},
+            h('li', { text: 'เอกสารจะหายจากทุกรายการ และไฟล์ Word ที่ระบบเก็บไว้จะถูกย้ายไปถังขยะ' }),
+            h('li', { text: 'ไม่คืนเครดิตที่ใช้สร้าง' }),
+            o.scope === 'org' ? null : h('li', { text: 'JD ไม่ถูกแตะ · รายงานรวมที่เคยสร้างจากเอกสารนี้ยังอยู่' })),
+          h('p.small.muted', { text: 'ไฟล์ Word ที่ดาวน์โหลดไปแล้วยังอยู่ในเครื่องของคุณ' }));
+        ui.confirmBox('ลบเอกสารนี้?', body, 'ลบเอกสาร').then(function (yes) {
+          if (!yes) return;
+          api.call('output.remove', { id: id }).then(function (r) {
+            app.leaveGuard = null;
+            ui.toast('ลบแล้ว');
+            app.go(r.scope === 'org' || !r.positionId ? '#org' : '#jd/' + r.positionId);
+          }, function (e) { ui.toast(ui.errorText(e), 'err'); });
+        });
+      }
 
       var secs = h('div.stack');
       function drawSections() {
