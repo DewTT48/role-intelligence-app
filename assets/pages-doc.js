@@ -58,10 +58,17 @@
     return h('p.small.doc-total' + (t === sec.total ? '' : '.bad'), { text: 'รวมน้ำหนัก ' + t + '%' + (t === sec.total ? '' : ' · ต้องรวมเป็น ' + sec.total + '%') });
   }
 
+  /** Text of one field: several lines become a bullet list (the AI puts one point per line); 3–5 never breaks at the dash. */
+  function lines(x) { return String(x === '' || x === undefined || x === null ? '-' : x).replace(/(\d)\s*[–-]\s*(\d)/g, '$1\u2060–\u2060$2'); }
+  function textBlock(x) {
+    var ls = lines(x).split('\n').map(function (l) { return l.replace(/^\s*(?:[•·\-*–]|\d+[.)])\s*/, '').trim(); }).filter(Boolean);
+    return ls.length > 1 ? h('ul.doc-bullets', {}, ls.map(function (l) { return h('li', { text: l }); })) : h('span', { text: ls[0] || '-' });
+  }
+
   // ---------------- showing a section from its schema ----------------
   function show(sec, value, lang) {
     var s = sec.schema;
-    if (s.type === 'string') return h('p.doc-text', { text: value || '-' });
+    if (s.type === 'string') return h('p.doc-text', { text: lines(value) });
     if (s.type === 'object') {
       return h('dl.doc-dl', {}, Object.keys(s.properties).map(function (k) {
         var p = s.properties[k], num = p.type === 'integer' || p.type === 'number';
@@ -78,13 +85,13 @@
           h('div.doc-item-head', {}, h('span.doc-no', { text: String(i + 1) }), h('strong', { text: String(it[keys[0]] || '-') }),
             it.type ? h('span.pill', { text: it.type }) : null),
           h('dl.doc-dl', {}, keys.slice(1).filter(function (k) { return k !== 'type'; }).map(function (k) {
-            return [h('dt', { text: label(s, k, lang) }), h('dd', { text: String(it[k] === '' || it[k] === undefined ? '-' : it[k]) })];
+            return [h('dt', { text: label(s, k, lang) }), h('dd', {}, textBlock(it[k]))];
           })));
       }));
     }
     return h('div.table-wrap', {}, h('table.doc-table', {},
       h('thead', {}, h('tr', {}, keys.map(function (k) { return h('th', { text: label(s, k, lang) }); }))),
-      h('tbody', {}, value.map(function (it) { return h('tr', {}, keys.map(function (k) { return h('td', { text: String(it[k] === '' || it[k] === undefined ? '-' : it[k]) }); })); }))));
+      h('tbody', {}, value.map(function (it) { return h('tr', {}, keys.map(function (k) { return h('td', {}, textBlock(it[k])); })); }))));
   }
 
   // ---------------- editing a section from its schema → {el, value()} ----------------
