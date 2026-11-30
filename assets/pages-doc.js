@@ -66,8 +66,20 @@
 
   /** Text of one field: several lines become a bullet list (the AI puts one point per line); 3–5 never breaks at the dash. */
   function lines(x) { return String(x === '' || x === undefined || x === null ? '-' : x).replace(/(\d)\s*[–-]\s*(\d)/g, '$1\u2060–\u2060$2'); }
+  var LEVEL_HEAD = /^[1-6]\s+\S/;   // "3 ชำนาญ": a level head, the lines under it are its behaviours (same rule as Word)
   function textBlock(x) {
-    var ls = lines(x).split('\n').map(function (l) { return l.replace(/^\s*(?:[•·\-*–]|\d+[.)])\s*/, '').trim(); }).filter(Boolean);
+    var raw = lines(x).split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
+    if (raw.some(function (l) { return LEVEL_HEAD.test(l); }) && raw.some(function (l) { return !LEVEL_HEAD.test(l); })) {
+      var groups = [], cur = null;
+      raw.forEach(function (l) {
+        if (LEVEL_HEAD.test(l)) { cur = { head: l, items: [] }; groups.push(cur); }
+        else { if (!cur) { cur = { head: '', items: [] }; groups.push(cur); } cur.items.push(l.replace(/^\s*(?:[•·\-*–])\s*/, '')); }
+      });
+      return h('div.doc-groups', {}, groups.map(function (g) {
+        return h('div', {}, g.head ? h('strong.doc-group-head', { text: g.head }) : null, g.items.length ? h('ul.doc-bullets', {}, g.items.map(function (t) { return h('li', { text: t }); })) : null);
+      }));
+    }
+    var ls = raw.map(function (l) { return l.replace(/^\s*(?:[•·\-*–]|\d+[.)])\s*/, '').trim(); }).filter(Boolean);
     return ls.length > 1 ? h('ul.doc-bullets', {}, ls.map(function (l) { return h('li', { text: l }); })) : h('span', { text: ls[0] || '-' });
   }
 

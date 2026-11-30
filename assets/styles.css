@@ -800,3 +800,5 @@ html.poster .btn.ind-btn { background: var(--indigo); color: #fff; border-color:
 .scale-row input { width: 100%; box-sizing: border-box; }
 .plain-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
 @media (max-width: 640px) { .scale-row { display: flex; flex-wrap: wrap; } .scale-row input { flex: 1 1 100%; } }
+.doc-groups { display: flex; flex-direction: column; gap: 6px; }
+.doc-group-head { display: block; font-size: 13px; }
