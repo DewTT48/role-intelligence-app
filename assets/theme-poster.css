@@ -239,3 +239,5 @@ html.poster .order-row:hover { box-shadow: var(--hard-sm); transform: translate(
 html.poster .video-link { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; color: var(--indigo); text-decoration: none; margin-top: 4px; }
 html.poster .video-link-play { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--hot); color: #080808; font-size: 12px; border: 1px solid #080808; }
 html.poster .video-side { display: block; color: #FFB3D7; text-decoration: none; margin-bottom: 6px; }
+html.poster .jsteps i { border-color: #080808; border-radius: 1px; }
+html.poster .jsteps i.on { background: var(--indigo); border-color: var(--indigo); }

@@ -732,3 +732,21 @@ html.poster .lang-opt.on { background: var(--indigo); border-color: var(--indigo
 @media (min-width: 900px) {
   .side { position: sticky; top: 0; height: 100vh; overflow-y: auto; align-self: flex-start; }
 }
+
+/* admin: เส้นทางผู้ใช้ — one dot per step (filled = done), filters, timeline */
+.jsteps { display: inline-flex; gap: 3px; }
+.jsteps i { width: 10px; height: 10px; border-radius: 2px; border: 1px solid var(--line-strong); background: transparent; }
+.jsteps i.on { background: var(--blue); border-color: var(--blue); }
+.journey-tools { flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
+.journey-tools .seg { flex-wrap: wrap; }
+.journey-tools input[type=search] { flex: 1 1 200px; min-width: 0; }
+.table-wrap.journey td { vertical-align: top; }
+.modal:has(.journey-events) { width: min(720px, 100%); max-height: calc(100vh - 32px); overflow: auto; }
+.modal:has(.journey-events) > *, .modal:has(.journey-events) .stack > * { flex-shrink: 0; }
+.journey-facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0; }
+.journey-facts dt { color: var(--ink-2); font-size: 13px; }
+.journey-facts dd { margin: 0; }
+.journey-events { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.journey-events li { display: grid; grid-template-columns: 22px 150px minmax(0, 1fr); gap: 8px; align-items: baseline; }
+.journey-events li.ev-error { color: var(--pink-ink, #b00); }
+@media (max-width: 640px) { .journey-events li { grid-template-columns: 22px minmax(0, 1fr); } .journey-at, .journey-events li > :last-child { grid-column: 2; } }

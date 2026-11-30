@@ -619,6 +619,19 @@
       return { orgId: o.id, balance: o.balance };
     },
     'admin.dormant': function () { return demoDormant(); },
+    'admin.journey': function () { return demoJourney(); },
+    'admin.journey.detail': function (p) {
+      var r = demoJourney().rows.filter(function (x) { return x.email === p.email; })[0];
+      if (!r) throw fail('NOT_FOUND', 'ไม่พบผู้ใช้นี้');
+      var ev = [];
+      var add = function (k, kind, text) { if (typeof r.steps[k] === 'string') ev.push({ at: r.steps[k], kind: kind, text: text }); };
+      add('joined', 'queue', 'ลงชื่อรอคิว' + (r.company ? ' · ' + r.company : '')); add('admitted', 'queue', 'ถึงคิว (ระบบปล่อยตามรอบ) · ส่งอีเมลแจ้งแล้ว');
+      add('code', 'signin', 'ขอรหัสเข้าสู่ระบบ' + (r.steps.signup ? '' : ' · ยังไม่ได้ใช้รหัส')); add('signup', 'signin', 'เข้าสู่ระบบสำเร็จ'); add('signup', 'signup', 'สมัครสมาชิก · ได้ 2 เครดิต');
+      add('company', 'company', 'กรอกข้อมูลบริษัท'); add('competency', 'competency', 'บันทึก Core Competency 5 ข้อ (AI เสนอ)');
+      add('firstJd', 'jd', 'สร้าง Role Brief JD-0001 · ผู้จัดการฝ่ายขาย · ฟรี'); add('feedback', 'feedback', 'ตอบแบบสอบถาม · ' + r.rating + ' ดาว · แนะนำ 9/10');
+      ev.sort(function (a, b) { return a.at < b.at ? 1 : -1; });
+      return { row: r, codeDays: 2, events: ev, positions: r.jds ? [{ title: 'JD-0001 · ผู้จัดการฝ่ายขาย', tier: r.tiers.silver ? 'silver' : 'bronze', revisions: r.tiers.silver ? 2 : 1, word: !!r.steps.word }] : [] };
+    },
     'admin.reminders.set': function (p) { db.remind = Object.assign({}, db.remind, { enabled: !!p.enabled }); return demoDormant(); },
     'admin.reminders.run': function () {
       if (!(db.remind || {}).enabled) throw fail('REMINDERS_OFF', 'เปิดอีเมลเตือนก่อน แล้วค่อยกดส่ง');
@@ -693,6 +706,30 @@
       seller: { name: 'บริษัท ภูมิใจ ดีใจ จำกัด', branch: 'สำนักงานใหญ่', taxId: '0575562000046', address: '103 ม.13 ต.ป่าอ้อดอนชัย อ.เมือง จ.เชียงราย 57000' } };
   }
 
+  function demoJourney() {
+    var ago = function (h) { return new Date(Date.now() - h * 3600000).toISOString(); };
+    var row = function (email, name, company, steps, extra) {
+      var keys = ['joined', 'admitted', 'code', 'signup', 'company', 'competency', 'firstJd', 'word', 'feedback', 'paid'];
+      var r = Object.assign({ email: email, name: name, company: company, steps: steps, reached: keys.filter(function (k) { return steps[k]; }).length,
+        lastActive: '', jds: 0, tiers: {}, positions: 0, credits: null, rating: 0, paidThb: 0, payPending: false, core: false, leadership: false }, extra);
+      return r;
+    };
+    var rows = [
+      row('nok@hrthai.co', 'คุณนก', 'เอชอาร์ไทย', { joined: ago(70), admitted: ago(5), code: ago(4.6), signup: ago(4.5), company: ago(4.4), competency: ago(4.2), firstJd: ago(4), word: true, feedback: ago(3.5) },
+        { group: 'active', stuckAt: 'ใช้งานแล้ว ยังไม่ซื้อ', lastActive: ago(3.5), jds: 1, tiers: { bronze: 1, silver: 1 }, positions: 1, credits: 4, rating: 5, core: true }),
+      row('pim@factory.co.th', 'พิม', 'โรงงานตัวอย่าง', { joined: ago(60), admitted: ago(5), code: ago(3), signup: ago(3) },
+        { group: 'stuck', stuckAt: 'ยังไม่กรอกข้อมูลบริษัท', lastActive: ago(3), credits: 2 }),
+      row('somchai@logis.co', 'สมชาย', 'โลจิสติกส์', { joined: ago(50), admitted: ago(5), code: ago(1) }, { group: 'notIn', stuckAt: 'ขอรหัสแล้ว ยังไม่ได้เข้าระบบ', lastActive: ago(1) }),
+      row('aom@retail.co.th', 'อ้อม', 'ค้าปลีก', { joined: ago(40), admitted: ago(5) }, { group: 'notIn', stuckAt: 'ได้คิวแล้ว ยังไม่เข้ามา' }),
+      row('old@shop.example', 'ร้านเดิม', 'ร้านตัวอย่าง', { code: ago(400), signup: ago(400), company: ago(399), firstJd: ago(398), word: true },
+        { group: 'inactive', stuckAt: 'ใช้งานแล้ว ยังไม่ซื้อ', lastActive: ago(390), jds: 1, tiers: { bronze: 1 }, positions: 1, credits: 2 }),
+      row('mint@school.ac.th', 'มิ้นท์', 'โรงเรียน', { joined: ago(2) }, { group: 'waiting', stuckAt: 'รอคิว' })];
+    var keys = ['joined', 'admitted', 'code', 'signup', 'company', 'competency', 'firstJd', 'word', 'feedback', 'paid'];
+    var groups = {};
+    rows.forEach(function (r) { groups[r.group] = (groups[r.group] || 0) + 1; });
+    return { rows: rows, groups: groups, codeDays: 2, activeDays: 7, now: new Date().toISOString(),
+      funnel: keys.map(function (k) { return { step: k, count: rows.filter(function (r) { return r.steps[k]; }).length }; }) };
+  }
   function demoDormant() {
     var r = db.remind || {};
     var day = function (n) { return new Date(Date.now() - n * 86400000).toISOString(); };

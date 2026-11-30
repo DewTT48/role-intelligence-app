@@ -149,7 +149,7 @@
   }
 
   // ======================= admin home: tabs =======================
-  var TABS = [['overview', 'ภาพรวม'], ['cost', 'ค่า AI'], ['customers', 'ลูกค้าและเครดิต'], ['payments', 'การชำระเงิน'], ['followup', 'ผู้ใช้ใหม่ที่ยังไม่เริ่ม'], ['queue', 'คิวเข้าใช้'], ['inquiries', 'คำขอองค์กร'], ['feedback', 'ความเห็นผู้ใช้'], ['ai', 'ตั้งค่า AI']];
+  var TABS = [['overview', 'ภาพรวม'], ['cost', 'ค่า AI'], ['journey', 'เส้นทางผู้ใช้'], ['customers', 'ลูกค้าและเครดิต'], ['payments', 'การชำระเงิน'], ['followup', 'ผู้ใช้ใหม่ที่ยังไม่เริ่ม'], ['queue', 'คิวเข้าใช้'], ['inquiries', 'คำขอองค์กร'], ['feedback', 'ความเห็นผู้ใช้'], ['ai', 'ตั้งค่า AI']];
   var KIND_LABEL = { 'new': 'สร้างใหม่', upgrade: 'อัปเกรดจากระดับก่อน', rewrite: 'เขียนใหม่ทั้งฉบับ' };
   var FUNNEL_LABEL = { signup: 'สมัคร', company: 'กรอกข้อมูลบริษัท', firstJd: 'สร้าง JD แรก', paid: 'ซื้อเครดิต' };
   var ACTION_LABEL = { feedback_bonus: 'ขอบคุณที่ตอบแบบสอบถาม', signup_bonus: 'เครดิตฟรีเมื่อสมัคร', company_profile_bonus: 'โบนัสข้อมูลบริษัท', core_competency_bonus: 'โบนัส Core Competency',
@@ -219,9 +219,116 @@
         return h('a' + (t[0] === tab ? '.on' : ''), { href: '#admin/' + t[0], text: t[1], 'aria-current': t[0] === tab ? 'page' : null });
       })),
       body]);
-    ({ overview: overviewTab, cost: costTab, customers: customersTab, payments: paymentsTab, followup: followupTab, queue: queueTab, inquiries: inquiriesTab, feedback: feedbackTab, ai: aiSettings })[tab](body);
+    ({ overview: overviewTab, cost: costTab, journey: journeyTab, customers: customersTab, payments: paymentsTab, followup: followupTab, queue: queueTab, inquiries: inquiriesTab, feedback: feedbackTab, ai: aiSettings })[tab](body);
   };
   window.pages['ai-settings'] = function (view) { window.pages.admin(view, 'ai'); };
+
+  // ---------------- เส้นทางผู้ใช้ (one row per e-mail, from the queue to JDs) ----------------
+  var JOURNEY_STEPS = [['joined', 'ลงคิว'], ['admitted', 'ถึงคิว'], ['code', 'ขอรหัส'], ['signup', 'สมัคร'], ['company', 'ข้อมูลบริษัท'],
+    ['competency', 'Competency'], ['firstJd', 'JD แรก'], ['word', 'Word'], ['feedback', 'แบบสอบถาม'], ['paid', 'ซื้อแพ็ก']];
+  var JOURNEY_GROUPS = [['all', 'ทั้งหมด'], ['notIn', 'ได้คิว ยังไม่เข้า'], ['stuck', 'สมัครแล้ว ยังไม่มี JD'], ['active', 'Active'], ['inactive', 'ไม่ active'], ['waiting', 'รอคิว']];
+  var journeyFilter = 'all';
+  var journeyQuery = '';
+
+  function journeyTab(el) {
+    var out = h('div.stack');
+    ui.mount(el, out);
+    swr('admin.journey', {}, out, function (d) { drawJourney(out, d); });
+  }
+
+  function stepDots(r) {
+    return h('span.jsteps', { 'aria-label': 'ผ่านแล้ว ' + r.reached + ' จาก ' + JOURNEY_STEPS.length + ' ขั้น' }, JOURNEY_STEPS.map(function (s) {
+      var v = r.steps[s[0]];
+      return h('i' + (v ? '.on' : ''), { title: s[1] + (v ? (typeof v === 'string' ? ' · ' + when(v) : ' ✓') : ' · ยังไม่ถึง') });
+    }));
+  }
+
+  function drawJourney(out, d) {
+    var g = d.groups || {};
+    var max = Math.max.apply(null, d.funnel.map(function (f) { return f.count; }).concat([1]));
+    var list = h('div');
+    var search = h('input', { type: 'search', placeholder: 'ค้นอีเมล ชื่อ หรือบริษัท', value: journeyQuery, 'aria-label': 'ค้นหาผู้ใช้',
+      oninput: ui.debounce(function () { journeyQuery = search.value.trim().toLowerCase(); drawList(); }, 200) });
+    var seg = h('div.seg', { role: 'group', 'aria-label': 'กลุ่มผู้ใช้' });
+    function drawSeg() {
+      ui.mount(seg, JOURNEY_GROUPS.map(function (x) {
+        var n = x[0] === 'all' ? d.rows.length : g[x[0]] || 0;
+        return h('button.seg-btn' + (journeyFilter === x[0] ? '.on' : ''), { type: 'button', 'aria-pressed': String(journeyFilter === x[0]), text: x[1] + ' ' + n,
+          onclick: function () { journeyFilter = x[0]; drawSeg(); drawList(); } });
+      }));
+    }
+    function drawList() {
+      var rows = d.rows.filter(function (r) {
+        if (journeyFilter !== 'all' && r.group !== journeyFilter) return false;
+        return !journeyQuery || [r.email, r.name, r.company].join(' ').toLowerCase().indexOf(journeyQuery) >= 0;
+      });
+      ui.mount(list, table(['ผู้ใช้', 'ขั้นที่ผ่าน', 'ค้างที่', 'ใช้ล่าสุด', 'JD', ''], rows.slice(0, 300).map(function (r) {
+        var tiers = ['bronze', 'silver', 'gold'].filter(function (t) { return r.tiers[t]; });
+        return h('tr', {},
+          h('td', {}, h('div', { text: r.email }), h('div.small.muted', { text: [r.name, r.company].filter(Boolean).join(' · ') || '–' })),
+          h('td', {}, stepDots(r), h('div.small.muted', { text: r.reached + '/' + JOURNEY_STEPS.length })),
+          h('td.small', { text: r.stuckAt }),
+          h('td.small', { text: r.lastActive ? when(r.lastActive) : '–' }),
+          h('td.small', {}, r.jds ? [h('span', { text: r.jds + ' ฉบับ ' }), tiers.map(function (t) { return ui.tierPill(t, true); })] : '–',
+            r.rating ? h('div.small.muted', { text: 'แบบสอบถาม ' + r.rating + ' ดาว' }) : null),
+          h('td', {}, ui.button('ghost.small-btn', 'ดู', function () { journeyDetail(r); })));
+      }), 'customers.journey'));
+    }
+    drawSeg(); drawList();
+    ui.mount(out, [
+      h('div.stats', {},
+        stat('ได้คิวแล้ว ยังไม่เข้า', num(g.notIn || 0), 'ได้อีเมลแล้วแต่ยังไม่สมัคร'),
+        stat('สมัครแล้ว ยังไม่มี JD', num(g.stuck || 0), 'ค้างก่อนถึง JD แรก', (g.stuck || 0) ? 'pink' : ''),
+        stat('Active', num(g.active || 0), 'มี JD และใช้งานใน ' + d.activeDays + ' วัน', 'green'),
+        stat('ไม่ active', num(g.inactive || 0), 'มี JD แต่ไม่ได้ใช้เกิน ' + d.activeDays + ' วัน'),
+        stat('รอคิว', num(g.waiting || 0), '')),
+      h('section.card', {},
+        h('h2', { text: 'ทุกคนไปถึงขั้นไหน' }),
+        h('p.muted', { text: 'นับทุกคนตั้งแต่เปิดระบบ คนที่สมัครก่อนมีคิวจึงไม่มีขั้นลงคิว · ขอรหัส: ระบบเก็บไว้ ' + d.codeDays + ' วัน คนที่ยังไม่สมัครจะเห็นเฉพาะช่วงนั้น' }),
+        h('ol.funnel', {}, d.funnel.map(function (f) {
+          var pct = Math.round(f.count / max * 100);
+          var label = JOURNEY_STEPS.filter(function (s) { return s[0] === f.step; })[0][1];
+          return h('li', {}, h('span.funnel-label', { text: label }),
+            h('span.funnel-bar', { 'aria-hidden': 'true' }, h('span', { style: 'width:' + pct + '%' })),
+            h('span.funnel-num', { text: num(f.count) }));
+        }))),
+      h('section.card', {},
+        h('h2', { text: 'รายคน' }),
+        h('p.muted', { text: 'กด "ดู" เพื่อดูไทม์ไลน์ของคนนั้น · ไม่แสดงเนื้อหา JD ของลูกค้า · Word = มีไฟล์แล้ว (ไม่ได้นับจำนวนครั้งที่ดาวน์โหลด)' }),
+        h('div.row.journey-tools', {}, seg, search),
+        list)]);
+  }
+
+  var EVENT_ICON = { queue: '⏳', signin: '🔑', signup: '👋', company: '🏢', competency: '🧩', position: '📝', jd: '📄', edit: '✏️', error: '⚠️', feedback: '💬', pay: '💳', mail: '✉️' };
+
+  function journeyDetail(r) {
+    api.call('admin.journey.detail', { email: r.email }).then(function (d) {
+      var x = d.row;
+      var facts = [
+        ['ขั้นที่ผ่าน', x.reached + '/' + JOURNEY_STEPS.length + ' · ' + x.stuckAt],
+        ['ใช้ล่าสุด', x.lastActive ? when(x.lastActive) : '–'],
+        x.credits === null ? null : ['เครดิตคงเหลือ', ui.fmtCredits(x.credits)],
+        !x.steps.signup ? null : ['Competency', (x.core ? 'Core ✓' : 'Core –') + ' · ' + (x.leadership ? 'Leadership ✓' : 'Leadership –')],
+        x.paidThb ? ['ซื้อแล้ว', baht(x.paidThb)] : x.payPending ? ['ซื้อ', 'มีคำสั่งซื้อรอตรวจ'] : null
+      ].filter(Boolean);
+      var body = h('div.stack', {},
+        h('p', {}, h('strong', { text: x.email }), h('br'), h('span.muted', { text: [x.name, x.company].filter(Boolean).join(' · ') || '–' })),
+        h('div', {}, stepDots(x)),
+        h('dl.journey-facts', {}, facts.map(function (f) { return [h('dt', { text: f[0] }), h('dd', { text: f[1] })]; })),
+        d.positions.length ? h('div', {}, h('h3', { text: 'ตำแหน่ง ' + d.positions.length }),
+          table(['ตำแหน่ง', 'ระดับ', 'Rev.', 'Word'], d.positions.map(function (p) {
+            return h('tr', {}, h('td', { text: p.title + (p.deleted ? ' (ลบแล้ว)' : '') }), h('td', {}, p.tier ? ui.tierPill(p.tier, true) : h('span.small.muted', { text: 'ยังไม่มี JD' })),
+              h('td.mono', { text: p.revisions || '–' }), h('td', { text: p.word ? '✓' : '–' }));
+          }))) : null,
+        h('div', {}, h('h3', { text: 'ไทม์ไลน์ (ล่าสุดก่อน)' }),
+          d.events.length ? h('ol.journey-events', {}, d.events.map(function (e) {
+            return h('li.ev-' + e.kind, {}, h('span.journey-ico', { 'aria-hidden': 'true', text: EVENT_ICON[e.kind] || '•' }),
+              h('span.small.muted.journey-at', { text: when(e.at) }), h('span', { text: e.text }));
+          })) : h('p.muted', { text: 'ยังไม่มีเหตุการณ์' }),
+          h('p.small.muted', { text: 'การขอรหัสเข้าสู่ระบบเก็บไว้ ' + d.codeDays + ' วัน' })));
+      ui.confirmBox('เส้นทางผู้ใช้', body, 'ปิด');
+    }, function (e) { ui.toast(ui.errorText(e), 'err'); });
+  }
 
   // ---------------- คิวเข้าใช้ (soft launch) ----------------
   function queueTab(el) {
