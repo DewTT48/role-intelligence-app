@@ -489,7 +489,9 @@
 
       if (d.sample) {
         drawSections();
+        var back = function () { if (document.referrer.indexOf(location.host) >= 0 || history.length > 1) history.back(); else app.go('#org'); };
         ui.mount(view, [
+          h('div', {}, ui.button('ghost.small-btn.back-btn', 'กลับ', back, { icon: 'back' })),
           ui.pageHead('ตัวอย่าง · ' + o.name, 'ผู้จัดการฝ่ายทรัพยากรบุคคล (HR Manager)', h('div.row.actions', {}, wordBtn(),
             ui.button('', 'สร้างจาก JD ของฉัน', function () { app.go('#org'); }))),
           ui.note('info', 'นี่คือตัวอย่างจริงที่ระบบเขียนจาก JD สมมติ (ผู้จัดการฝ่ายทรัพยากรบุคคล บริษัทผลิตอาหารแช่แข็ง) · ของคุณจะเขียนจาก JD ของคุณเอง และแก้ต่อได้ทุกหมวด'),

@@ -265,3 +265,9 @@ html.poster .tool.report { border-color: var(--indigo); }
 html.poster .tool:hover { box-shadow: var(--hard-sm); }
 html.poster .side-toggle { color: #F7F7F4; }
 html.poster body.side-mini .credit-mini { font-family: Anton, sans-serif; color: var(--hot); }
+
+/* Thai inside "code" labels (2026-12-01): IBM Plex Mono has no Thai, so Thai letters fell back to another font.
+ * Mono keeps Latin codes (JD-0001, Rev.) but Thai now draws in Chakra Petch; tags and table heads that are words use Chakra Petch outright. */
+html.poster { --font-mono: 'IBM Plex Mono', 'Chakra Petch', ui-monospace, Menlo, monospace; }
+html.poster .pill, html.poster .rec-tag, html.poster .table-wrap th, html.poster .doc-table th, html.poster .stamp, html.poster .meter-label, html.poster .mono-label { font-family: var(--font); }
+html.poster .pill { font-weight: 600; letter-spacing: 0; }
