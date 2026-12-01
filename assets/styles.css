@@ -1026,3 +1026,5 @@ html.poster .steps i.pre { background: #fff; box-shadow: inset 0 0 0 2px var(--g
 html.poster .steps i.chk { background: #E0A400; }
 html .quest-card .note.review-note, html.poster .quest-card .note.review-note { display: block; line-height: 1.6; }
 html.poster .note.review-note.guess { border-left-color: #9A5B00; background: #FFF6E3; color: #6E4100; }
+.import-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 640px) { .import-stats { grid-template-columns: 1fr; } }

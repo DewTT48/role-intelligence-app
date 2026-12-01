@@ -149,7 +149,7 @@
   }
 
   // ======================= admin home: tabs =======================
-  var TABS = [['overview', 'ภาพรวม'], ['cost', 'ค่า AI'], ['journey', 'เส้นทางผู้ใช้'], ['customers', 'ลูกค้าและเครดิต'], ['payments', 'การชำระเงิน'], ['followup', 'ผู้ใช้ใหม่ที่ยังไม่เริ่ม'], ['queue', 'คิวเข้าใช้'], ['inquiries', 'คำขอองค์กร'], ['feedback', 'ความเห็นผู้ใช้'], ['features', 'ฟีเจอร์ต่อยอด'], ['ai', 'ตั้งค่า AI']];
+  var TABS = [['overview', 'ภาพรวม'], ['cost', 'ค่า AI'], ['journey', 'เส้นทางผู้ใช้'], ['customers', 'ลูกค้าและเครดิต'], ['payments', 'การชำระเงิน'], ['followup', 'ผู้ใช้ใหม่ที่ยังไม่เริ่ม'], ['queue', 'คิวเข้าใช้'], ['inquiries', 'คำขอองค์กร'], ['feedback', 'ความเห็นผู้ใช้'], ['features', 'สวิตช์ฟีเจอร์'], ['ai', 'ตั้งค่า AI']];
   var KIND_LABEL = { 'new': 'สร้างใหม่', upgrade: 'อัปเกรดจากระดับก่อน', rewrite: 'เขียนใหม่ทั้งฉบับ' };
   var FUNNEL_LABEL = { signup: 'สมัคร', company: 'กรอกข้อมูลบริษัท', firstJd: 'สร้าง JD แรก', paid: 'ซื้อเครดิต' };
   var ACTION_LABEL = { feedback_bonus: 'ขอบคุณที่ตอบแบบสอบถาม', signup_bonus: 'เครดิตฟรีเมื่อสมัคร', company_profile_bonus: 'โบนัสข้อมูลบริษัท', core_competency_bonus: 'โบนัส Core Competency',
@@ -289,10 +289,47 @@
               h('span.row-tight', {}, k.made ? h('a.btn.ghost.small-btn', { href: '#doc/sample:' + k.key, text: 'ดู' }) : null, b));
           }))]);
       }
-      ui.mount(el, [h('section.card.stack', {}, h('h2', { text: 'ฟีเจอร์ต่อยอดจาก JD' }),
+      ui.mount(el, [importCard(), h('section.card.stack', {}, h('h2', { text: 'ฟีเจอร์ต่อยอดจาก JD' }),
         h('p.muted.small', { text: 'ใช้คุมว่าลูกค้าเห็นฟีเจอร์ไหน · ผู้ดูแลระบบใช้ได้ทุกฟีเจอร์เสมอเพื่อลองบนของจริง · เปิดรายงานรวมแล้วระบบเปิดเอกสารต้นทางให้ด้วย' }),
         master, state, h('h3', { text: 'ฟีเจอร์ที่เปิดให้ลูกค้า' }), rows, h('div.row.end', {}, save)), samples]);
     }
+  }
+
+  // ---------------- นำเข้า JD เดิม: the switch for customers (JdImport.adminGet / adminSave); admins can always use it ----------------
+  function importCard() {
+    var card = h('section.card.stack', {}, h('p.muted', { text: 'กำลังโหลดสวิตช์นำเข้า JD…' }));
+    api.call('admin.import', {}).then(draw, function (e) { ui.mount(card, ui.note('err', ui.errorText(e))); });
+    function draw(d) {
+      var enabled = d.enabled;
+      var state = h('div');
+      function paint() {
+        ui.mount(state, h('div.pick-status' + (enabled ? '.ok' : '.bad'), {}, h('span', { text: enabled
+          ? 'เปิดให้ลูกค้าใช้ · ลูกค้าเห็นการ์ด "มี JD เดิมอยู่แล้ว?" ในหน้าสร้าง JD'
+          : 'ปิดอยู่ · ลูกค้าไม่เห็นการ์ดและหน้านำเข้า (ผู้ดูแลใช้ได้เสมอ)' })));
+      }
+      var sw = h('label.pick-row.master-switch', {}, h('input.switch', { type: 'checkbox', role: 'switch', 'aria-label': 'เปิดการนำเข้า JD เดิมให้ลูกค้า',
+        checked: enabled ? 'checked' : null, onchange: function (e) { enabled = e.target.checked; paint(); } }),
+        h('span.pick-main', {}, h('strong', { text: 'เปิดการนำเข้า JD เดิมให้ลูกค้า' }),
+          h('small', { text: 'ฟรี วันละ ' + d.perDay + ' ครั้งต่อบัญชี · รับข้อความและ Word (.docx) · ลูกค้าต้องทบทวนทุกข้อที่เติมไว้ก่อนสร้าง JD' })));
+      var save = ui.button('primary', 'บันทึก', function () {
+        if (enabled === d.enabled) { ui.toast('ไม่มีอะไรเปลี่ยน'); return; }
+        var msg = enabled ? 'ลูกค้าทุกบริษัทจะเห็นการ์ด "มี JD เดิมของตำแหน่งนี้อยู่แล้ว?" และนำเข้าได้ทันที ตรวจว่าหน้านโยบายความเป็นส่วนตัวพูดถึงการนำเข้า JD แล้ว'
+          : 'ปิดการนำเข้าสำหรับลูกค้า (ตำแหน่งที่นำเข้าไปแล้วยังทบทวนและสร้าง JD ต่อได้)';
+        ui.confirmBox('บันทึกสวิตช์นำเข้า JD', msg, 'บันทึก').then(function (yes) {
+          if (!yes) return;
+          ui.busy(save, 'กำลังบันทึก…', function () { return api.call('admin.import.save', { enabled: enabled }).then(function (r) { ui.toast('บันทึกแล้ว'); draw(r); }); })
+            .catch(function (e) { ui.toast(ui.errorText(e), 'err'); });
+        });
+      });
+      var stat = function (n, label) { return h('div.stat', {}, h('strong.stat-value', { text: String(n) }), h('span.stat-label', { text: label })); };
+      paint();
+      ui.mount(card, [h('h2', { text: 'นำเข้า JD เดิม' }),
+        h('p.muted.small', { text: 'ลูกค้าวาง JD หรืออัปโหลด Word → AI เติมคำตอบ JD Quest ให้ → ลูกค้าทบทวนทีละข้อ → สร้าง JD ตามปกติ (docs/DESIGN-jd-import.md)' }),
+        sw, state,
+        h('div.import-stats', {}, stat(d.imports, 'นำเข้าสำเร็จ (ครั้ง)'), stat(d.generated, 'ตำแหน่งที่นำเข้าแล้วสร้าง JD ต่อ'), stat(d.failed, 'AI อ่านไม่สำเร็จ (ไม่นับโควตา)')),
+        h('div.row.end', {}, save)]);
+    }
+    return card;
   }
 
   // ---------------- เส้นทางผู้ใช้ (one row per e-mail, from the queue to JDs) ----------------

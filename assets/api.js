@@ -570,6 +570,11 @@
       return { version: addVersion(p.positionId, old.tier, jd), tier: old.tier, jd: jd };
     },
     'positions.get': function (p) { return view(pos(p.id)); },
+    'admin.import': function () {
+      var made = db.positions.filter(function (x) { return x.imported; });
+      return { enabled: !!db.importOn, perDay: 5, imports: made.length, failed: 0, generated: made.filter(function (x) { return vers(x.id).length; }).length };
+    },
+    'admin.import.save': function (p) { db.importOn = !!p.enabled; return handlers['admin.import'](); },
     'jd.import.quota': function () { return { enabled: true, perDay: 5, left: Math.max(0, 5 - (db.importsToday || 0)), maxChars: 15000 }; },
     'jd.import.read': function (p) {
       if (String(p.text || '').replace(/\s/g, '').length < 40) throw fail('BAD_VALUE', 'ข้อความสั้นเกินไป วาง JD ทั้งฉบับ หรือเลือกไฟล์ Word อีกครั้ง');
