@@ -422,6 +422,27 @@
         : ui.note('info', 'ช่วงนี้ติดต่อเติมเครดิตกับผู้ดูแลระบบได้โดยตรง'));
       ui.mount(ordersBox, window.pay.ordersCard(cfg.orders));
     }, function () { ui.mount(payNote, null); });
+    /** Enterprise: a short form to the admin (Inquiries.fromApp → the "คำขอองค์กร" tab + e-mail). */
+    function quoteForm() {
+      var me = app.me, f = {};
+      function field(label, el) { return h('label.field', {}, h('span', { text: label }), el); }
+      f.name = h('input', { type: 'text', value: me.user.display_name || '', maxlength: 80, autocomplete: 'name' });
+      f.company = h('input', { type: 'text', value: (me.org && me.org.name) || '', maxlength: 120, autocomplete: 'organization' });
+      f.phone = h('input', { type: 'tel', maxlength: 30, autocomplete: 'tel' });
+      f.positions = h('select', {}, ['', 'ไม่เกิน 50', '50–100', '100–300', '300 ขึ้นไป'].map(function (o) { return h('option', { value: o, text: o || 'เลือก' }); }));
+      f.workshop = h('input', { type: 'checkbox' });
+      f.message = h('textarea', { rows: 3, maxlength: 2000, placeholder: 'เช่น ต้องการทำ JD ทุกตำแหน่งในฝ่ายขาย ภายในไตรมาสหน้า' });
+      var body = h('div.stack', {},
+        h('p.muted.small', { text: 'ทีมงานจะติดต่อกลับทางอีเมล ' + me.user.email + ' หรือโทรศัพท์ เพื่อคุยเรื่องขอบเขตและราคา' }),
+        field('ชื่อผู้ติดต่อ', f.name), field('บริษัท', f.company), field('เบอร์โทร (ไม่บังคับ)', f.phone), field('จำนวนตำแหน่งโดยประมาณ', f.positions),
+        h('label.row-tight', {}, f.workshop, h('span', { text: 'สนใจ workshop และการทำ Competency ขององค์กร' })), field('รายละเอียดเพิ่มเติม (ไม่บังคับ)', f.message));
+      ui.confirmBox('ขอใบเสนอราคา Enterprise', body, 'ส่งคำขอ').then(function (yes) {
+        if (!yes) return;
+        api.call('inquiry.fromApp', { name: f.name.value, company: f.company.value, phone: f.phone.value, positions: f.positions.value, workshop: f.workshop.checked, message: f.message.value })
+          .then(function () { ui.toast('ส่งคำขอแล้ว ทีมงานจะติดต่อกลับโดยเร็ว'); }, function (e) { ui.toast(ui.errorText(e), 'err'); });
+      });
+    }
+
     ui.mount(view, [
       ui.pageHead('ซื้อเมื่อหมด ไม่มีรายเดือน · เครดิตอายุ ' + pr.validMonths + ' เดือน', 'เครดิต',
         h('div.balance', {}, h('span', { text: 'คงเหลือ' }), h('strong', { text: ui.fmtCredits(c.balance) }), h('span', { text: 'เครดิต' }))),
@@ -440,8 +461,7 @@
         h('strong', { text: 'Enterprise / ที่ปรึกษา' }),
         h('div.pack-num.pack-deal', { text: 'ตกลงราคา' }),
         h('span.muted.small', { text: 'ทำ JD ทั้งองค์กร 300 ตำแหน่งขึ้นไป พร้อม workshop และ Competency ขององค์กร' }),
-        window.RI_CONFIG.contactEmail ? h('a.btn', { href: 'mailto:' + window.RI_CONFIG.contactEmail, text: 'ติดต่อเรา' }) : h('span.muted.small', { text: 'ติดต่อผู้ดูแลระบบเพื่อตกลงราคา' }),
-        window.RI_CONFIG.contactEmail ? h('span.muted.small', { text: window.RI_CONFIG.contactEmail }) : null)])),
+        h('div.buy-slot', {}, ui.button('', 'ขอใบเสนอราคา', quoteForm)))])),
       payNote,
       ordersBox,
       h('div.grid-2', {},

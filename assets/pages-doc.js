@@ -266,10 +266,12 @@
     var id = String(arg || '').split('/')[0];
     var rev = Number(String(arg || '').split('/')[1]) || 0;
     if (!id) { app.go('#jds'); return; }
+    var sampleKind = /^sample:/.test(id) ? id.slice(7) : '';   // #doc/sample:<kind> = the read-only example
     ui.mount(view, h('p.muted', { text: 'กำลังโหลด…' }));
     load();
     function load() {
-      return api.call('output.get', rev ? { id: id, version: rev } : { id: id }).then(render, function (e) { ui.mount(view, ui.note('err', ui.errorText(e))); });
+      var req = sampleKind ? api.call('output.sample', { kind: sampleKind }) : api.call('output.get', rev ? { id: id, version: rev } : { id: id });
+      return req.then(render, function (e) { ui.mount(view, ui.note('err', ui.errorText(e))); });
     }
 
     function render(d) {
@@ -453,7 +455,7 @@
 
       function wordBtn() {
         var b = ui.button('primary', 'ดาวน์โหลด Word', function () {
-          ui.busy(b, 'กำลังเตรียมไฟล์…', function () { return api.call('output.exportDocx', { id: id, version: d.version }).then(download); })
+          ui.busy(b, 'กำลังเตรียมไฟล์…', function () { return (d.sample ? api.call('output.sampleDocx', { kind: sampleKind }) : api.call('output.exportDocx', { id: id, version: d.version })).then(download); })
             .catch(function (e) { ui.toast(ui.errorText(e), 'err'); });
         }, { icon: 'download' });
         return b;
@@ -485,6 +487,16 @@
         });
       }
 
+      if (d.sample) {
+        drawSections();
+        ui.mount(view, [
+          ui.pageHead('ตัวอย่าง · ' + o.name, 'ผู้จัดการฝ่ายทรัพยากรบุคคล (HR Manager)', h('div.row.actions', {}, wordBtn(),
+            ui.button('', 'สร้างจาก JD ของฉัน', function () { app.go('#org'); }))),
+          ui.note('info', 'นี่คือตัวอย่างจริงที่ระบบเขียนจาก JD สมมติ (ผู้จัดการฝ่ายทรัพยากรบุคคล บริษัทผลิตอาหารแช่แข็ง) · ของคุณจะเขียนจาก JD ของคุณเอง และแก้ต่อได้ทุกหมวด'),
+          d.hasForm ? ui.note('info', d.formNote || 'ไฟล์ Word มี 2 ส่วน: ส่วน ก คู่มือ · ส่วน ข แบบฟอร์มพร้อมพิมพ์') : null,
+          secs]);
+        return;
+      }
       drawSections();
       ui.mount(view, [
         ui.pageHead((lang === 'en' ? o.name.replace(/^.*\((.*)\)$/, '$1') : o.name) + ' · Rev. ' + d.version, o.title, actions),

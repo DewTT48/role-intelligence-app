@@ -274,9 +274,24 @@
         });
       });
       paint();
-      ui.mount(el, h('section.card.stack', {}, h('h2', { text: 'ฟีเจอร์ต่อยอดจาก JD' }),
+      var samples = h('section.card.stack', {}, h('p.muted', { text: 'กำลังโหลดตัวอย่าง…' }));
+      api.call('admin.outputs.samples', {}).then(drawSamples, function (e) { ui.mount(samples, ui.note('err', ui.errorText(e))); });
+      function drawSamples(sd) {
+        ui.mount(samples, [h('h2', { text: 'เอกสารตัวอย่าง' }),
+          h('p.muted.small', { text: 'ลูกค้ากด "ดูตัวอย่าง" บนการ์ดแล้วเห็นเอกสารจริงที่เขียนจาก JD สมมติ (HR Manager ในระบบ) · สร้างครั้งเดียว ทุกคนเห็นชุดเดียวกัน · ใช้ AI ราว 1 นาทีและ ~1 บาทต่อชนิด ไม่หักเครดิต · สร้างใหม่เมื่อปรับวิธีเขียน' }),
+          h('div.stack-tight', {}, sd.kinds.map(function (k) {
+            var b = ui.button(k.made ? 'ghost.small-btn' : 'primary.small-btn', k.made ? 'สร้างใหม่' : 'สร้างตัวอย่าง', function () {
+              ui.busy(b, 'AI กำลังเขียน… (~1 นาที)', function () { return api.call('admin.outputs.sample.make', { kind: k.key }).then(function (r) { ui.toast('สร้างตัวอย่าง ' + k.name + ' แล้ว'); drawSamples(r); }); })
+                .catch(function (e) { ui.toast(ui.errorText(e), 'err'); });
+            });
+            return h('div.row-between', {}, h('span', {}, h('strong', { text: k.name }),
+              h('span.small.muted', { text: k.made ? ' · สร้างเมื่อ ' + new Date(k.at).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' }) + (k.current ? '' : ' · วิธีเขียนเปลี่ยนแล้ว ควรสร้างใหม่') : ' · ยังไม่มี' })),
+              h('span.row-tight', {}, k.made ? h('a.btn.ghost.small-btn', { href: '#doc/sample:' + k.key, text: 'ดู' }) : null, b));
+          }))]);
+      }
+      ui.mount(el, [h('section.card.stack', {}, h('h2', { text: 'ฟีเจอร์ต่อยอดจาก JD' }),
         h('p.muted.small', { text: 'ใช้คุมว่าลูกค้าเห็นฟีเจอร์ไหน · ผู้ดูแลระบบใช้ได้ทุกฟีเจอร์เสมอเพื่อลองบนของจริง · เปิดรายงานรวมแล้วระบบเปิดเอกสารต้นทางให้ด้วย' }),
-        master, state, h('h3', { text: 'ฟีเจอร์ที่เปิดให้ลูกค้า' }), rows, h('div.row.end', {}, save)));
+        master, state, h('h3', { text: 'ฟีเจอร์ที่เปิดให้ลูกค้า' }), rows, h('div.row.end', {}, save)), samples]);
     }
   }
 

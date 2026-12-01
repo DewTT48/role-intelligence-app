@@ -44,6 +44,23 @@
     window.addEventListener('hashchange', function () { setMenu(false); });
   })();
 
+  // Desktop: the menu folds to icons only (remembered in this browser); names show as tooltips.
+  (function () {
+    var t = document.getElementById('side-toggle');
+    if (!t) return;
+    function set(mini) {
+      document.body.classList.toggle('side-mini', mini);
+      t.setAttribute('aria-pressed', mini ? 'true' : 'false');
+      t.setAttribute('aria-label', mini ? 'ขยายเมนู' : 'ย่อเมนู'); t.title = mini ? 'ขยายเมนู' : 'ย่อเมนู';
+      t.firstChild.textContent = mini ? '»' : '«';
+      try { localStorage.setItem('ri.sideMini', mini ? '1' : ''); } catch (e) { /* ignore */ }
+    }
+    var saved = ''; try { saved = localStorage.getItem('ri.sideMini') || ''; } catch (e) { /* ignore */ }
+    set(saved === '1');
+    t.addEventListener('click', function () { set(!document.body.classList.contains('side-mini')); });
+    document.querySelectorAll('#side .nav a').forEach(function (a) { if (!a.title) a.title = a.textContent.trim(); });
+  })();
+
   function renderSide() {
     var side = document.getElementById('side');
     var me = app.me;
@@ -58,6 +75,8 @@
       var tag = navOrg.querySelector('.new-tag');
       if (me.outputsNew && !tag) navOrg.appendChild(h('span.new-tag', { text: 'ใหม่' }));
       if (!me.outputsNew && tag) tag.remove();
+      navOrg.classList.toggle('has-new', !!me.outputsNew);
+      navOrg.title = 'ต่อยอดจาก JD';
     }
     var tb = document.getElementById('topbar');
     if (tb) {
@@ -78,6 +97,7 @@
     document.getElementById('who-link').classList.toggle('on', (location.hash || '').indexOf('#account') === 0);
     var c = me.credits;
     ui.mount(document.getElementById('credit-box'), [
+      h('a.credit-mini', { href: '#credits', title: 'เครดิตคงเหลือ ' + ui.fmtCredits(c.balance), text: ui.fmtCredits(c.balance) }),
       h('span.credit-label', { text: 'เครดิตคงเหลือ' }),
       h('strong.credit-num', { text: ui.fmtCredits(c.balance) }),
       h('span.muted', { text: 'Role Brief ฟรี เหลือ ' + c.freeBronzeLeft + ' ครั้งเดือนนี้' }),

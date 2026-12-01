@@ -23,6 +23,17 @@
     grade_report: 'เรียงคะแนน จัดระดับงาน ชี้จุดหัวหน้า–ลูกน้องที่ควรตรวจ'
   };
 
+  // what each tool is for: the problem it solves for HR (the card's "ใช้เพื่อ" line)
+  var WHY = {
+    interview_kit: 'สัมภาษณ์ทุกคนด้วยคำถามและเกณฑ์เดียวกัน เทียบผู้สมัครได้ยุติธรรม',
+    appraisal: 'ประเมินผลงานจาก KPI และ Competency ของตำแหน่งจริง ไม่ใช่ฟอร์มกลาง',
+    dev_plan: 'วางแผนพัฒนาพนักงานรายคน หัวหน้าคุยกับลูกน้องได้เป็นรูปธรรม',
+    comp_dictionary: 'ทุกคนเข้าใจตรงกันว่าแต่ละระดับหน้าตาเป็นอย่างไร ใช้ต่อได้ทั้งสัมภาษณ์ ประเมิน และพัฒนา',
+    job_eval: 'รู้ว่าตำแหน่งไหนใหญ่กว่ากัน ใช้วางระดับงานและโครงสร้างเงินเดือน',
+    comp_library: 'เห็น Competency ทั้งบริษัทในที่เดียว ชื่อไม่ซ้ำซ้อน ระดับไม่ขัดกันระหว่างหัวหน้ากับลูกน้อง',
+    grade_report: 'เห็นภาพระดับงานทั้งบริษัท ใช้ทำโครงสร้างระดับงาน เส้นทางอาชีพ และช่วงเงินเดือน'
+  };
+
   window.pages.org = function (view, arg) {
     if (arg === 'scale') { scalePage(view); return; }
     if (arg === 'weights') { weightsPage(view); return; }
@@ -39,10 +50,12 @@
       function toolCard(k) {
         return h('div.tool', {}, k.isNew ? h('span.new-tag', { text: 'ใหม่' }) : null,
           h('h3', { text: k.name }),
+          WHY[k.key] ? h('p.tool-why', { text: WHY[k.key] }) : null,
           h('dl', {}, h('dt', { text: 'ได้' }), h('dd', { text: GETS[k.key] || k.desc }), h('dt', { text: 'สร้างจาก' }), h('dd', { text: 'JD ระดับ ' + TIER_NAME[k.minTier] + (k.minTier === 'gold' ? '' : ' ขึ้นไป') })),
           h('div.tool-foot', {}, h('span.tool-cost', {}, String(k.credits), h('small', { text: 'เครดิต' })),
             k.made ? h('span.tool-made', { text: '✓ สร้างแล้ว ' + k.made }) : h('span'),
-            ui.button('primary.small-btn', 'สร้าง', function () { pickJd(k, d); })));
+            h('span.row-tight', {}, k.hasSample ? h('a.btn.ghost.small-btn', { href: '#doc/sample:' + k.key, text: 'ดูตัวอย่าง' }) : null,
+              ui.button('primary.small-btn', 'สร้าง', function () { pickJd(k, d); }))));
       }
       function reportCard(k) {
         var groups = {};
@@ -51,6 +64,7 @@
         var ready = best >= 2;
         return h('div.tool.report', {}, k.isNew ? h('span.new-tag', { text: 'ใหม่' }) : null,
           h('h3', { text: k.name }),
+          WHY[k.key] ? h('p.tool-why', { text: WHY[k.key] }) : null,
           h('dl', {}, h('dt', { text: 'ได้' }), h('dd', { text: GETS[k.key] || k.desc }), h('dt', { text: 'สร้างจาก' }), h('dd', { text: k.fromName + ' 2–' + k.cap + ' ฉบับ' })),
           ready ? h('span.tool-ready', { text: '✓ พร้อมรวม · คุณมี ' + k.sources.length + ' ฉบับ' })
             : h('span.tool-need', { text: 'ต้องมี ' + k.fromName + ' อย่างน้อย 2 ฉบับ' + (best !== k.sources.length ? ' (สเกลหรือภาษาเดียวกัน)' : '') + ' · ตอนนี้มี ' + best }),
@@ -66,7 +80,7 @@
       if (d.methods.job_weights) settings.push(h('a.hub-set', { href: '#org/weights' }, h('strong', { text: 'น้ำหนักประเมินค่างาน' }), h('span', { text: 'ตอนนี้: ' + d.methods.job_weights.label + (d.methods.job_weights.own ? ' รุ่น ' + d.methods.job_weights.version : '') + ' · ใช้กับประเมินค่างาน' }), h('span.hub-set-go', { text: 'เปลี่ยน →' })));
 
       ui.mount(view, [head, h('p.muted', { text: 'สร้างเอกสาร HR จาก JD ที่มีอยู่ · JD ต้นทางไม่ถูกแก้ · แก้เอกสารต่อเองได้ฟรี' }), steps,
-        d.kinds.length ? h('section.hub-group', {}, h('div.hub-group-head', {}, h('h2', { text: 'สร้างจาก JD ฉบับเดียว' }), h('span.muted.small', { text: 'เอกสารของตำแหน่งนั้น' })), h('div.tools', {}, d.kinds.map(toolCard))) : null,
+        d.kinds.length ? h('section.hub-group', {}, h('div.hub-group-head', {}, h('h2', { text: 'สร้างจาก JD ฉบับเดียว' }), h('span.muted.small', { text: 'เอกสารของตำแหน่งนั้น' })), h('div.tools.n' + d.kinds.length, {}, d.kinds.map(toolCard))) : null,
         d.org.length ? h('section.hub-group', {}, h('div.hub-group-head', {}, h('h2', { text: 'รวมหลายตำแหน่ง' }), h('span.muted.small', { text: 'ภาพรวมของทั้งบริษัท · 2–20 ตำแหน่ง' })), h('div.tools.reports', {}, d.org.map(reportCard)), reportBox) : null,
         settings.length ? h('section.hub-group', {}, h('div.hub-group-head', {}, h('h2', { text: 'ตั้งค่าของบริษัท' }), h('span.muted.small', { text: 'ไม่บังคับ · ใช้ค่ามาตรฐานได้เลย' })), h('div.hub-sets', {}, settings)) : null,
         docsSection(d.documents)]);

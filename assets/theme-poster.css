@@ -263,3 +263,5 @@ html.poster .hub-no { font-family: Anton, sans-serif; color: var(--hot); }
 html.poster .tool-cost { font-family: Anton, sans-serif; }
 html.poster .tool.report { border-color: var(--indigo); }
 html.poster .tool:hover { box-shadow: var(--hard-sm); }
+html.poster .side-toggle { color: #F7F7F4; }
+html.poster body.side-mini .credit-mini { font-family: Anton, sans-serif; color: var(--hot); }

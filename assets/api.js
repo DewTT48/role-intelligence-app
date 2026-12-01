@@ -637,6 +637,7 @@
     'admin.waitlist.reminder': function (p) { db.reminderOn = !!p.enabled; return demoQueue(); },
     'admin.waitlist.reminderPreview': function () { return { subject: 'สิทธิ์เข้าใช้ Role Intelligence ของคุณยังรออยู่', html: '<p style="font-family:sans-serif">(โหมดตัวอย่าง: ข้อความจริงดูได้บนระบบจริง)</p>', text: '' }; },
     'admin.waitlist.remove': function (p) { var q = db.queue || (db.queue = demoQueueState()); q.rows = q.rows.filter(function (r) { return r.id !== p.id; }); return demoQueue(); },
+    'inquiry.fromApp': function (p) { if (!String(p.company || '').trim() || !String(p.name || '').trim()) throw fail('NEED_INPUT', 'กรอกชื่อและบริษัท'); return { received: true }; },
     'admin.inquiries': function () { return demoInquiries(); },
     'admin.inquiry.update': function (p) { demoInquiries().rows.forEach(function (r) { if (r.id === p.id && p.status) r.status = p.status; }); return demoInquiries(); },
     // Demo of the consistency check: a fixed example result (the real one comes from AI reading the whole JD).
@@ -718,6 +719,16 @@
       db.outputs.push(o);
       return Object.assign(demoOutput(o), { charged: k.credits });
     },
+    'output.sample': function (p) {
+      var k = demoKind(p.kind);
+      var c = { lang: 'th', order: k.sections.map(function (x) { return x.key; }), sections: JSON.parse(JSON.stringify(k.sample)), meta: {} };
+      var o = { id: 'sample:' + k.key, kind: k.key, title: 'ตัวอย่าง', source: {}, versions: [{ version: 1, lang: 'th', content: c, created_at: now() }], aiUsed: 3, created_at: now() };
+      var out = demoOutput(o);
+      return Object.assign(out, { sample: true, latest: false, versions: [] });
+    },
+    'output.sampleDocx': function () { throw fail('DEMO', 'โหมดตัวอย่างดาวน์โหลดไฟล์ไม่ได้ · ลองบนระบบจริง'); },
+    'admin.outputs.samples': function () { return { kinds: (window.RI_DEMO.outputs || []).filter(function (k) { return k.scope !== 'org'; }).map(function (k) { return { key: k.key, name: demoKindName(k), made: true, at: now(), current: true }; }) }; },
+    'admin.outputs.sample.make': function () { return handlers['admin.outputs.samples'](); },
     'output.hub': function () {
       db.outputs = db.outputs || [];
       var org = handlers['output.orgKinds']();
@@ -725,7 +736,7 @@
       return { credits: me().credits,
         kinds: (window.RI_DEMO.outputs || []).filter(function (k) { return k.scope !== 'org'; }).map(function (k) {
           return { key: k.key, name: demoKindName(k), desc: k.desc, credits: k.credits, minTier: k.minTier, methodKind: k.methodKind || '',
-            made: db.outputs.filter(function (o) { return o.kind === k.key; }).length, isNew: k.key === 'job_eval' };
+            made: db.outputs.filter(function (o) { return o.kind === k.key; }).length, isNew: k.key === 'job_eval', hasSample: true };
         }),
         org: org.kinds.map(function (k) { k.isNew = k.key === 'grade_report'; return k; }),
         methods: { comp_scale: { label: (demoResolve('', 'th').label || {}).th, own: false, version: 0 }, job_weights: { label: demoWeightsResolve('').label.th, own: false, version: 0 } },

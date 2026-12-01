@@ -920,3 +920,37 @@ input.switch:focus-visible { outline: 3px solid var(--pink); outline-offset: 2px
 .hub-pick.off > span:nth-child(2) { opacity: .55; }
 @media (max-width: 720px) { .hub-steps { gap: 6px; } .hub-step { padding: 8px; gap: 6px; flex-direction: column; } .hub-step strong { font-size: 13px; line-height: 1.3; } .hub-step > div > span { display: none; } .hub-no { font-size: 22px; } }
 .tools.reports { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+
+/* desktop: fold the menu to icons (body.side-mini, remembered in this browser) */
+.side { position: relative; }
+.side-toggle { display: none; }
+.credit-mini { display: none; }
+@media (min-width: 721px) {
+  .side-toggle { display: grid; place-items: center; position: absolute; top: 18px; right: 10px; width: 28px; height: 28px; border: 1.5px solid currentColor; border-radius: 4px; background: transparent; color: inherit; cursor: pointer; font-weight: 700; opacity: .7; }
+  .side-toggle:hover, .side-toggle:focus-visible { opacity: 1; }
+  body.side-mini .side { flex: 0 0 76px; max-width: 76px; padding: 18px 10px; align-items: center; overflow-x: hidden; }
+  body.side-mini .side .brand-text, body.side-mini .side-foot, body.side-mini .demo-badge, body.side-mini .nav .new-tag { display: none; }
+  body.side-mini .side .brand { justify-content: center; margin-top: 30px; }
+  body.side-mini .side-toggle { right: 50%; transform: translateX(50%); top: 12px; }
+  body.side-mini .nav { width: 100%; }
+  body.side-mini .nav a { font-size: 0; justify-content: center; padding: 11px 0; position: relative; }
+  body.side-mini .nav a .icon { width: 22px; height: 22px; }
+  body.side-mini #nav-org.has-new::after { content: ''; position: absolute; top: 7px; right: 12px; width: 8px; height: 8px; border-radius: 50%; background: var(--pink); }
+  body.side-mini .nav-sep { margin: 8px 4px; }
+  body.side-mini .credit-box { padding: 10px 4px; align-items: center; width: 100%; }
+  body.side-mini .credit-box > :not(.credit-mini) { display: none; }
+  body.side-mini .credit-mini { display: block; font-family: var(--font-display, Anton, sans-serif); font-size: 26px; line-height: 1; text-decoration: none; text-align: center; }
+}
+.tool-why { margin: 0; font-size: 14px; line-height: 1.5; color: var(--ink-2); }
+/* tool cards: rows that end even (5 = 3 + 2, 4 = 2 + 2, 3 = 3); 2 a row on mid screens, the odd last one full width; 1 a row on phones */
+@media (min-width: 1100px) {
+  .tools.n5, .tools.n3, .tools.n6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .tools.n5 > .tool, .tools.n3 > .tool, .tools.n6 > .tool { grid-column: span 2; }
+  .tools.n5 > .tool:nth-child(n+4) { grid-column: span 3; }
+  .tools.n4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 721px) and (max-width: 1099px) {
+  .tools[class*=" n"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tools.n5 > .tool:last-child, .tools.n3 > .tool:last-child, .tools.n1 > .tool { grid-column: 1 / -1; }
+}
+@media (max-width: 720px) { .tools[class*=" n"] { grid-template-columns: 1fr; } }
