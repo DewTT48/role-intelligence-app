@@ -922,10 +922,10 @@ input.switch:focus-visible { outline: 3px solid var(--pink); outline-offset: 2px
 .tools.reports { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
 
 /* desktop: fold the menu to icons (body.side-mini, remembered in this browser) */
-.side { position: relative; }
 .side-toggle { display: none; }
 .credit-mini { display: none; }
 @media (min-width: 721px) {
+  .side { position: relative; }   /* desktop only: on phones the menu is fixed (slides out) */
   .side-toggle { display: grid; place-items: center; position: absolute; top: 18px; right: 10px; width: 28px; height: 28px; border: 1.5px solid currentColor; border-radius: 4px; background: transparent; color: inherit; cursor: pointer; font-weight: 700; opacity: .7; }
   .side-toggle:hover, .side-toggle:focus-visible { opacity: 1; }
   body.side-mini .side { flex: 0 0 76px; max-width: 76px; padding: 18px 10px; align-items: center; overflow-x: hidden; }
