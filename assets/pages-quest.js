@@ -139,7 +139,7 @@
     }).then(function () {
       st.pos.jdLang = st.pos.jdLang || 'th';
       st.pos.answerLang = st.pos.answerLang || 'th';
-      st.idx = firstOpen();
+      st.idx = imp() ? reviewFrontier() : firstOpen();
       render();
     }, function (e) { ui.mount(view, ui.note('err', ui.errorText(e))); });
 
@@ -167,6 +167,45 @@
       for (var i = 0; i < qs.length; i++) if (!answered(qs[i]) && !skipped(qs[i])) return i;
       return qs.length;
     }
+    // ---------- a position made from an old JD (pages-import.js): every filled-in answer is reviewed in order ----------
+    st.pendingImport = {};
+    function imp() { return st.pos && st.pos.imported; }
+    function item(q) { var I = imp(); return I ? I.items[q.id] : null; }
+    function prefilled(q) { var it = item(q); return !!it && it.status !== 'miss'; }
+    function needsReview(q) { var it = item(q); return !!it && it.status !== 'miss' && !it.reviewed; }
+    function waitingReview() { return imp() ? qs.filter(needsReview) : []; }
+    /** The first question not passed yet: a filled-in answer not reviewed, or an open question. */
+    function reviewFrontier() {
+      for (var i = 0; i < qs.length; i++) if (needsReview(qs[i]) || (!answered(qs[i]) && !skipped(qs[i]))) return i;
+      return qs.length;
+    }
+    function markReviewed(q) {
+      var it = item(q);
+      if (!it || it.reviewed) return;
+      it.reviewed = true;
+      st.pendingImport[q.id] = 'reviewed';
+    }
+    function reviewNote(q) {
+      var it = item(q);
+      if (!it) return null;
+      var box = it.status === 'ok' ? h('div.note.ok.review-note', {}, h('strong', { text: 'เติมจาก JD เดิม' }), it.quote ? ' · “' + it.quote + '”' : '')
+        : it.status === 'check' ? h('div.note.review-note.guess', {}, h('strong', { text: 'ระบบสรุปจาก JD เดิม ดูให้ดี' }), it.note ? ' · ' + it.note : '')
+        : h('div.note.info.review-note', {}, h('strong', { text: 'JD เดิมไม่มีข้อนี้' }), it.note ? ' · ' + it.note : '', ' · ตอบเพิ่มหรือข้ามได้');
+      var tip = q.id === 'purpose' && it.status !== 'miss'
+        ? h('div.note.review-note', { text: 'JD เดิมมักเขียนเป็นวัตถุประสงค์ของงาน คำถามนี้ถามอีกมุม: ถ้าพรุ่งนี้ไม่มีคนทำตำแหน่งนี้ งานไหนจะสะดุดก่อน ลองเพิ่มจากตัวเลือกด้านล่าง' }) : null;
+      return [box, tip];
+    }
+    function renderReview() {
+      if (!els.review) return;
+      var I = imp();
+      if (!I) { ui.mount(els.review, null); return; }
+      var all = qs.filter(prefilled).length, left = waitingReview().length;
+      ui.mount(els.review, h('div.note.' + (left ? 'warn' : 'ok'), { role: 'status' },
+        h('strong', { text: left ? 'ทบทวนคำตอบจาก JD เดิม: ผ่านแล้ว ' + (all - left) + ' จาก ' + all + ' ข้อ' : 'ทบทวนคำตอบจาก JD เดิมครบแล้ว' }),
+        ' · ' + (left ? 'ตอบตามลำดับทีละข้อ ข้อที่เติมไว้กด "ใช้คำตอบนี้ ถัดไป" หรือแก้ก่อนก็ได้ ' : 'สร้าง JD ได้แล้ว '),
+        h('a', { href: '#import/' + st.pos.id, text: 'ดูสรุปผลการอ่าน' })));
+    }
+
     function requiredDone() { return qs.every(function (q) { return !q.required || answered(q); }); }
     function goldAnswered() { return qs.filter(function (q) { return q.tier === 'gold' && answered(q); }).length; }
     function tierRank(x) { return ui.TIERS.indexOf(x); }
@@ -193,8 +232,10 @@
       if (saving) { saveAgain = true; return; }
       saving = true;
       st.saving = t().saving; renderStatus();
+      var sent = st.pendingImport;
+      st.pendingImport = {};
       api.call('positions.save', { id: st.pos.id || undefined, answers: st.pos.answers, skipped: st.pos.skipped,
-        jdLang: st.pos.jdLang, answerLang: st.pos.answerLang }).then(function (p) {
+        jdLang: st.pos.jdLang, answerLang: st.pos.answerLang, import: Object.keys(sent).length ? sent : undefined }).then(function (p) {
         var isNew = !st.pos.id;
         st.pos.id = p.id;
         st.pos.code = p.code;
@@ -202,7 +243,10 @@
         st.saving = t().saved;
         if (isNew) history.replaceState(null, '', '#quest/' + p.id);
         renderStatus();
-      }, function (e) { st.saving = t().saveFailed + ui.errorText(e); renderStatus(); }).then(function () {
+      }, function (e) {
+        Object.keys(sent).forEach(function (k) { st.pendingImport[k] = sent[k]; });   // try again with the next save
+        st.saving = t().saveFailed + ui.errorText(e); renderStatus();
+      }).then(function () {
         saving = false;
         if (saveAgain) { saveAgain = false; saveNow(); }
       });
@@ -220,13 +264,27 @@
       els.card = h('section.card.quest-card', { 'aria-live': 'polite' });
       els.preview = h('article.card.preview', { 'aria-label': t().previewLabel });
       els.generate = h('section.card');
+      els.review = h('div');
       ui.mount(view, [
         ui.pageHead(st.pos.id ? t().autosave : t().newAutosave, A().position_title || t().createJd, els.status),
+        importCta(),
+        els.review,
         els.meter,
         en() ? null : (onboard.checklist() || competencyNudge()),
         h('div.quest-grid', {}, h('div.stack', {}, els.langs, els.card, els.generate), els.preview)
       ]);
-      renderLangs(); renderMeter(); renderCard(); renderPreview(); renderGenerate(); renderStatus();
+      renderLangs(); renderMeter(); renderCard(); renderPreview(); renderGenerate(); renderStatus(); renderReview();
+    }
+
+    /** A new, empty position: offer to start from an old JD instead (when the feature is open to this user). */
+    function importCta() {
+      if (st.pos.id || !app.me.jdImport || en()) return null;
+      if (Object.keys(A()).some(function (k) { return filled(A()[k]); })) return null;
+      return h('section.card.imp-cta', {},
+        h('span.imp-cta-big', { text: 'JD' }),
+        h('div', {}, h('h2', {}, 'มี JD เดิมของตำแหน่งนี้อยู่แล้ว?', h('span.free', { text: 'ฟรี' })),
+          h('p.muted.small', { text: 'วางข้อความหรืออัปโหลดไฟล์ Word ระบบเติมคำตอบให้ แล้วคุณทบทวนทีละข้อ ได้ตรวจ JD เดิมไปในตัว' })),
+        ui.button('primary', 'นำเข้า JD เดิม', function () { app.go('#import'); }));
     }
 
     /** Answer language (this screen) and JD language (the document), chosen separately. */
@@ -271,7 +329,7 @@
       ui.mount(els.meter, [
         h('div.row-between', {}, h('span.meter-label', { text: t().meter(ready, meta.sections.length) }),
           h('div.steps', { 'aria-hidden': 'true' }, qs.map(function (q, i) {
-            return h('i.' + (i === st.idx ? 'now' : answered(q) ? 'done' : skipped(q) ? 'skip' : 'todo'));
+            return h('i.' + (i === st.idx ? 'now' : needsReview(q) ? (item(q).status === 'check' ? 'chk' : 'pre') : answered(q) ? 'done' : skipped(q) ? 'skip' : 'todo'));
           }))),
         h('div.meter', { role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(meta.sections.length), 'aria-valuenow': String(ready) },
           h('span', { style: 'width:' + Math.round(ready / meta.sections.length * 100) + '%' }))
@@ -340,10 +398,10 @@
       var finishedTier = qs[from].tier;
       var crossing = next >= qs.length || qs[next].tier !== finishedTier;
       st.idx = next;
-      st.milestone = crossing && requiredDone() && next < qs.length ? finishedTier : '';
+      st.milestone = crossing && requiredDone() && next < qs.length && !waitingReview().length ? finishedTier : '';
       // Prepare the next stage's chips while the user reads the level stop.
       if (next < qs.length && stageOf(qs[next]) && A().position_title) ensureChips(stageOf(qs[next]));
-      change(); renderCard(); renderGenerate();
+      change(); renderCard(); renderGenerate(); renderReview();
     }
 
     function milestoneCard(tier) {
@@ -394,17 +452,19 @@
           q.required ? h('span.req', { text: t().required }) : null),
         en() ? null : onboard.tip('quest-how', 'ตอบทีละข้อ: กดเลือกตัวเลือกได้หลายข้อ หรือพิมพ์เองก็ได้ ข้อไหนไม่แน่ใจกด "ข้ามไปก่อน" ระบบบันทึกให้อัตโนมัติ กลับมาแก้ทีหลังได้'),
         h('h2.ask', { text: ux.ask }),
+        reviewNote(q),
         body,
         unlockHint(q),
         h('div.row', {},
           st.idx > 0 ? ui.button('ghost', t().back, function () { st.idx--; st.milestone = ''; renderCard(); renderMeter(); }) : null,
-          q.required ? null : ui.button('', t().skip, function () {
+          q.required || prefilled(q) ? null : ui.button('', t().skip, function () {
             if (st.pos.skipped.indexOf(q.id) < 0) st.pos.skipped.push(q.id);
             advance(st.idx);
           }),
           h('span.spacer'),
-          ui.button('primary', isLast ? t().done : t().next, function () {
-            if (q.required && !answered(q)) { ui.toast(t().requiredToast, 'err'); return; }
+          ui.button('primary', needsReview(q) ? 'ใช้คำตอบนี้ ถัดไป' : isLast ? t().done : t().next, function () {
+            if ((q.required || prefilled(q)) && !answered(q)) { ui.toast(t().requiredToast, 'err'); return; }
+            markReviewed(q);
             st.pos.skipped = st.pos.skipped.filter(function (id) { return !(id === q.id && answered(q)); });
             advance(st.idx);
           }))
@@ -509,11 +569,12 @@
 
     // ---------- generate ----------
     function renderGenerate() {
-      var can = requiredDone();
+      var waitN = waitingReview().length;
+      var can = requiredDone() && !waitN;
       var paid = st.pos.paidTier;
       ui.mount(els.generate, [
         h('h2', { text: t().genHead }),
-        h('p.muted', { text: can ? t().genAny : t().genNeed }),
+        h('p.muted', { text: waitN ? 'ทบทวนคำตอบที่เติมจาก JD เดิมให้ครบก่อน เหลือ ' + waitN + ' ข้อ' : can ? t().genAny : t().genNeed }),
         app.me.hasSample ? h('div', {}, ui.button('ghost.small-btn', t().sample, function () { window.open('#sample', '_blank'); }, { icon: 'jds' })) : null,
         h('div.gen-buttons', {}, ui.TIERS.map(function (tier) {
           var credits = meta.tierCredits[tier];

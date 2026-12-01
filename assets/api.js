@@ -128,14 +128,47 @@
     var paidTier = db.versions.some(function (v) { return v.tier === 'silver' || v.tier === 'gold'; });
     return { user: db.user, org: Object.assign({ complete: complete(), bonus: bonusStatus(), billing: db.billing || null, feedback: { ask: paidTier && !db.feedback, done: !!(db.feedback && !db.feedback.dismissed) }, core: [], leadership: [], competencyLimits: { core: demoLimits('core'), leadership: demoLimits('leadership') } }, db.org),
       credits: { balance: balance(), freeBronzeLeft: Math.max(0, FREE - bronzeUsed()), costs: D.costs, packs: D.packs, pricing: D.pricing },
-      onboarding: onboarding(), hasSample: !!db.sample, outputs: true, outputsOrg: true, outputsNew: true,
+      onboarding: onboarding(), hasSample: !!db.sample, outputs: true, outputsOrg: true, outputsNew: true, jdImport: true,
       isFinance: ((db.paySet || {}).financeEmails || []).indexOf(db.user && db.user.email) >= 0 };
+  }
+  // Demo copy of JdImport.js: whatever is pasted, the reading is a made-up purchasing officer JD.
+  var DEMO_IMPORT = {
+    answers: { position_title: 'เจ้าหน้าที่จัดซื้อ', department: 'ฝ่ายจัดซื้อ', reports_to: 'ผู้จัดการฝ่ายจัดซื้อ', people_management_type: 'NONE',
+      role_purpose_input: 'จัดหาวัตถุดิบและของที่ฝ่ายผลิตต้องใช้ ให้ได้ราคาเหมาะสม คุณภาพตามที่กำหนด และส่งทันเวลา',
+      key_responsibilities_input: ['จัดทำใบขอซื้อและใบสั่งซื้อตามความต้องการของฝ่ายผลิต', 'หาผู้ขายรายใหม่ เปรียบเทียบราคาอย่างน้อย 3 ราย', 'ติดตามการส่งของให้ตรงเวลา ประสานงานกับคลังสินค้า', 'ดูแลทะเบียนผู้ขาย และประเมินผู้ขายปีละครั้ง'],
+      qualification_input: ['ปริญญาตรี บริหารธุรกิจหรือที่เกี่ยวข้อง', 'ประสบการณ์งานจัดซื้อ 2 ปีขึ้นไป', 'ใช้ Excel และ ERP ได้'],
+      internal_working_relationship: ['ฝ่ายผลิต', 'คลังสินค้า'], external_working_relationship: ['ผู้ขาย'] },
+    items: {
+      title: { status: 'ok', quote: 'ตำแหน่ง: เจ้าหน้าที่จัดซื้อ', note: '' },
+      department: { status: 'ok', quote: 'ฝ่าย: จัดซื้อ รายงานต่อ: ผู้จัดการฝ่ายจัดซื้อ', note: '' },
+      people: { status: 'check', quote: '', note: 'JD เดิมไม่ได้เขียนไว้ ระบบเดาจากชื่อตำแหน่ง' },
+      purpose: { status: 'check', quote: '', note: 'JD เดิมไม่มีหัวข้อนี้ ระบบสรุปจากงานหลัก' },
+      responsibilities: { status: 'ok', quote: 'จัดทำใบขอซื้อและใบสั่งซื้อตามความต้องการของฝ่ายผลิต', note: 'ตัดงานอื่นที่ได้รับมอบหมายออก' },
+      outputs: { status: 'miss', quote: '', note: 'JD เดิมไม่ได้บอกว่าต้องส่งมอบอะไร' },
+      kpi: { status: 'miss', quote: '', note: 'JD เดิมไม่มีตัวชี้วัด' },
+      qualifications: { status: 'ok', quote: 'ประสบการณ์งานจัดซื้อ 2 ปีขึ้นไป', note: '' },
+      scope: { status: 'miss', quote: '', note: 'JD เดิมไม่ได้บอกขอบเขต เช่น ซื้ออะไร วงเงินเท่าไร' },
+      decision: { status: 'miss', quote: '', note: 'JD เดิมไม่ได้บอกว่าตัดสินใจเองได้แค่ไหน' },
+      relationships: { status: 'check', quote: '', note: 'รวบรวมจากงานหลัก อาจยังไม่ครบ' },
+      complexity: { status: 'miss', quote: '', note: 'JD เดิมไม่มีข้อมูลนี้' },
+      conditions: { status: 'miss', quote: '', note: 'JD เดิมไม่มีข้อมูลนี้' },
+      risk: { status: 'miss', quote: '', note: 'JD เดิมไม่มีข้อมูลนี้' }
+    },
+    competencies: [{ group: 'ทักษะ', name: 'การเจรจาต่อรอง (Negotiation)' }, { group: 'ทักษะ', name: 'Excel' }], traits: ['ซื่อสัตย์', 'ละเอียดรอบคอบ']
+  };
+  var IMPORT_ORDER = ['title', 'department', 'people', 'purpose', 'responsibilities', 'outputs', 'kpi', 'qualifications', 'scope', 'decision', 'relationships', 'complexity', 'conditions', 'risk'];
+  var IMPORT_LABEL = { title: 'ชื่อตำแหน่ง', department: 'หน่วยงาน', people: 'การดูแลคน', purpose: 'เหตุผลของตำแหน่ง', responsibilities: 'งานหลัก', outputs: 'ผลลัพธ์ที่ต้องส่งมอบ', kpi: 'ตัวชี้วัด',
+    qualifications: 'คุณสมบัติ', scope: 'ขอบเขตงาน', decision: 'อำนาจตัดสินใจ', relationships: 'ผู้ที่ทำงานด้วย', complexity: 'ความซับซ้อนของงาน', conditions: 'สภาพการทำงาน', risk: 'ความเสี่ยงและผลกระทบ' };
+  function unreviewed(p) {
+    if (!p.imported) return [];
+    return IMPORT_ORDER.filter(function (k) { var it = p.imported.items[k]; return it && it.status !== 'miss' && !it.reviewed; }).map(function (k) { return IMPORT_LABEL[k]; });
   }
   function pos(id) { var p = db.positions.filter(function (x) { return x.id === id; })[0]; if (!p) throw fail('NOT_FOUND', 'ไม่พบตำแหน่งนี้'); return p; }
   function view(p) {
     var vs = db.versions.filter(function (v) { return v.positionId === p.id; });
     var last = vs[vs.length - 1];
-    return Object.assign({}, p, { latestVersion: last ? last.version : 0, latestTier: last ? last.tier : '',
+    var imported = p.imported ? Object.assign({}, p.imported, { unconfirmed: unreviewed(p) }) : null;
+    return Object.assign({}, p, { imported: imported, latestVersion: last ? last.version : 0, latestTier: last ? last.tier : '',
       jdLang: last ? (last.jd.lang || 'th') : (p.jdLang || db.org.jd_lang || 'th'), answerLang: p.answerLang || 'th' });
   }
   // Demo mode copy of Positions.js: a fixed system number JD-#### per position (never reused) + the code the customer may change.
@@ -537,17 +570,36 @@
       return { version: addVersion(p.positionId, old.tier, jd), tier: old.tier, jd: jd };
     },
     'positions.get': function (p) { return view(pos(p.id)); },
+    'jd.import.quota': function () { return { enabled: true, perDay: 5, left: Math.max(0, 5 - (db.importsToday || 0)), maxChars: 15000 }; },
+    'jd.import.read': function (p) {
+      if (String(p.text || '').replace(/\s/g, '').length < 40) throw fail('BAD_VALUE', 'ข้อความสั้นเกินไป วาง JD ทั้งฉบับ หรือเลือกไฟล์ Word อีกครั้ง');
+      if ((db.importsToday || 0) >= 5) throw fail('LIMITED', 'วันนี้นำเข้า JD ครบ 5 ครั้งแล้ว ตอบคำถามเองได้เลย หรือนำเข้าใหม่พรุ่งนี้');
+      db.importsToday = (db.importsToday || 0) + 1;
+      var row = newIds({ id: 'pos_' + Date.now(), status: 'draft', paidTier: '' });
+      row.answers = JSON.parse(JSON.stringify(DEMO_IMPORT.answers)); row.skipped = [];
+      row.title = row.answers.position_title; row.department = row.answers.department; row.updated_at = now(); row.answerLang = 'th';
+      if (p.jdLang) row.jdLang = p.jdLang;
+      row.imported = { at: now(), source: p.source, fileName: p.fileName || '', cut: false, items: JSON.parse(JSON.stringify(DEMO_IMPORT.items)),
+        competencies: DEMO_IMPORT.competencies, traits: DEMO_IMPORT.traits };
+      db.positions.push(row);
+      return { position: view(row), counts: { ok: 4, check: 3, miss: 7 }, left: 5 - db.importsToday, cut: false };
+    },
     'positions.save': function (p) {
       var row = p.id ? pos(p.id) : null;
       if (!row) { row = newIds({ id: 'pos_' + Date.now(), status: 'draft', paidTier: '' }); db.positions.push(row); }
       row.answers = p.answers || {}; row.skipped = p.skipped || [];
+      if (p.import && row.imported) Object.keys(p.import).forEach(function (k) { var it = row.imported.items[k]; if (it && p.import[k] === 'reviewed') it.reviewed = now(); });
       if (p.jdLang) row.jdLang = p.jdLang;
       if (p.answerLang) row.answerLang = p.answerLang;
       row.title = row.answers.position_title || ''; row.department = row.answers.department || ''; row.updated_at = now();
       return view(row);
     },
     'positions.delete': function (p) { db.positions = db.positions.filter(function (x) { return x.id !== p.id; }); return { deleted: true }; },
-    'jd.quote': function (p) { return price(pos(p.positionId), p.tier); },
+    'jd.quote': function (p) {
+      var left = unreviewed(pos(p.positionId));
+      if (left.length) return { tier: p.tier, credits: 0, blocked: true, code: 'IMPORT_UNCONFIRMED', unconfirmed: left, reason: 'ทบทวนคำตอบที่เติมจาก JD เดิมให้ครบก่อน เหลือ ' + left.length + ' ข้อ: ' + left.join(', ') };
+      return price(pos(p.positionId), p.tier);
+    },
     'jd.translate': function (p) {
       var row = pos(p.positionId);
       var last = vers(row.id).slice(-1)[0];
@@ -564,6 +616,8 @@
     },
     'jd.generate': function (p) {
       var row = pos(p.positionId);
+      if (unreviewed(row).length) throw fail('IMPORT_UNCONFIRMED', 'ทบทวนคำตอบที่เติมจาก JD เดิมให้ครบก่อน');
+      if (row.imported) Object.keys(row.imported.items).forEach(function (k) { delete row.imported.items[k].quote; });
       var pr = price(row, p.tier);
       if (pr.blocked) throw fail('BRONZE_LIMIT', pr.reason);
       if (pr.credits > balance()) throw fail('NOT_ENOUGH_CREDITS', 'เครดิตไม่พอ', { needed: pr.credits, balance: balance() });
@@ -1062,7 +1116,7 @@
   }
 
   function local(action, payload) {
-    var delay = action === 'jd.generate' ? 2500 : action === 'jd.quality' ? 1800 : action === 'quest.suggest' ? 600 : 250;
+    var delay = action === 'jd.generate' ? 2500 : action === 'jd.import.read' ? 4000 : action === 'jd.quality' ? 1800 : action === 'quest.suggest' ? 600 : 250;
     return new Promise(function (resolve, reject) {
       setTimeout(function () {
         try {

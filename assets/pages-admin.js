@@ -3,7 +3,7 @@
   var h = ui.h;
   window.pages = window.pages || {};
   var TASK_LABEL = {
-    full_jd: 'สร้าง JD', ai_edit: 'AI แก้ทีละข้อ / ทั้งหมวด', suggest_chips: 'เสนอตัวเลือก (chips)', org_competency: 'เสนอ Core / Leadership Competency ของบริษัท', quality_check: 'ตรวจคุณภาพ JD ก่อนส่ง', jd_output: 'เอกสารต่อยอดจาก JD'
+    full_jd: 'สร้าง JD', ai_edit: 'AI แก้ทีละข้อ / ทั้งหมวด', suggest_chips: 'เสนอตัวเลือก (chips)', org_competency: 'เสนอ Core / Leadership Competency ของบริษัท', quality_check: 'ตรวจคุณภาพ JD ก่อนส่ง', jd_output: 'เอกสารต่อยอดจาก JD', jd_import: 'อ่าน JD เดิม (นำเข้า)'
   };
 
   function aiSettings(view) {
