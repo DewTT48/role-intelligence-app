@@ -149,7 +149,7 @@
   }
 
   // ======================= admin home: tabs =======================
-  var TABS = [['overview', 'ภาพรวม'], ['cost', 'ค่า AI'], ['journey', 'เส้นทางผู้ใช้'], ['customers', 'ลูกค้าและเครดิต'], ['payments', 'การชำระเงิน'], ['followup', 'ผู้ใช้ใหม่ที่ยังไม่เริ่ม'], ['queue', 'คิวเข้าใช้'], ['inquiries', 'คำขอองค์กร'], ['feedback', 'ความเห็นผู้ใช้'], ['ai', 'ตั้งค่า AI']];
+  var TABS = [['overview', 'ภาพรวม'], ['cost', 'ค่า AI'], ['journey', 'เส้นทางผู้ใช้'], ['customers', 'ลูกค้าและเครดิต'], ['payments', 'การชำระเงิน'], ['followup', 'ผู้ใช้ใหม่ที่ยังไม่เริ่ม'], ['queue', 'คิวเข้าใช้'], ['inquiries', 'คำขอองค์กร'], ['feedback', 'ความเห็นผู้ใช้'], ['features', 'ฟีเจอร์ต่อยอด'], ['ai', 'ตั้งค่า AI']];
   var KIND_LABEL = { 'new': 'สร้างใหม่', upgrade: 'อัปเกรดจากระดับก่อน', rewrite: 'เขียนใหม่ทั้งฉบับ' };
   var FUNNEL_LABEL = { signup: 'สมัคร', company: 'กรอกข้อมูลบริษัท', firstJd: 'สร้าง JD แรก', paid: 'ซื้อเครดิต' };
   var ACTION_LABEL = { feedback_bonus: 'ขอบคุณที่ตอบแบบสอบถาม', signup_bonus: 'เครดิตฟรีเมื่อสมัคร', company_profile_bonus: 'โบนัสข้อมูลบริษัท', core_competency_bonus: 'โบนัส Core Competency',
@@ -219,9 +219,52 @@
         return h('a' + (t[0] === tab ? '.on' : ''), { href: '#admin/' + t[0], text: t[1], 'aria-current': t[0] === tab ? 'page' : null });
       })),
       body]);
-    ({ overview: overviewTab, cost: costTab, journey: journeyTab, customers: customersTab, payments: paymentsTab, followup: followupTab, queue: queueTab, inquiries: inquiriesTab, feedback: feedbackTab, ai: aiSettings })[tab](body);
+    ({ overview: overviewTab, cost: costTab, journey: journeyTab, customers: customersTab, payments: paymentsTab, followup: followupTab, queue: queueTab, inquiries: inquiriesTab, feedback: feedbackTab, features: featuresTab, ai: aiSettings })[tab](body);
   };
   window.pages['ai-settings'] = function (view) { window.pages.admin(view, 'ai'); };
+
+  // ---------------- ฟีเจอร์ต่อยอดจาก JD: the switch for customers (Outputs.adminGet / adminSave); admins can always use every kind ----------------
+  function featuresTab(el) {
+    ui.mount(el, h('p.muted', { text: 'กำลังโหลด…' }));
+    api.call('admin.outputs', {}).then(draw, function (e) { ui.mount(el, ui.note('err', ui.errorText(e))); });
+    function draw(d) {
+      var enabled = d.enabled, on = {};
+      d.kinds.forEach(function (k) { on[k.key] = k.on; });
+      var rows = h('div.stack-tight'), state = h('div');
+      var TIER = { bronze: 'Role Brief', silver: 'Role Profile', gold: 'Role Blueprint' };
+      function paint() {
+        ui.mount(state, h('div.pick-status' + (enabled ? '.ok' : '.bad'), {}, h('span', { text: enabled
+          ? 'เปิดให้ลูกค้าใช้ ' + d.kinds.filter(function (k) { return on[k.key]; }).length + ' ฟีเจอร์ (ที่ติ๊กไว้)' : 'ปิดอยู่ · ลูกค้าไม่เห็นฟีเจอร์ใดเลย (ผู้ดูแลใช้ได้ทุกฟีเจอร์เสมอ)' })));
+        ui.mount(rows, d.kinds.map(function (k) {
+          return h('label.pick-row' + (enabled ? '' : '.off'), {},
+            h('input', { type: 'checkbox', checked: on[k.key] ? 'checked' : null, onchange: function (e) {
+              on[k.key] = e.target.checked;
+              if (e.target.checked && k.from) on[k.from] = true;   // a report needs its source documents
+              if (!e.target.checked) d.kinds.forEach(function (x) { if (x.from === k.key) on[x.key] = false; });
+              paint();
+            } }),
+            h('span.pick-main', {}, h('strong', { text: k.name }),
+              h('small', { text: (k.scope === 'org' ? 'รายงานรวมจาก ' + k.fromName : 'จาก JD ระดับ ' + (TIER[k.minTier] || '-') + ' ขึ้นไป') + ' · ' + k.credits + ' เครดิต · สร้างแล้ว ' + k.made + ' ฉบับ' }),
+              h('small.muted', { text: k.desc })));
+        }));
+      }
+      var master = h('label.pick-row', {}, h('input', { type: 'checkbox', checked: enabled ? 'checked' : null, onchange: function (e) { enabled = e.target.checked; paint(); } }),
+        h('span.pick-main', {}, h('strong', { text: 'เปิดฟีเจอร์ต่อยอดให้ลูกค้า' }), h('small', { text: 'สวิตช์หลัก: ปิด = ลูกค้าไม่เห็นเลย แม้จะติ๊กฟีเจอร์ไว้' })));
+      var save = ui.button('primary', 'บันทึก', function () {
+        var kinds = d.kinds.filter(function (k) { return on[k.key]; }).map(function (k) { return k.key; });
+        var msg = enabled ? 'ลูกค้าทุกบริษัทจะเห็นและใช้ได้ทันที: ' + (kinds.length ? d.kinds.filter(function (k) { return on[k.key]; }).map(function (k) { return k.name; }).join(', ') : '(ไม่มีฟีเจอร์ที่ติ๊ก)') : 'ปิดฟีเจอร์ต่อยอดสำหรับลูกค้าทั้งหมด (เอกสารที่สร้างไปแล้วยังอยู่ แต่ลูกค้าเปิดไม่ได้จนกว่าจะเปิดใหม่)';
+        ui.confirmBox('บันทึกสวิตช์ฟีเจอร์ต่อยอด', msg, 'บันทึก').then(function (yes) {
+          if (!yes) return;
+          ui.busy(save, 'กำลังบันทึก…', function () { return api.call('admin.outputs.save', { enabled: enabled, kinds: kinds }).then(function (r) { ui.toast('บันทึกแล้ว'); draw(r); }); })
+            .catch(function (e) { ui.toast(ui.errorText(e), 'err'); });
+        });
+      });
+      paint();
+      ui.mount(el, h('section.card.stack', {}, h('h2', { text: 'ฟีเจอร์ต่อยอดจาก JD' }),
+        h('p.muted.small', { text: 'ใช้คุมว่าลูกค้าเห็นฟีเจอร์ไหน · ผู้ดูแลระบบใช้ได้ทุกฟีเจอร์เสมอเพื่อลองบนของจริง · เปิดรายงานรวมแล้วระบบเปิดเอกสารต้นทางให้ด้วย' }),
+        master, state, h('h3', { text: 'ฟีเจอร์ที่เปิดให้ลูกค้า' }), rows, h('div.row.end', {}, save)));
+    }
+  }
 
   // ---------------- เส้นทางผู้ใช้ (one row per e-mail, from the queue to JDs) ----------------
   var JOURNEY_STEPS = [['joined', 'ลงคิว'], ['admitted', 'ถึงคิว'], ['code', 'ขอรหัส'], ['signup', 'สมัคร'], ['company', 'ข้อมูลบริษัท'],

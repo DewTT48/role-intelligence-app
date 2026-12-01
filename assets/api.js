@@ -128,7 +128,7 @@
     var paidTier = db.versions.some(function (v) { return v.tier === 'silver' || v.tier === 'gold'; });
     return { user: db.user, org: Object.assign({ complete: complete(), bonus: bonusStatus(), billing: db.billing || null, feedback: { ask: paidTier && !db.feedback, done: !!(db.feedback && !db.feedback.dismissed) }, core: [], leadership: [], competencyLimits: { core: demoLimits('core'), leadership: demoLimits('leadership') } }, db.org),
       credits: { balance: balance(), freeBronzeLeft: Math.max(0, FREE - bronzeUsed()), costs: D.costs, packs: D.packs, pricing: D.pricing },
-      onboarding: onboarding(), hasSample: !!db.sample, outputs: true,
+      onboarding: onboarding(), hasSample: !!db.sample, outputs: true, outputsOrg: true,
       isFinance: ((db.paySet || {}).financeEmails || []).indexOf(db.user && db.user.email) >= 0 };
   }
   function pos(id) { var p = db.positions.filter(function (x) { return x.id === id; })[0]; if (!p) throw fail('NOT_FOUND', 'ไม่พบตำแหน่งนี้'); return p; }
@@ -234,6 +234,14 @@
     return { total: r.total, grade: r.grade, range: m.grades[i] + '–' + (i === m.grades.length - 1 ? 1000 : m.grades[i + 1] - 1),
       weight_set: m.label.th + (m.key === 'org' ? ' รุ่น ' + m.version : ''),
       points: F.map(function (f) { return f.name + ' · ระดับ ' + lv[f.key] + ' · ' + m.weights[f.key] + '% → ' + Math.round(m.weights[f.key] * 10 * lv[f.key] / 6 / 5) * 5; }).join('\n') };
+  }
+  function demoOutputsAdmin() {
+    var sw = db.outputsSwitch || { enabled: false, kinds: [] };
+    return { enabled: sw.enabled, kinds: (window.RI_DEMO.outputs || []).map(function (k) {
+      var from = k.from ? demoKind(k.from) : null;
+      return { key: k.key, name: demoKindName(k), desc: k.desc, scope: k.scope, from: k.from, fromName: from ? demoKindName(from) : '', minTier: k.minTier || '', credits: k.credits,
+        on: sw.kinds.indexOf(k.key) >= 0, made: (db.outputs || []).filter(function (o) { return o.kind === k.key; }).length };
+    }) };
   }
   function demoCriteria(content, m) {
     var f = content.sections.factors || [];
@@ -864,6 +872,8 @@
       return { orgId: o.id, balance: o.balance };
     },
     'admin.dormant': function () { return demoDormant(); },
+    'admin.outputs': function () { return demoOutputsAdmin(); },
+    'admin.outputs.save': function (p) { db.outputsSwitch = { enabled: !!p.enabled, kinds: p.kinds || [] }; return demoOutputsAdmin(); },
     'admin.journey': function () { return demoJourney(); },
     'admin.journey.detail': function (p) {
       var r = demoJourney().rows.filter(function (x) { return x.email === p.email; })[0];

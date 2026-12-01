@@ -33,6 +33,8 @@
     side.hidden = !me;
     if (!me) return;
     document.getElementById('nav-admin').hidden = me.user.role !== 'admin';
+    var navOrg = document.getElementById('nav-org');
+    if (navOrg) navOrg.hidden = !me.outputsOrg || app.financeOnly();
     // Finance staff who are not admins see only the payments page (admins have it as a tab in the admin page).
     var financeOnly = app.financeOnly();
     document.getElementById('nav-finance').hidden = !financeOnly;
