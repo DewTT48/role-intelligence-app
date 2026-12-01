@@ -13,17 +13,110 @@
   function groupKey(s) { if (s.group) return s.group; var m = s.method || {}; return (s.lang || 'th') + '|' + (m.key || '-') + '|' + (m.version || 0) + '|' + (m.levels || 0); }
   function scaleLabel(s) { var m = s.method; return m ? ((m.label && m.label.th) || m.key) + (m.key === 'org' ? ' รุ่น ' + m.version : '') : '–'; }
 
+  var TIER_RANK = { bronze: 0, silver: 1, gold: 2 };
+  var TIER_NAME = { bronze: 'Role Brief', silver: 'Role Profile', gold: 'Role Blueprint' };
+  // what each tool gives, in a few words (the card's "ได้" line)
+  var GETS = {
+    interview_kit: 'คลังคำถาม ใบให้คะแนน แบบฟอร์มพร้อมพิมพ์', appraisal: 'คู่มือ + แบบฟอร์ม KPI / Competency พร้อมน้ำหนัก',
+    dev_plan: 'แนวทาง 70-20-10 + แบบฟอร์ม IDP เปล่า', comp_dictionary: 'นิยาม พฤติกรรมทุกระดับ ระดับที่ตำแหน่งต้องการ',
+    job_eval: 'คะแนน 8 ปัจจัย + ระดับงาน พร้อมเหตุผล', comp_library: 'Competency ทั้งบริษัท ตำแหน่งไหนใช้ระดับไหน ชื่อที่ควรรวม',
+    grade_report: 'เรียงคะแนน จัดระดับงาน ชี้จุดหัวหน้า–ลูกน้องที่ควรตรวจ'
+  };
+
   window.pages.org = function (view, arg) {
     if (arg === 'scale') { scalePage(view); return; }
     if (arg === 'weights') { weightsPage(view); return; }
     ui.mount(view, h('p.muted', { text: 'กำลังโหลด…' }));
-    api.call('output.orgKinds', {}).then(function (r) { render(r); }, function (e) { ui.mount(view, ui.note('err', ui.errorText(e))); });
+    api.call('output.hub', {}).then(render, function (e) { ui.mount(view, ui.note('err', ui.errorText(e))); });
 
-    function render(r) {
-      if (!r.kinds.length) { ui.mount(view, [ui.pageHead('ภาพรวมองค์กร', 'รายงานรวมหลายตำแหน่ง'), ui.note('info', 'ฟีเจอร์นี้ยังไม่เปิดให้ใช้')]); return; }
-      ui.mount(view, [ui.pageHead('ภาพรวมองค์กร', 'รายงานรวมหลายตำแหน่ง', h('div.row', {}, h('a.btn', { href: '#org/scale', text: 'สเกล Competency ของบริษัท' }),
-          r.kinds.some(function (k) { return k.weights; }) ? h('a.btn', { href: '#org/weights', text: 'น้ำหนักประเมินค่างาน' }) : null)),
-        h('p.muted', { text: 'รวมเอกสารของหลายตำแหน่งเป็นรายงานเดียว · อ่านจากเอกสารต้นทางอย่างเดียว ไม่แก้เอกสารเดิม' })].concat(r.kinds.map(kindCard)));
+    function render(d) {
+      var head = ui.pageHead('เครื่องมือ HR', 'ต่อยอดจาก JD');
+      if (!d.kinds.length && !d.org.length) { ui.mount(view, [head, ui.note('info', 'ฟีเจอร์นี้ยังไม่เปิดให้ใช้')]); return; }
+      var reportBox = h('div');
+      var steps = h('div.hub-steps', {}, [['1', 'เลือกสิ่งที่อยากได้', 'การ์ดด้านล่าง'], ['2', 'เลือก JD', 'หรือหลายตำแหน่งสำหรับรายงานรวม'], ['3', 'ได้เอกสาร', 'ดูบนเว็บ แก้ได้ ดาวน์โหลด Word']]
+        .map(function (x) { return h('div.hub-step', {}, h('span.hub-no', { text: x[0] }), h('div', {}, h('strong', { text: x[1] }), h('span', { text: x[2] }))); }));
+
+      function toolCard(k) {
+        return h('div.tool', {}, k.isNew ? h('span.new-tag', { text: 'ใหม่' }) : null,
+          h('h3', { text: k.name }),
+          h('dl', {}, h('dt', { text: 'ได้' }), h('dd', { text: GETS[k.key] || k.desc }), h('dt', { text: 'สร้างจาก' }), h('dd', { text: 'JD ระดับ ' + TIER_NAME[k.minTier] + (k.minTier === 'gold' ? '' : ' ขึ้นไป') })),
+          h('div.tool-foot', {}, h('span.tool-cost', {}, String(k.credits), h('small', { text: 'เครดิต' })),
+            k.made ? h('span.tool-made', { text: '✓ สร้างแล้ว ' + k.made }) : h('span'),
+            ui.button('primary.small-btn', 'สร้าง', function () { pickJd(k, d); })));
+      }
+      function reportCard(k) {
+        var groups = {};
+        k.sources.forEach(function (s) { var g = s.group || ''; groups[g] = (groups[g] || 0) + 1; });
+        var best = Object.keys(groups).reduce(function (m, g) { return Math.max(m, groups[g]); }, 0);
+        var ready = best >= 2;
+        return h('div.tool.report', {}, k.isNew ? h('span.new-tag', { text: 'ใหม่' }) : null,
+          h('h3', { text: k.name }),
+          h('dl', {}, h('dt', { text: 'ได้' }), h('dd', { text: GETS[k.key] || k.desc }), h('dt', { text: 'สร้างจาก' }), h('dd', { text: k.fromName + ' 2–' + k.cap + ' ฉบับ' })),
+          ready ? h('span.tool-ready', { text: '✓ พร้อมรวม · คุณมี ' + k.sources.length + ' ฉบับ' })
+            : h('span.tool-need', { text: 'ต้องมี ' + k.fromName + ' อย่างน้อย 2 ฉบับ' + (best !== k.sources.length ? ' (สเกลหรือภาษาเดียวกัน)' : '') + ' · ตอนนี้มี ' + best }),
+          k.reports.length ? h('span.small', {}, 'รายงานที่สร้างแล้ว ', h('a', { href: '#doc/' + k.reports[0].id, text: k.reports.length + ' ฉบับ · เปิดล่าสุด' })) : null,
+          h('div.tool-foot', {}, h('span.tool-cost', {}, String(k.credits), h('small', { text: 'เครดิต' })), h('span'),
+            ui.button((ready ? 'primary' : 'ghost') + '.small-btn', 'เลือกตำแหน่ง', function () {
+              if (!ready) { var src = d.kinds.filter(function (x) { return x.key === k.from; })[0]; if (src) pickJd(src, d); return; }
+              ui.mount(reportBox, kindCard(k)); reportBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            })));
+      }
+      var settings = [];
+      if (d.methods.comp_scale) settings.push(h('a.hub-set', { href: '#org/scale' }, h('strong', { text: 'สเกล Competency' }), h('span', { text: 'ตอนนี้: ' + d.methods.comp_scale.label + (d.methods.comp_scale.own ? ' รุ่น ' + d.methods.comp_scale.version : '') + ' · ใช้กับ Dictionary' }), h('span.hub-set-go', { text: 'เปลี่ยน →' })));
+      if (d.methods.job_weights) settings.push(h('a.hub-set', { href: '#org/weights' }, h('strong', { text: 'น้ำหนักประเมินค่างาน' }), h('span', { text: 'ตอนนี้: ' + d.methods.job_weights.label + (d.methods.job_weights.own ? ' รุ่น ' + d.methods.job_weights.version : '') + ' · ใช้กับประเมินค่างาน' }), h('span.hub-set-go', { text: 'เปลี่ยน →' })));
+
+      ui.mount(view, [head, h('p.muted', { text: 'สร้างเอกสาร HR จาก JD ที่มีอยู่ · JD ต้นทางไม่ถูกแก้ · แก้เอกสารต่อเองได้ฟรี' }), steps,
+        d.kinds.length ? h('section.hub-group', {}, h('div.hub-group-head', {}, h('h2', { text: 'สร้างจาก JD ฉบับเดียว' }), h('span.muted.small', { text: 'เอกสารของตำแหน่งนั้น' })), h('div.tools', {}, d.kinds.map(toolCard))) : null,
+        d.org.length ? h('section.hub-group', {}, h('div.hub-group-head', {}, h('h2', { text: 'รวมหลายตำแหน่ง' }), h('span.muted.small', { text: 'ภาพรวมของทั้งบริษัท · 2–20 ตำแหน่ง' })), h('div.tools.reports', {}, d.org.map(reportCard)), reportBox) : null,
+        settings.length ? h('section.hub-group', {}, h('div.hub-group-head', {}, h('h2', { text: 'ตั้งค่าของบริษัท' }), h('span.muted.small', { text: 'ไม่บังคับ · ใช้ค่ามาตรฐานได้เลย' })), h('div.hub-sets', {}, settings)) : null,
+        docsSection(d.documents)]);
+    }
+
+    /** All documents made, newest first, filtered by kind. */
+    function docsSection(docs) {
+      var kinds = [], filter = '';
+      docs.forEach(function (x) { if (kinds.indexOf(x.name) < 0) kinds.push(x.name); });
+      var chips = h('div.hub-chips', { role: 'group', 'aria-label': 'กรองตามชนิด' }), body = h('div');
+      function draw() {
+        ui.mount(chips, [''].concat(kinds).map(function (n) {
+          return h('button.hub-chip' + (n === filter ? '.on' : ''), { type: 'button', 'aria-pressed': n === filter ? 'true' : 'false', text: n || 'ทั้งหมด', onclick: function () { filter = n; draw(); } });
+        }));
+        var list = docs.filter(function (x) { return !filter || x.name === filter; });
+        ui.mount(body, list.length ? h('div.table-wrap', {}, h('table.doc-table.hub-docs', {},
+          h('thead', {}, h('tr', {}, h('th', { text: 'เอกสาร' }), h('th', { text: 'ตำแหน่ง' }), h('th', { text: 'แก้ล่าสุด' }), h('th', { text: '' }))),
+          h('tbody', {}, list.map(function (x) {
+            var pos = x.scope === 'org' ? x.sourceCount + ' ตำแหน่ง' : String(x.title || '');
+            return h('tr', {}, h('td', {}, h('span.hub-kind' + (x.scope === 'org' ? '.r' : ''), { text: x.name })), h('td', { text: pos + (x.lang === 'en' ? ' · อังกฤษ' : '') }),
+              h('td.small', { text: when(x.updated_at || x.created_at) }), h('td', {}, h('a', { href: '#doc/' + x.id, text: 'เปิด' })));
+          })))) : h('p.muted', { text: 'ยังไม่มีเอกสาร · เริ่มจากการ์ดด้านบน' }));
+      }
+      draw();
+      return h('section.hub-group', {}, h('div.hub-group-head', {}, h('h2', { text: 'เอกสารที่สร้างแล้ว' }), h('span.muted.small', { text: docs.length + ' ฉบับ' })),
+        docs.length ? chips : null, body);
+    }
+
+    /** Pick the JD for a tool: every position, those at a lower tier faded with a link to upgrade. */
+    function pickJd(k, d) {
+      var chosen = null;
+      var ok = d.positions.filter(function (p) { return TIER_RANK[p.tier] >= TIER_RANK[k.minTier]; });
+      var list = h('div.stack-tight', { role: 'radiogroup', 'aria-label': 'เลือก JD' }, d.positions.length ? d.positions.map(function (p) {
+        var can = TIER_RANK[p.tier] >= TIER_RANK[k.minTier];
+        var label = [p.code, p.title].filter(Boolean).join(' · ');
+        return h('label.hub-pick' + (can ? '' : '.off'), {},
+          h('input', { type: 'radio', name: 'hub-jd', value: p.id, disabled: can ? null : 'disabled', onchange: function () { chosen = p; } }),
+          h('span', {}, h('strong', { text: label }), h('small', { text: TIER_NAME[p.tier] + ' · Rev. ' + p.version + (can ? '' : ' · ต้องอัปเกรดก่อน') })),
+          can ? h('span') : h('a.btn.ghost.small-btn', { href: '#quest/' + p.id, text: 'อัปเกรด', onclick: function () { document.querySelectorAll('.modal-back').forEach(function (m) { m.remove(); }); } }));
+      }) : h('p.muted', {}, 'ยังไม่มี JD · ', h('a', { href: '#quest', text: 'สร้าง JD แรก →' })));
+      var body = h('div.stack', {}, h('p.muted.small', { text: 'ต้องเป็น JD ระดับ ' + TIER_NAME[k.minTier] + (k.minTier === 'gold' ? '' : ' ขึ้นไป') + ' · ' + k.credits + ' เครดิต · ' + (ok.length ? 'เลือกได้ ' + ok.length + ' ตำแหน่ง' : 'ยังไม่มีตำแหน่งที่ใช้ได้') }), list);
+      ui.confirmBox('สร้าง' + (/^[A-Za-z]/.test(k.name) ? ' ' : '') + k.name + ' · เลือก JD', body, 'ต่อไป').then(function (yes) {
+        if (!yes) return;
+        if (!chosen) { ui.toast('เลือก JD ก่อน', 'err'); return; }
+        api.call('output.kinds', { positionId: chosen.id }).then(function (kk) {
+          var x = kk.kinds.filter(function (y) { return y.key === k.key; })[0];
+          if (!x || !x.can) { ui.toast((x && x.reason) || 'ใช้ JD นี้ไม่ได้', 'err'); return; }
+          window.outputCreate(x, kk, chosen.id);
+        }, function (e) { ui.toast(ui.errorText(e), 'err'); });
+      });
     }
 
     function kindCard(k) {
@@ -114,7 +207,7 @@
       });
       drawGrades();
       var short = function (ws) { return m.factors.map(function (f) { return ws[f.key]; }).join(' / '); };
-      ui.mount(view, [ui.pageHead('ภาพรวมองค์กร', 'น้ำหนักประเมินค่างานของบริษัท', h('a.btn', { href: '#org', text: 'กลับ' })),
+      ui.mount(view, [ui.pageHead('ต่อยอดจาก JD', 'น้ำหนักประเมินค่างานของบริษัท', h('a.btn', { href: '#org', text: 'กลับ' })),
         h('section.card.stack', {}, h('h2', { text: 'ตอนนี้ใช้' }),
           h('p', { text: cur.mode === 'own' ? 'น้ำหนักของบริษัท รุ่น ' + cur.version : 'ชุดสำเร็จรูป ' + ((m.presets.filter(function (p) { return p.key === cur.preset; })[0] || m.presets[0]).label.th) }),
           window.jobWeightTable(m, cur.mode === 'own' ? 'org' : cur.preset, null),
@@ -163,7 +256,7 @@
           }).catch(function (e) { ui.toast(ui.errorText(e), 'err'); });
         });
       });
-      ui.mount(view, [ui.pageHead('ภาพรวมองค์กร', 'สเกล Competency ของบริษัท', h('a.btn', { href: '#org', text: 'กลับ' })),
+      ui.mount(view, [ui.pageHead('ต่อยอดจาก JD', 'สเกล Competency ของบริษัท', h('a.btn', { href: '#org', text: 'กลับ' })),
         h('section.card.stack', {}, h('h2', { text: 'ตอนนี้ใช้' }),
           h('p', { text: cur.mode === 'own' ? 'สเกลของบริษัท รุ่น ' + cur.version + ' (' + (cur.levels || []).length + ' ระดับ)' : 'สเกลสำเร็จรูป ' + ((m.presets.filter(function (p) { return p.key === cur.preset; })[0] || m.presets[0]).label.th) }),
           h('div.stack-tight', {}, m.presets.map(function (p) {

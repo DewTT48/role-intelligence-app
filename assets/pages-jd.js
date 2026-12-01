@@ -380,15 +380,19 @@
       D = DOC[isEn ? 'en' : 'th'];
       var titleOf = {};
       meta.sections.forEach(function (s) { titleOf[s.key] = isEn ? (s.title_en || s.title) : s.title; });
-      var actions = h('div.row', {},
-        v.latest ? ui.button('', 'แก้คำตอบ', function () { app.go('#quest/' + positionId); }, { icon: 'quest' }) : null,
-        v.latest && v.tier !== 'gold' ? ui.button('gold-btn', v.tier === 'bronze' ? 'อัปเกรดเป็น Role Profile / Blueprint' : 'อัปเกรดเป็น Role Blueprint (+2)', function () { app.go('#quest/' + positionId); }) : null,
+      // one main action (Word, or the upgrade for a Role Brief), two common ones, the rest under "⋯ เพิ่มเติม" (delete last, in red)
+      var actions = h('div.row.actions', {},
         v.tier === 'bronze' ? null : downloadBtn(),
-        ui.button('', 'ประวัติ · ' + v.versions + ' Rev.', function () { history(); }, { icon: 'history' }),
-        v.latest ? ui.button('', isEn ? 'เปลี่ยนเป็นภาษาไทย' : 'เปลี่ยนเป็นภาษาอังกฤษ', function () { changeLang(); }, { icon: 'globe' }) : null,
-        v.latest ? ui.button('', 'ทำซ้ำ', function () { openDuplicate({ id: positionId, code: v.code, title: jd.title, latestVersion: v.version }); }, { icon: 'copy' }) : null,
-        v.latest ? ui.button('ghost', 'แก้รหัส', function () { editCode(); }, { icon: 'edit' }) : null,
-        v.latest ? ui.button('ghost.danger', 'ลบ', function () { confirmDelete({ id: positionId, code: v.code, title: jd.title, latestVersion: v.versions }, function () { app.go('#jds'); }); }, { icon: 'trash' }) : null);
+        v.latest && v.tier !== 'gold' ? ui.button(v.tier === 'bronze' ? 'primary' : 'gold-btn', v.tier === 'bronze' ? 'อัปเกรดเป็น Role Profile / Blueprint' : 'อัปเกรดเป็น Role Blueprint (+2)', function () { app.go('#quest/' + positionId); }) : null,
+        v.latest ? ui.button('', 'แก้คำตอบ', function () { app.go('#quest/' + positionId); }, { icon: 'quest' }) : null,
+        ui.button('ghost', 'ประวัติ · ' + v.versions + ' Rev.', function () { history(); }, { icon: 'history' }),
+        v.latest ? ui.moreMenu([
+          { label: isEn ? 'เปลี่ยนเป็นภาษาไทย' : 'เปลี่ยนเป็นภาษาอังกฤษ', icon: 'globe', note: '1 เครดิต', onClick: changeLang },
+          { label: 'ทำซ้ำเป็นตำแหน่งใหม่', icon: 'copy', onClick: function () { openDuplicate({ id: positionId, code: v.code, title: jd.title, latestVersion: v.version }); } },
+          { label: 'แก้รหัส JD', icon: 'edit', onClick: editCode },
+          'sep',
+          { label: 'ลบตำแหน่งนี้', icon: 'trash', danger: true, onClick: function () { confirmDelete({ id: positionId, code: v.code, title: jd.title, latestVersion: v.versions }, function () { app.go('#jds'); }); } }
+        ]) : null);
       var changed = (v.changedSections || []).filter(function (k) { return jd.order.indexOf(k) >= 0; });
 
       // Sections being edited on the page; all of them are saved together as one new Rev.
@@ -795,7 +799,7 @@
       }
 
       function downloadBtn() {
-        var b = ui.button('go', 'ดาวน์โหลด Word', function () {
+        var b = ui.button('primary', 'ดาวน์โหลด Word', function () {
           ui.busy(b, 'กำลังเตรียมไฟล์…', function () {
             return api.call('jd.exportDocx', { positionId: positionId, version: v.version }).then(function (r) {
               var bytes = Uint8Array.from(atob(r.docxBase64), function (c) { return c.charCodeAt(0); });

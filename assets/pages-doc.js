@@ -305,12 +305,15 @@
       }
       app.leaveGuard = null;
 
-      var actions = h('div.row', {},
-        o.scope === 'org' ? ui.button('', 'กลับไปภาพรวมองค์กร', function () { app.go('#org'); }) : ui.button('', 'กลับไปที่ JD', function () { app.go('#jd/' + src.positionId); }),
+      var actions = h('div.row.actions', {},
         wordBtn(),
-        ui.button('', 'ประวัติ · ' + d.versions.length + ' Rev.', history, { icon: 'history' }),
-        editable ? ui.button('', lang === 'en' ? 'เปลี่ยนเป็นภาษาไทย' : 'เปลี่ยนเป็นภาษาอังกฤษ', changeLang, { icon: 'globe' }) : null,
-        editable ? ui.button('ghost.danger', 'ลบ', removeDoc, { icon: 'trash' }) : null);
+        o.scope === 'org' ? ui.button('', 'กลับไปต่อยอดจาก JD', function () { app.go('#org'); }) : ui.button('', 'กลับไปที่ JD', function () { app.go('#jd/' + src.positionId); }),
+        ui.button('ghost', 'ประวัติ · ' + d.versions.length + ' Rev.', history, { icon: 'history' }),
+        editable ? ui.moreMenu([
+          { label: lang === 'en' ? 'เปลี่ยนเป็นภาษาไทย' : 'เปลี่ยนเป็นภาษาอังกฤษ', icon: 'globe', note: '1 เครดิต', onClick: changeLang },
+          'sep',
+          { label: 'ลบเอกสารนี้', icon: 'trash', danger: true, onClick: removeDoc }
+        ]) : null);
 
       function removeDoc() {
         var body = h('div.stack', {},
@@ -449,7 +452,7 @@
       }
 
       function wordBtn() {
-        var b = ui.button('go', 'ดาวน์โหลด Word', function () {
+        var b = ui.button('primary', 'ดาวน์โหลด Word', function () {
           ui.busy(b, 'กำลังเตรียมไฟล์…', function () { return api.call('output.exportDocx', { id: id, version: d.version }).then(download); })
             .catch(function (e) { ui.toast(ui.errorText(e), 'err'); });
         }, { icon: 'download' });
@@ -486,7 +489,7 @@
       ui.mount(view, [
         ui.pageHead((lang === 'en' ? o.name.replace(/^.*\((.*)\)$/, '$1') : o.name) + ' · Rev. ' + d.version, o.title, actions),
         o.scope === 'org' ? h('p.muted.small', { text: 'รวมจาก ' + o.sourceCount + ' เอกสาร · เอกสารต้นทางไม่ถูกแก้ไขจากรายงานนี้' }) : null,
-        o.scope === 'org' && o.sourcesNewer ? ui.note('info', 'เอกสารต้นทาง ' + o.sourcesNewer + ' ฉบับถูกแก้หลังจากสร้างรายงานนี้ ถ้าต้องการให้ตรงกัน สร้างรายงานใหม่ได้ที่ภาพรวมองค์กร (2 เครดิต) ฉบับนี้ยังอยู่') : null,
+        o.scope === 'org' && o.sourcesNewer ? ui.note('info', 'เอกสารต้นทาง ' + o.sourcesNewer + ' ฉบับถูกแก้หลังจากสร้างรายงานนี้ ถ้าต้องการให้ตรงกัน สร้างรายงานใหม่ได้ที่หน้า "ต่อยอดจาก JD" (2 เครดิต) ฉบับนี้ยังอยู่') : null,
         o.scope === 'org' ? null : h('p.muted.small', {}, 'ทำจาก ', h('a', { href: '#jd/' + src.positionId + '/' + src.version, text: 'JD Rev. ' + src.version }),
           ' · JD ไม่ถูกแก้ไขจากเอกสารนี้'),
         o.jdNewer ? ui.note('info', 'JD ของตำแหน่งนี้มี Rev. ใหม่กว่าที่ใช้ทำเอกสารนี้แล้ว ถ้าต้องการให้ตรงกับ JD ล่าสุด สร้างเอกสารใหม่ได้จากหน้า JD (1 เครดิต) ฉบับนี้ยังอยู่') : null,
@@ -508,7 +511,7 @@
       if (!k.kinds.length) return;
       ui.mount(slot, h('section.card.out-card', { 'aria-labelledby': 'out-h' },
         h('div', {}, h('span.eyebrow', { text: 'ต่อยอดจาก JD นี้ · Rev. ' + k.jdVersion }), h('h2', { id: 'out-h', text: 'ใช้ JD นี้ทำเอกสาร HR ต่อ' }),
-          h('p.muted.small', {}, 'อ่านจาก JD อย่างเดียว ไม่แก้ JD · เอกสารละ 1 เครดิต แก้ต่อเองได้ฟรี · ', h('a', { href: '#org', text: 'ภาพรวมองค์กร (รวมหลายตำแหน่ง) →' }))),
+          h('p.muted.small', {}, 'อ่านจาก JD อย่างเดียว ไม่แก้ JD · เอกสารละ 1 เครดิต แก้ต่อเองได้ฟรี · ', h('a', { href: '#org', text: 'ดูทั้งหมดที่ "ต่อยอดจาก JD" →' }))),
         h('div.out-tiles', {}, k.kinds.map(function (x) {
           var made = x.made && x.made.length;
           return h('div.out-tile' + (x.can ? '' : '.disabled'), {},
@@ -519,45 +522,48 @@
         }))));
     }, function () { /* the box is optional */ });
 
-    function create(x, k) {
-      var lang = k.jdLang === 'en' ? 'en' : 'th';
-      var pick = function (val, text) {
-        return h('label.option' + (val === lang ? '.on' : ''), {}, h('input', { type: 'radio', name: 'out-lang', value: val, checked: val === lang ? 'checked' : null,
-          onchange: function () { lang = val; document.querySelectorAll('[name=out-lang]').forEach(function (r) { r.parentNode.classList.toggle('on', r.checked); }); } }), ' ' + text);
-      };
-      var scale = null, scaleBox = null;
-      if (x.key === 'comp_dictionary' && k.scale) {
-        var cur = k.scale.current;
-        scale = cur.mode === 'own' ? 'org' : (cur.preset || 's5');
-        var opt = function (val, text, sub) {
-          return h('label.option' + (val === scale ? '.on' : ''), {}, h('span', {}, h('input', { type: 'radio', name: 'out-scale', value: val, checked: val === scale ? 'checked' : null,
-            onchange: function () { scale = val; document.querySelectorAll('[name=out-scale]').forEach(function (r) { r.closest('.option').classList.toggle('on', r.checked); }); } }), ' ' + text), h('small', { text: sub }));
-        };
-        scaleBox = h('div', {}, h('span.small', { text: 'สเกลระดับ (Dictionary ที่จะรวมเป็นคลังเดียวกันต้องใช้สเกลเดียวกัน)' }),
-          h('div.stack-tight', {}, k.scale.presets.map(function (p) { return opt(p.key, p.label.th + ' (ฟรี)', p.levels.map(function (l) { return l.name; }).join(' · ')); })
-            .concat(cur.mode === 'own' || (cur.levels && cur.levels.length) ? [opt('org', 'สเกลของบริษัท', (cur.levels || []).map(function (l) { return l.name; }).join(' · '))] : [])),
-          h('a.small', { href: '#org/scale', text: 'ตั้งสเกลของบริษัทเอง (' + k.scale.cost + ' เครดิต) →', onclick: function () { document.querySelectorAll('.modal-back').forEach(function (m) { m.remove(); }); } }));
-      }
-      var wp = x.key === 'job_eval' && k.weights ? window.jobWeightPicker(k.weights, 'ใช้คิดคะแนนของเอกสารนี้ · รายงานระดับงานองค์กรเลือกชุดน้ำหนักใหม่ได้ตอนรวม') : null;
-      var body = h('div.stack', {},
-        h('p', { text: 'AI อ่าน JD Rev. ' + k.jdVersion + ' แล้วเขียน' + x.name + ' · JD ไม่ถูกแก้' }),
-        h('div', {}, h('span.small', { text: 'ภาษาของเอกสาร' }), h('div.row', {}, pick('th', 'ไทย'), pick('en', 'อังกฤษ'))),
-        scaleBox, wp ? wp.el : null,
-        h('p', {}, 'ใช้ ', h('strong', { text: x.credits + ' เครดิต' }), ' · เหลือ ' + ui.fmtCredits(app.me.credits.balance) + ' เครดิต'),
-        h('p.muted.small', { text: 'ใช้เวลาราว 1–2 นาที ถ้าระบบขัดข้องจะคืนเครดิตอัตโนมัติ' }));
-      ui.confirmBox('สร้าง' + (/^[A-Za-z]/.test(x.name) ? ' ' : '') + x.name, body, 'สร้าง · ' + x.credits + ' เครดิต').then(function (yes) {
-        if (!yes) return;
-        var done = waiting('กำลังเขียน' + (/^[A-Za-z]/.test(x.name) ? ' ' : '') + x.name);
-        api.call('output.generate', { kind: x.key, positionId: positionId, version: k.jdVersion, lang: lang, scale: scale || undefined, weights: wp ? wp.value() : undefined }).then(function (r) {
-          done();
-          if (r.running) { ui.toast('เอกสารนี้กำลังสร้างอยู่ รอสักครู่แล้วเปิดใหม่'); return; }
-          app.refreshMe();
-          ui.toast('สร้างแล้ว · ใช้ ' + r.charged + ' เครดิต');
-          app.go('#doc/' + r.output.id);
-        }, function (e) { done(); ui.toast(ui.errorText(e), 'err'); });
-      });
-    }
+    function create(x, k) { window.outputCreate(x, k, positionId); }
     return slot;
+  };
+
+  /** The create dialog for kind x of one JD (k = output.kinds of that JD). Used by the JD page box and the "ต่อยอดจาก JD" page. */
+  window.outputCreate = function (x, k, positionId) {
+    var lang = k.jdLang === 'en' ? 'en' : 'th';
+    var pick = function (val, text) {
+      return h('label.option' + (val === lang ? '.on' : ''), {}, h('input', { type: 'radio', name: 'out-lang', value: val, checked: val === lang ? 'checked' : null,
+        onchange: function () { lang = val; document.querySelectorAll('[name=out-lang]').forEach(function (r) { r.parentNode.classList.toggle('on', r.checked); }); } }), ' ' + text);
+    };
+    var scale = null, scaleBox = null;
+    if (x.key === 'comp_dictionary' && k.scale) {
+      var cur = k.scale.current;
+      scale = cur.mode === 'own' ? 'org' : (cur.preset || 's5');
+      var opt = function (val, text, sub) {
+        return h('label.option' + (val === scale ? '.on' : ''), {}, h('span', {}, h('input', { type: 'radio', name: 'out-scale', value: val, checked: val === scale ? 'checked' : null,
+          onchange: function () { scale = val; document.querySelectorAll('[name=out-scale]').forEach(function (r) { r.closest('.option').classList.toggle('on', r.checked); }); } }), ' ' + text), h('small', { text: sub }));
+      };
+      scaleBox = h('div', {}, h('span.small', { text: 'สเกลระดับ (Dictionary ที่จะรวมเป็นคลังเดียวกันต้องใช้สเกลเดียวกัน)' }),
+        h('div.stack-tight', {}, k.scale.presets.map(function (p) { return opt(p.key, p.label.th + ' (ฟรี)', p.levels.map(function (l) { return l.name; }).join(' · ')); })
+          .concat(cur.mode === 'own' || (cur.levels && cur.levels.length) ? [opt('org', 'สเกลของบริษัท', (cur.levels || []).map(function (l) { return l.name; }).join(' · '))] : [])),
+        h('a.small', { href: '#org/scale', text: 'ตั้งสเกลของบริษัทเอง (' + k.scale.cost + ' เครดิต) →', onclick: function () { document.querySelectorAll('.modal-back').forEach(function (m) { m.remove(); }); } }));
+    }
+    var wp = x.key === 'job_eval' && k.weights ? window.jobWeightPicker(k.weights, 'ใช้คิดคะแนนของเอกสารนี้ · รายงานระดับงานองค์กรเลือกชุดน้ำหนักใหม่ได้ตอนรวม') : null;
+    var body = h('div.stack', {},
+      h('p', { text: 'AI อ่าน JD Rev. ' + k.jdVersion + ' แล้วเขียน' + x.name + ' · JD ไม่ถูกแก้' }),
+      h('div', {}, h('span.small', { text: 'ภาษาของเอกสาร' }), h('div.row', {}, pick('th', 'ไทย'), pick('en', 'อังกฤษ'))),
+      scaleBox, wp ? wp.el : null,
+      h('p', {}, 'ใช้ ', h('strong', { text: x.credits + ' เครดิต' }), ' · เหลือ ' + ui.fmtCredits(app.me.credits.balance) + ' เครดิต'),
+      h('p.muted.small', { text: 'ใช้เวลาราว 1–2 นาที ถ้าระบบขัดข้องจะคืนเครดิตอัตโนมัติ' }));
+    ui.confirmBox('สร้าง' + (/^[A-Za-z]/.test(x.name) ? ' ' : '') + x.name, body, 'สร้าง · ' + x.credits + ' เครดิต').then(function (yes) {
+      if (!yes) return;
+      var done = waiting('กำลังเขียน' + (/^[A-Za-z]/.test(x.name) ? ' ' : '') + x.name);
+      api.call('output.generate', { kind: x.key, positionId: positionId, version: k.jdVersion, lang: lang, scale: scale || undefined, weights: wp ? wp.value() : undefined }).then(function (r) {
+        done();
+        if (r.running) { ui.toast('เอกสารนี้กำลังสร้างอยู่ รอสักครู่แล้วเปิดใหม่'); return; }
+        app.refreshMe();
+        ui.toast('สร้างแล้ว · ใช้ ' + r.charged + ' เครดิต');
+        app.go('#doc/' + r.output.id);
+      }, function (e) { done(); ui.toast(ui.errorText(e), 'err'); });
+    });
   };
 
   /** Weight sets of the job evaluation side by side: one row per factor, one column per set. onPick(key) makes the columns choosable. */

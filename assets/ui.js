@@ -41,6 +41,7 @@
     jds: ['M7 3h7l5 5v13H7z', 'M14 3v5h5', 'M10 13h6', 'M10 17h6'],
     credits: ['M5 6c0-1.7 3.1-3 7-3s7 1.3 7 3-3.1 3-7 3-7-1.3-7-3z', 'M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6', 'M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6'],
     company: ['M4 21V5l8-2v18', 'M12 9h8v12', 'M3 21h18', 'M7.5 8h1', 'M7.5 12h1', 'M7.5 16h1', 'M15.5 13h1', 'M15.5 17h1'],
+    more: ['M5 12h.01', 'M12 12h.01', 'M19 12h.01'],
     org: ['M12 3v5', 'M5 12h14', 'M5 12v4', 'M12 8v8', 'M19 12v4', 'M9.5 3h5v5h-5z', 'M3 16h4v5H3z', 'M10 16h4v5h-4z', 'M17 16h4v5h-4z'],
     admin: ['M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z', 'M9 12l2 2 4-4'],
     'ai-settings': ['M4 6h9', 'M17 6h3', 'M4 12h3', 'M11 12h9', 'M4 18h11', 'M19 18h1', 'M15 4v4', 'M9 10v4', 'M17 16v4'],
@@ -141,9 +142,39 @@
     return (e && e.message) || 'เกิดข้อผิดพลาด ลองใหม่อีกครั้ง';
   }
 
+  /** "⋯ เพิ่มเติม": less-used actions in a small menu. items: [{label, icon?, note?, danger?, onClick}] or 'sep'; null items are skipped. */
+  function moreMenu(items, label) {
+    items = (items || []).filter(Boolean);
+    while (items.length && items[0] === 'sep') items.shift();
+    while (items.length && items[items.length - 1] === 'sep') items.pop();
+    if (!items.length) return null;
+    var wrap = h('div.more');
+    var menu = h('div.more-menu', { role: 'menu', hidden: true });
+    var btn = button('ghost', label || 'เพิ่มเติม', function (e) { e.stopPropagation(); toggle(menu.hidden); }, { icon: 'more', 'aria-haspopup': 'menu', 'aria-expanded': 'false' });
+    function toggle(open) {
+      menu.hidden = !open; btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (open) { var f = menu.querySelector('[role=menuitem]'); if (f) f.focus(); document.addEventListener('click', away); document.addEventListener('keydown', key); }
+      else { document.removeEventListener('click', away); document.removeEventListener('keydown', key); }
+    }
+    function away(e) { if (!wrap.contains(e.target)) toggle(false); }
+    function key(e) {
+      var list = Array.prototype.slice.call(menu.querySelectorAll('[role=menuitem]')), i = list.indexOf(document.activeElement);
+      if (e.key === 'Escape') { toggle(false); btn.focus(); }
+      else if (e.key === 'ArrowDown') { e.preventDefault(); list[(i + 1) % list.length].focus(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); list[(i - 1 + list.length) % list.length].focus(); }
+    }
+    items.forEach(function (it) {
+      if (it === 'sep') { menu.appendChild(h('hr', { role: 'separator' })); return; }
+      menu.appendChild(h('button.more-item' + (it.danger ? '.danger' : ''), { type: 'button', role: 'menuitem', onclick: function () { toggle(false); it.onClick(); } },
+        it.icon ? icon(it.icon) : null, h('span', { text: it.label }), it.note ? h('small', { text: it.note }) : null));
+    });
+    wrap.appendChild(btn); wrap.appendChild(menu);
+    return wrap;
+  }
+
   window.ui = {
     h: h, append: append, clear: clear, mount: mount, pageHead: pageHead, note: note, button: button, busy: busy,
     confirmBox: confirmBox, toast: toast, debounce: debounce, fmtCredits: fmtCredits, TIER: TIER, TIERS: TIERS,
-    tierPill: tierPill, errorText: errorText, icon: icon, setLabel: setLabel
+    tierPill: tierPill, errorText: errorText, icon: icon, setLabel: setLabel, moreMenu: moreMenu
   };
 })();

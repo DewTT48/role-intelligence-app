@@ -27,14 +27,43 @@
   var logoutBtn = document.getElementById('logout');
   if (logoutBtn && !logoutBtn.querySelector('.icon')) logoutBtn.insertBefore(ui.icon('logout'), logoutBtn.firstChild);
 
+  // Phones: the menu slides out from the left (button in the top bar); any route change closes it.
+  function setMenu(open) {
+    document.body.classList.toggle('menu-open', !!open);
+    var b = document.getElementById('menu-btn'), back = document.getElementById('menu-back');
+    if (b) b.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (back) back.hidden = !open;
+    if (open) { var first = document.querySelector('#side .nav a:not([hidden])'); if (first) first.focus(); }
+  }
+  (function () {
+    var b = document.getElementById('menu-btn'), c = document.getElementById('menu-close'), back = document.getElementById('menu-back');
+    if (b) b.addEventListener('click', function () { setMenu(!document.body.classList.contains('menu-open')); });
+    if (c) c.addEventListener('click', function () { setMenu(false); b && b.focus(); });
+    if (back) back.addEventListener('click', function () { setMenu(false); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && document.body.classList.contains('menu-open')) { setMenu(false); b && b.focus(); } });
+    window.addEventListener('hashchange', function () { setMenu(false); });
+  })();
+
   function renderSide() {
     var side = document.getElementById('side');
     var me = app.me;
     side.hidden = !me;
+    var tb0 = document.getElementById('topbar');
+    if (tb0 && !me) tb0.hidden = true;
     if (!me) return;
     document.getElementById('nav-admin').hidden = me.user.role !== 'admin';
     var navOrg = document.getElementById('nav-org');
-    if (navOrg) navOrg.hidden = !me.outputsOrg || app.financeOnly();
+    if (navOrg) {
+      navOrg.hidden = !me.outputs || app.financeOnly();
+      var tag = navOrg.querySelector('.new-tag');
+      if (me.outputsNew && !tag) navOrg.appendChild(h('span.new-tag', { text: 'ใหม่' }));
+      if (!me.outputsNew && tag) tag.remove();
+    }
+    var tb = document.getElementById('topbar');
+    if (tb) {
+      tb.hidden = false;
+      ui.mount(document.getElementById('topbar-credit'), financeOnly ? [] : [h('b', { text: ui.fmtCredits(me.credits.balance) }), ' เครดิต']);
+    }
     // Finance staff who are not admins see only the payments page (admins have it as a tab in the admin page).
     var financeOnly = app.financeOnly();
     document.getElementById('nav-finance').hidden = !financeOnly;

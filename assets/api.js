@@ -128,7 +128,7 @@
     var paidTier = db.versions.some(function (v) { return v.tier === 'silver' || v.tier === 'gold'; });
     return { user: db.user, org: Object.assign({ complete: complete(), bonus: bonusStatus(), billing: db.billing || null, feedback: { ask: paidTier && !db.feedback, done: !!(db.feedback && !db.feedback.dismissed) }, core: [], leadership: [], competencyLimits: { core: demoLimits('core'), leadership: demoLimits('leadership') } }, db.org),
       credits: { balance: balance(), freeBronzeLeft: Math.max(0, FREE - bronzeUsed()), costs: D.costs, packs: D.packs, pricing: D.pricing },
-      onboarding: onboarding(), hasSample: !!db.sample, outputs: true, outputsOrg: true,
+      onboarding: onboarding(), hasSample: !!db.sample, outputs: true, outputsOrg: true, outputsNew: true,
       isFinance: ((db.paySet || {}).financeEmails || []).indexOf(db.user && db.user.email) >= 0 };
   }
   function pos(id) { var p = db.positions.filter(function (x) { return x.id === id; })[0]; if (!p) throw fail('NOT_FOUND', 'ไม่พบตำแหน่งนี้'); return p; }
@@ -717,6 +717,20 @@
       }
       db.outputs.push(o);
       return Object.assign(demoOutput(o), { charged: k.credits });
+    },
+    'output.hub': function () {
+      db.outputs = db.outputs || [];
+      var org = handlers['output.orgKinds']();
+      var lastOf = function (id) { var vs = vers(id); return vs[vs.length - 1]; };
+      return { credits: me().credits,
+        kinds: (window.RI_DEMO.outputs || []).filter(function (k) { return k.scope !== 'org'; }).map(function (k) {
+          return { key: k.key, name: demoKindName(k), desc: k.desc, credits: k.credits, minTier: k.minTier, methodKind: k.methodKind || '',
+            made: db.outputs.filter(function (o) { return o.kind === k.key; }).length, isNew: k.key === 'job_eval' };
+        }),
+        org: org.kinds.map(function (k) { k.isNew = k.key === 'grade_report'; return k; }),
+        methods: { comp_scale: { label: (demoResolve('', 'th').label || {}).th, own: false, version: 0 }, job_weights: { label: demoWeightsResolve('').label.th, own: false, version: 0 } },
+        positions: db.positions.filter(function (p) { return lastOf(p.id); }).map(function (p) { var v = lastOf(p.id); return { id: p.id, code: p.code, title: p.title, tier: v.tier, version: v.version, updated_at: p.updated_at }; }).reverse(),
+        documents: db.outputs.map(function (o) { return demoOutput(o).output; }).reverse() };
     },
     'output.orgKinds': function () {
       db.outputs = db.outputs || [];

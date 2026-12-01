@@ -209,15 +209,29 @@
     });
   }
 
+  // 11 tabs in 4 groups: the group row, then the tabs of the open group (one line each, scrolls sideways on phones)
+  var GROUPS = [['ภาพรวม', ['overview', 'cost']], ['ผู้ใช้', ['journey', 'queue', 'followup', 'feedback', 'inquiries']],
+    ['ลูกค้าและเงิน', ['customers', 'payments']], ['ระบบ', ['features', 'ai']]];
+  function adminNav(tab) {
+    var name = {}; TABS.forEach(function (t) { name[t[0]] = t[1]; });
+    var open = GROUPS.filter(function (g) { return g[1].indexOf(tab) >= 0; })[0] || GROUPS[0];
+    return h('div.admin-nav', {},
+      h('nav.admin-groups', { 'aria-label': 'กลุ่มของหน้าผู้ดูแล' }, GROUPS.map(function (g) {
+        var on = g === open;
+        return h('a' + (on ? '.on' : ''), { href: '#admin/' + g[1][0], text: g[0], 'aria-current': on ? 'true' : null });
+      })),
+      h('nav.admin-tabs', { 'aria-label': 'หน้าในกลุ่ม ' + open[0] }, open[1].map(function (k) {
+        return h('a' + (k === tab ? '.on' : ''), { href: '#admin/' + k, text: name[k], 'aria-current': k === tab ? 'page' : null });
+      })));
+  }
+
   window.pages.admin = function (view, arg) {
     if (!app.me || app.me.user.role !== 'admin') { ui.mount(view, ui.note('err', 'หน้านี้สำหรับผู้ดูแลระบบเท่านั้น')); return; }
     var tab = TABS.some(function (t) { return t[0] === arg; }) ? arg : 'overview';
     var body = h('div.admin-body');
     ui.mount(view, [
       ui.pageHead('เฉพาะผู้ดูแลระบบ · ลูกค้ามองไม่เห็นหน้านี้', 'ผู้ดูแลระบบ'),
-      h('nav.admin-tabs', { 'aria-label': 'ส่วนของหน้าผู้ดูแล' }, TABS.map(function (t) {
-        return h('a' + (t[0] === tab ? '.on' : ''), { href: '#admin/' + t[0], text: t[1], 'aria-current': t[0] === tab ? 'page' : null });
-      })),
+      adminNav(tab),
       body]);
     ({ overview: overviewTab, cost: costTab, journey: journeyTab, customers: customersTab, payments: paymentsTab, followup: followupTab, queue: queueTab, inquiries: inquiriesTab, feedback: feedbackTab, features: featuresTab, ai: aiSettings })[tab](body);
   };
@@ -237,7 +251,7 @@
           ? 'เปิดให้ลูกค้าใช้ ' + d.kinds.filter(function (k) { return on[k.key]; }).length + ' ฟีเจอร์ (ที่ติ๊กไว้)' : 'ปิดอยู่ · ลูกค้าไม่เห็นฟีเจอร์ใดเลย (ผู้ดูแลใช้ได้ทุกฟีเจอร์เสมอ)' })));
         ui.mount(rows, d.kinds.map(function (k) {
           return h('label.pick-row' + (enabled ? '' : '.off'), {},
-            h('input', { type: 'checkbox', checked: on[k.key] ? 'checked' : null, onchange: function (e) {
+            h('input.switch', { type: 'checkbox', role: 'switch', 'aria-label': k.name, checked: on[k.key] ? 'checked' : null, onchange: function (e) {
               on[k.key] = e.target.checked;
               if (e.target.checked && k.from) on[k.from] = true;   // a report needs its source documents
               if (!e.target.checked) d.kinds.forEach(function (x) { if (x.from === k.key) on[x.key] = false; });
@@ -248,7 +262,7 @@
               h('small.muted', { text: k.desc })));
         }));
       }
-      var master = h('label.pick-row', {}, h('input', { type: 'checkbox', checked: enabled ? 'checked' : null, onchange: function (e) { enabled = e.target.checked; paint(); } }),
+      var master = h('label.pick-row.master-switch', {}, h('input.switch', { type: 'checkbox', role: 'switch', 'aria-label': 'เปิดฟีเจอร์ต่อยอดให้ลูกค้า', checked: enabled ? 'checked' : null, onchange: function (e) { enabled = e.target.checked; paint(); } }),
         h('span.pick-main', {}, h('strong', { text: 'เปิดฟีเจอร์ต่อยอดให้ลูกค้า' }), h('small', { text: 'สวิตช์หลัก: ปิด = ลูกค้าไม่เห็นเลย แม้จะติ๊กฟีเจอร์ไว้' })));
       var save = ui.button('primary', 'บันทึก', function () {
         var kinds = d.kinds.filter(function (k) { return on[k.key]; }).map(function (k) { return k.key; });
