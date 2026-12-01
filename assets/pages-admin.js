@@ -430,7 +430,32 @@
           h('div.row', {}, save, modeBtn, admitAll),
           h('p.small.muted', { text: 'ก่อนวันเริ่มรับ คนลงชื่อเข้าคิวได้อย่างเดียว · ตั้งแต่วันนั้น ระบบปล่อยคนตามลำดับทุกวันตามเวลาที่ตั้ง (เวลาไทย) และส่งอีเมล "ถึงคิวคุณแล้ว" พร้อมวิธีเข้าใช้ · เว้นวันว่าง = เริ่มรับแล้ว' }),
           h('p.small.muted', { text: 'การกด "ปล่อยเลย" ไม่นับรวมกับโควตาที่หน้าแรกแสดง · คนที่ปล่อยแล้วสมัครด้วยอีเมลนั้นได้ทันที' })),
+        reminderCard(d),
         table(['คิว', 'อีเมล', 'สถานะ', 'ลงชื่อเมื่อ', 'ปล่อยเมื่อ', ''], rows)]);
+    }
+    /** The one-time reminder to people let in who have not signed up (Waitlist.remindDue_, sent with the morning queue). */
+    function reminderCard(d) {
+      var r = d.reminder || { enabled: false, due: 0, sent: 0, afterHours: 48, withinDays: 14 };
+      var view = h('div');
+      var toggle = ui.button(r.enabled ? 'ghost' : 'primary', r.enabled ? 'ปิดอีเมลเตือน' : 'เปิดอีเมลเตือน', function () {
+        var msg = r.enabled ? 'หยุดส่งอีเมลเตือน (คนที่ได้รับไปแล้วไม่ได้รับซ้ำอยู่แล้ว)' : 'เช้าพรุ่งนี้ตอนปล่อยคิว ระบบจะส่งอีเมลเตือน 1 ครั้งให้คนที่ได้คิวครบ ' + (r.afterHours / 24) + ' วันแล้วยังไม่สมัคร · ตอนนี้ ' + r.due + ' คน';
+        ui.confirmBox(r.enabled ? 'ปิดอีเมลเตือน' : 'เปิดอีเมลเตือน', msg, r.enabled ? 'ปิด' : 'เปิด').then(function (yes) {
+          if (!yes) return;
+          api.call('admin.waitlist.reminder', { enabled: !r.enabled }).then(function (x) { ui.toast(r.enabled ? 'ปิดแล้ว' : 'เปิดแล้ว'); draw(x); }, function (e) { ui.toast(ui.errorText(e), 'err'); });
+        });
+      });
+      function preview(send) {
+        api.call('admin.waitlist.reminderPreview', { send: !!send }).then(function (m) {
+          ui.mount(view, h('div.stack-tight', {}, h('p.small', {}, h('strong', { text: 'หัวเรื่อง: ' }), m.subject),
+            h('iframe', { srcdoc: m.html, sandbox: '', title: 'ตัวอย่างอีเมลเตือน', style: 'width:100%;height:560px;border:1px solid var(--line);border-radius:4px;background:#fff' }),
+            m.sentTo ? h('p.small', { text: 'ส่งตัวอย่างไปที่ ' + m.sentTo + ' แล้ว · เปิดดูว่าไปอยู่กล่องจดหมายหลัก Promotions หรือ Spam' }) : null));
+        }, function (e) { ui.toast(ui.errorText(e), 'err'); });
+      }
+      return h('section.card.stack', {}, h('h2', { text: 'อีเมลเตือนคนที่ได้คิวแล้วยังไม่สมัคร' }),
+        h('p.small.muted', { text: 'ส่งครั้งเดียวต่อคน ให้คนที่ได้คิว ' + (r.afterHours / 24) + '–' + r.withinDays + ' วันก่อนแล้วยังไม่สมัคร · ส่งพร้อมการปล่อยคิวตอนเช้า · ไม่ส่งซ้ำ' }),
+        h('div.pick-status' + (r.enabled ? '.ok' : '.bad'), {}, h('span', { text: (r.enabled ? 'เปิดอยู่' : 'ปิดอยู่') + ' · ถึงเวลาเตือน ' + r.due + ' คน · เตือนไปแล้ว ' + r.sent + ' คน' })),
+        h('div.row', {}, toggle, ui.button('ghost', 'ดูข้อความ', function () { preview(false); }), ui.button('ghost', 'ส่งตัวอย่างให้ตัวเอง', function () { preview(true); })),
+        view);
     }
     ui.mount(out, h('p.muted', { text: 'กำลังโหลด…' }));
     api.call('admin.waitlist').then(draw, function (e) { ui.mount(out, ui.note('err', ui.errorText(e))); });

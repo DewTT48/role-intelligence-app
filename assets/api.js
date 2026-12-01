@@ -307,6 +307,7 @@
     var today = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
     return { mode: q.mode, dailyQuota: q.dailyQuota, admittedToday: auto, remainingToday: Math.max(0, q.dailyQuota - auto), waiting: waiting.length, mailQuota: 1480, mailSentToday: 12,
       startDate: q.startDate || '', admitHour: q.admitHour === undefined ? 9 : q.admitHour, beforeStart: !!(q.startDate && today < q.startDate),
+      reminder: { enabled: !!db.reminderOn, due: q.rows.filter(function (r) { return r.status === 'admitted' && !r.signedUp; }).length, sent: 0, afterHours: 48, withinDays: 14 },
       rows: q.rows.map(function (r) { return Object.assign({}, r, { position: r.status === 'waiting' ? waiting.indexOf(r) + 1 : null }); }).reverse() };
   }
   function demoInquiries() {
@@ -633,6 +634,8 @@
       q.rows.forEach(function (r) { if ((p.ids || []).indexOf(r.id) >= 0 && r.status === 'waiting') { r.status = 'admitted'; r.admitted_by = 'admin'; r.admitted_at = now(); } });
       return demoQueue();
     },
+    'admin.waitlist.reminder': function (p) { db.reminderOn = !!p.enabled; return demoQueue(); },
+    'admin.waitlist.reminderPreview': function () { return { subject: 'สิทธิ์เข้าใช้ Role Intelligence ของคุณยังรออยู่', html: '<p style="font-family:sans-serif">(โหมดตัวอย่าง: ข้อความจริงดูได้บนระบบจริง)</p>', text: '' }; },
     'admin.waitlist.remove': function (p) { var q = db.queue || (db.queue = demoQueueState()); q.rows = q.rows.filter(function (r) { return r.id !== p.id; }); return demoQueue(); },
     'admin.inquiries': function () { return demoInquiries(); },
     'admin.inquiry.update': function (p) { demoInquiries().rows.forEach(function (r) { if (r.id === p.id && p.status) r.status = p.status; }); return demoInquiries(); },
