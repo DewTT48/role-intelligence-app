@@ -105,8 +105,9 @@
     return { steps: { company: complete(), core: !!(db.org.core || []).length, leadership: !!(db.org.leadership || []).length,
       firstJd: db.versions.length > 0, firstWord: !!db.wordDone }, prefs: JSON.parse(JSON.stringify(db.prefs)) };
   }
-  // Company bonuses once per taxpayer id (backend CompanyBonus.js). In demo mode 0107553000182 counts as "already used by another company".
-  var DEMO_TAKEN_TAX_ID = '0107553000182';
+  // Company bonuses once per taxpayer id (backend CompanyBonus.js). In demo mode 0000000000019 counts as "already used by another company"
+  // (made up on purpose: valid check digit, not a real company).
+  var DEMO_TAKEN_TAX_ID = '0000000000019';
   function bonusStatus() {
     var has = function (a) { return db.ledger.some(function (r) { return r.action === a; }); };
     var paid = { company: has('company_profile_bonus'), core: has('core_competency_bonus'), leadership: has('leadership_competency_bonus') };
@@ -327,7 +328,7 @@
   }
   function demoQueueState() {
     var rows = [], t = Date.now();
-    ['nok@hrthai.co', 'pim@factory.co.th', 'somchai@logis.co', 'aom@retail.co.th', 'ben@agency.co', 'kae@clinic.co.th', 'mint@school.ac.th'].forEach(function (e, i) {
+    ['nok@example.com', 'pim@example.co.th', 'somchai@example.org', 'aom@example.net', 'ben@example.com', 'kae@example.co.th', 'mint@example.org'].forEach(function (e, i) {
       rows.push({ id: 'wl' + i, email: e, name: '', company: '', status: i < 4 ? 'admitted' : 'waiting', admitted_by: i < 4 ? 'auto' : '',
         created_at: new Date(t - (8 - i) * 3600000).toISOString(), admitted_at: i < 4 ? new Date(t - (6 - i) * 3600000).toISOString() : '', signedUp: i < 2 });
     });
@@ -934,7 +935,7 @@
         users: [{ id: 'usr_demo', email: (db.user || {}).email || 'demo@example.com', role: 'admin', status: 'active' }], balance: balance(),
         positions: db.positions.length, jds: db.positions.filter(function (x) { return db.versions.some(function (v) { return v.positionId === x.id; }); }).length, last_login_at: now() }]
         .concat((db.demoOrgs = db.demoOrgs || [
-          { id: 'org_a', name: 'ร้านตัวอย่าง ก', business_type: 'ค้าปลีกเครื่องสำอาง', created_at: '2026-11-20T03:00:00Z', taxId: '0107553000182', legalName: 'บริษัท ตัวอย่าง ก จำกัด', taxType: 'company', taxShared: true, users: [{ id: 'u_a', email: 'hr@shop-a.example', role: 'owner', status: 'active', deleteRequestedAt: '2026-11-22T05:00:00Z', deleteReason: 'ปิดกิจการ' }], balance: 5, positions: 3, jds: 2, last_login_at: '2026-11-22T02:10:00Z' },
+          { id: 'org_a', name: 'ร้านตัวอย่าง ก', business_type: 'ค้าปลีกเครื่องสำอาง', created_at: '2026-11-20T03:00:00Z', taxId: '0000000000019', legalName: 'บริษัท ตัวอย่าง ก จำกัด', taxType: 'company', taxShared: true, users: [{ id: 'u_a', email: 'hr@shop-a.example', role: 'owner', status: 'active', deleteRequestedAt: '2026-11-22T05:00:00Z', deleteReason: 'ปิดกิจการ' }], balance: 5, positions: 3, jds: 2, last_login_at: '2026-11-22T02:10:00Z' },
           { id: 'org_b', name: '', business_type: '', created_at: '2026-11-21T09:00:00Z', users: [{ id: 'u_b', email: 'owner@shop-b.example', role: 'owner', status: 'active' }], balance: 3, positions: 0, jds: 0, last_login_at: '2026-11-21T09:00:00Z' }]));
       rows = rows.filter(function (r) { return !q || r.name.toLowerCase().indexOf(q) >= 0 || String(r.taxId || '').indexOf(q) >= 0 || r.users.some(function (u) { return u.email.indexOf(q) >= 0; }); });
       return { total: rows.length, rows: rows };

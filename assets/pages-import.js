@@ -232,7 +232,7 @@
   function competencies(imp) {
     var comps = imp.competencies || [], traits = imp.traits || [];
     if (!comps.length && !traits.length) return null;
-    var groups = {};
+    var groups = Object.create(null);
     comps.forEach(function (x) { (groups[x.group || 'สมรรถนะ'] = groups[x.group || 'สมรรถนะ'] || []).push(x.name); });
     return h('div.imp-item.comp', {},
       h('div.imp-item-head', {}, h('span.imp-no', { text: '+' }), h('strong', { text: 'สมรรถนะจาก JD เดิม · ' + comps.length + ' ข้อ' }),

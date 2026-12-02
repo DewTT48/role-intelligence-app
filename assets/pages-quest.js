@@ -185,6 +185,14 @@
       it.reviewed = true;
       st.pendingImport[q.id] = 'reviewed';
     }
+    /** An optional question filled from the old JD that the user does not want: clear it, skip it, count it as reviewed. */
+    function dropImported(q) {
+      q.fields.forEach(function (f) { delete A()[f]; });
+      markReviewed(q);
+      if (st.pos.skipped.indexOf(q.id) < 0) st.pos.skipped.push(q.id);
+      advance(st.idx);
+    }
+
     function reviewNote(q) {
       var it = item(q);
       if (!it) return null;
@@ -457,13 +465,14 @@
         unlockHint(q),
         h('div.row', {},
           st.idx > 0 ? ui.button('ghost', t().back, function () { st.idx--; st.milestone = ''; renderCard(); renderMeter(); }) : null,
-          q.required || prefilled(q) ? null : ui.button('', t().skip, function () {
+          q.required ? null : prefilled(q) ? ui.button('', 'ไม่ใช้คำตอบนี้ ข้ามไป', function () { dropImported(q); }) : ui.button('', t().skip, function () {
             if (st.pos.skipped.indexOf(q.id) < 0) st.pos.skipped.push(q.id);
             advance(st.idx);
           }),
           h('span.spacer'),
           ui.button('primary', needsReview(q) ? 'ใช้คำตอบนี้ ถัดไป' : isLast ? t().done : t().next, function () {
-            if ((q.required || prefilled(q)) && !answered(q)) { ui.toast(t().requiredToast, 'err'); return; }
+            if (!q.required && prefilled(q) && !answered(q)) { dropImported(q); return; }   // cleared it: same as not using it
+            if (q.required && !answered(q)) { ui.toast(t().requiredToast, 'err'); return; }
             markReviewed(q);
             st.pos.skipped = st.pos.skipped.filter(function (id) { return !(id === q.id && answered(q)); });
             advance(st.idx);
@@ -590,6 +599,12 @@
 
     function generate(tier, btn) {
       if (!st.pos.id) { ui.toast(t().savingWait, 'err'); save(); return; }
+      // reviews not saved yet (the save waits 0.7 s): save now and try again, or the server still sees them as open
+      if (Object.keys(st.pendingImport).length || saving) {
+        saveNow();
+        setTimeout(function () { generate(tier, btn); }, 800);
+        return;
+      }
       api.call('jd.quote', { positionId: st.pos.id, tier: tier }).then(function (qt) {
         var R = { bronze: 0, silver: 1, gold: 2 };
         var had = st.pos.latestVersion ? st.pos.latestTier : '';

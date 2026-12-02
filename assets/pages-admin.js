@@ -919,8 +919,8 @@
       d.lastRun ? h('p.small.muted', { text: 'ส่งรอบล่าสุด ' + when(d.lastRun) + ' · ' + (d.lastResult ? d.lastResult.sent + ' ฉบับ' + (d.lastResult.errors ? ' · ส่งไม่สำเร็จ ' + d.lastResult.errors : '') : '') }) : null,
       h('details.mail-preview', {}, h('summary', { text: 'ดูข้อความทั้ง 3 ฉบับ' }),
         h('div.stack', {}, d.templates.map(function (t) {
-          var frame = h('div.mail-body');
-          frame.innerHTML = t.html; // our own template from the backend
+          // a sandboxed frame, so even a template that one day carries a customer's name cannot run in the admin page (5.4)
+          var frame = h('iframe.mail-body', { srcdoc: t.html, sandbox: '', title: t.subject, style: 'width:100%;height:420px;border:1px solid var(--line);border-radius:4px;background:#fff' });
           return h('div.mail-card', {}, h('div.small.muted', { text: REMIND_LABEL[t.key] + ' · วันที่ ' + t.days }), h('strong', { text: t.subject }), frame);
         }))));
 

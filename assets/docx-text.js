@@ -32,7 +32,8 @@
       var nameLen = dv.getUint16(p + 28, true), extraLen = dv.getUint16(p + 30, true), commentLen = dv.getUint16(p + 32, true);
       var local = dv.getUint32(p + 42, true);
       var name = dec.decode(new Uint8Array(buf, p + 46, nameLen));
-      out[name] = { method: method, size: size, offset: local };
+      var full = dv.getUint32(p + 24, true);   // size once unpacked
+      out[name] = { method: method, size: size, full: full, offset: local };
       p += 46 + nameLen + extraLen + commentLen;
     }
     return out;
@@ -95,18 +96,27 @@
       var names = Object.keys(list).filter(function (n) { return /^word\/header\d*\.xml$/.test(n); }).sort();
       if (!list['word/document.xml']) throw err('NOT_DOCX', 'ไฟล์นี้ไม่ใช่ไฟล์ Word (.docx)');
       names.push('word/document.xml');
-      return Promise.all(names.map(function (n) { return fileText(buf, list[n]); }));
-    }).then(function (xmls) {
-      var seen = {}, out = [];
-      xmls.forEach(function (x) {
+      // a real JD is a few hundred KB of XML; refuse files that would unpack to tens of MB (a "zip bomb" could hang the tab)
+      var total = names.reduce(function (n, x) { return n + list[x].full; }, 0);
+      if (total > 40 * 1024 * 1024) throw err('BAD_FILE', 'ไฟล์นี้ใหญ่ผิดปกติเมื่อแตกไฟล์ ลองบันทึกเป็น .docx ใหม่ หรือคัดลอกข้อความมาวาง');
+      return Promise.all(names.map(function (n) { return fileText(buf, list[n]); })).then(function (xmls) {
+        if (xmls.some(function (x) { return x.length > 60 * 1024 * 1024; })) throw err('BAD_FILE', 'ไฟล์นี้ใหญ่ผิดปกติ คัดลอกข้อความมาวางแทน');
+        return { xmls: xmls, headers: names.length - 1 };
+      });
+    }).then(function (r) {
+      // headers repeat per section: keep each header line once, and drop body lines that only repeat a header line
+      var seen = Object.create(null), out = [];
+      r.xmls.forEach(function (x, i) {
+        var isHeader = i < r.headers;
         lines_(x).forEach(function (l) {
-          if (l.length > 3 && seen[l]) return;   // the same header on every page
-          seen[l] = true; out.push(l);
+          if (seen[l] && l.length > 3) return;
+          if (isHeader) seen[l] = true;
+          out.push(l);
         });
       });
       return out.join('\n');
-    }, function (e) {
-      throw e.code ? e : err('BAD_FILE', 'อ่านไฟล์นี้ไม่ได้ ลองบันทึกเป็น .docx ใหม่ หรือคัดลอกข้อความมาวาง');
+    }).catch(function (e) {
+      throw e && e.code ? e : err('BAD_FILE', 'อ่านไฟล์นี้ไม่ได้ ลองบันทึกเป็น .docx ใหม่ หรือคัดลอกข้อความมาวาง');
     });
   }
 
