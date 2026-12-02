@@ -18,7 +18,8 @@
   // ---------------- tax-invoice details form (asked once, then reused) ----------------
   function billingForm(b, opts) {
     b = b || { type: 'company' };
-    var type = b.type || 'company';
+    var companyOnly = !!(opts && opts.companyOnly);   // buying in the company's name: no "บุคคลธรรมดา"
+    var type = companyOnly ? 'company' : b.type || 'company';
     var f = {
       name: h('input', { type: 'text', id: 'bill-name', maxlength: '200', value: b.name || '', placeholder: 'บริษัท ตัวอย่าง จำกัด' }),
       taxId: h('input', { type: 'text', id: 'bill-tax', inputmode: 'numeric', maxlength: '17', value: b.taxId || '', placeholder: 'ตัวเลข 13 หลัก' }),
@@ -34,7 +35,7 @@
     }
     branchField.hidden = type !== 'company';
     var el = h('div.stack', {},
-      h('div.row', { role: 'radiogroup', 'aria-label': 'ออกใบกำกับภาษีในนาม' }, radio('company', 'นิติบุคคล'), radio('person', 'บุคคลธรรมดา')),
+      companyOnly ? null : h('div.row', { role: 'radiogroup', 'aria-label': 'ออกใบกำกับภาษีในนาม' }, radio('company', 'นิติบุคคล'), radio('person', 'บุคคลธรรมดา')),
       h('label.field', { for: 'bill-name' }, 'ชื่อตามที่จดทะเบียน', f.name),
       h('label.field', { for: 'bill-tax' }, 'เลขประจำตัวผู้เสียภาษี', f.taxId),
       branchField,
@@ -48,6 +49,12 @@
   }
 
   function billingSummary(b) {
+    if (b.type === 'personal') {   // bought as a person: no company details
+      return h('div.bill-summary', {},
+        h('strong', { text: b.name + ' · ซื้อเอง (ส่วนตัว)' }),
+        b.fullInvoice ? h('span.small.muted', { text: 'ใบกำกับภาษีเต็มรูป · ' + b.address }) : null,
+        h('span.small.muted', { text: 'ส่งเอกสารไปที่ ' + (b.email || app.me.user.email) }));
+    }
     return h('div.bill-summary', {},
       h('strong', { text: b.name }),
       h('span', { text: 'เลขผู้เสียภาษี ' + b.taxId + (b.branch ? ' · ' + b.branch : '') }),
@@ -91,52 +98,79 @@
       var q = cfg.packs.filter(function (p) { return p.packId === packId; })[0];
       if (!cfg.enabled) { ui.mount(view, [ui.pageHead('ซื้อเครดิต', 'สั่งซื้อ'), ui.note('info', 'ยังไม่เปิดรับชำระเงิน ติดต่อผู้ดูแลระบบ')]); return; }
       if (!q) { app.go('#credits'); return; }
+      // Who pays (owner 2026-12-02): the company (tax invoice in its name; details saved to the company page) or the person
+      // themself (no company details). No withholding tax. The bonus is told on the company page, not here.
+      var who = 'org';
       var editing = !cfg.billing;
       var form = null;
-      var wht = h('input', { type: 'checkbox', id: 'buy-wht', onchange: drawTotal });
-      var whtRow = cfg.whtEnabled ? h('label.check-line', { for: 'buy-wht' }, wht, h('span', {},
-        h('strong', { text: 'บริษัทของฉันหักภาษี ณ ที่จ่าย 3%' }),
-        h('span.small.muted.block', { text: 'โอนยอดหลังหัก แล้วแนบหนังสือรับรองการหักภาษี (50 ทวิ) พร้อมสลิป' }))) : null;
-      var billBox = h('div');
+      var billBox = h('div.stack');
       var total = h('div.pay-total');
       var msg = h('div');
+      var me = {
+        name: h('input', { type: 'text', id: 'me-name', maxlength: '200', autocomplete: 'name', placeholder: 'ชื่อ นามสกุล' }),
+        email: h('input', { type: 'email', id: 'me-email', maxlength: '120', value: app.me.user.email, autocomplete: 'email' }),
+        full: h('input', { type: 'checkbox', id: 'me-full', onchange: function () { addrField.hidden = !me.full.checked; } }),
+        address: h('textarea', { id: 'me-addr', rows: '3', maxlength: '400', placeholder: 'ที่อยู่สำหรับใบกำกับภาษี' })
+      };
+      var addrField = h('label.field', { for: 'me-addr', hidden: true }, 'ที่อยู่', me.address);
+      var meBox = h('div.stack', { hidden: true },
+        h('p.small.muted', { text: 'ไม่ต้องใช้ข้อมูลบริษัท เครดิตเข้าบัญชีนี้เหมือนกัน' }),
+        h('label.field', { for: 'me-name' }, 'ชื่อผู้ซื้อ', me.name),
+        h('label.field', { for: 'me-email' }, 'อีเมลรับเอกสาร', me.email),
+        h('label.check-line', { for: 'me-full' }, me.full, h('span', { text: 'ต้องการใบกำกับภาษีเต็มรูปในนามตัวเอง (กรอกที่อยู่เพิ่ม)' })),
+        addrField);
+      var orgBox = h('div.stack', {}, h('p.small.muted', { id: 'bill-hint' }), billBox);
 
       function drawBilling() {
+        var hint = orgBox.firstChild;
         if (editing) {
-          form = billingForm(cfg.billing, { onType: function (t) { if (whtRow) whtRow.hidden = t !== 'company'; if (t !== 'company') wht.checked = false; drawTotal(); } });
+          form = billingForm(cfg.billing, { companyOnly: true });
+          hint.textContent = 'ใบกำกับภาษีเต็มรูปในนามบริษัท · กรอกครั้งแรกครั้งเดียว ระบบบันทึกไว้ในหน้าข้อมูลบริษัทให้ด้วย';
           ui.mount(billBox, form.el);
         } else {
           form = null;
+          hint.textContent = 'ใช้ข้อมูลจากหน้าข้อมูลบริษัท';
           ui.mount(billBox, [billingSummary(cfg.billing), h('div.row', {}, ui.button('ghost.small-btn', 'แก้ไขข้อมูล', function () { editing = true; drawBilling(); }, { icon: 'edit' }))]);
-          if (whtRow) whtRow.hidden = cfg.billing.type !== 'company';
         }
       }
+      function whoCard(v, title, points) {
+        return h('label.who-card', { for: 'who-' + v },
+          h('input', { type: 'radio', name: 'buy-who', id: 'who-' + v, value: v, checked: who === v, onchange: function () {
+            who = v; orgBox.hidden = v !== 'org'; meBox.hidden = v !== 'personal'; ui.mount(msg, null);
+          } }),
+          h('strong', { text: title }),
+          h('span.small.muted', { text: points }));
+      }
       function drawTotal() {
-        var w = wht.checked ? Math.round(q.beforeVat * cfg.whtRate * 100) / 100 : 0;
         var line = function (a, b, cls) { return h('div.pay-line' + (cls ? '.' + cls : ''), {}, h('span', { text: a }), h('strong', { text: b })); };
         ui.mount(total, [
           line(q.packName + ' · ' + q.credits + ' เครดิต' + (q.bonusCredits ? ' + แถม ' + q.bonusCredits : ''), ''),
           line('ราคาก่อน VAT', baht(q.beforeVat)),
           line('VAT ' + Math.round(cfg.vatRate * 100) + '%', baht(q.vat)),
-          line('รวม', baht(q.total)),
-          w ? line('หัก ณ ที่จ่าย 3%', '− ' + baht(w)) : null,
-          line('ยอดที่ต้องโอน', baht(Math.round((q.total - w) * 100) / 100), 'due')]);
+          line('ยอดที่ต้องโอน', baht(q.total), 'due')]);
       }
       var go = ui.button('primary', 'สร้างคำสั่งซื้อ', function () {
-        var payload = { packId: q.packId, wht: wht.checked };
-        if (form) payload.billing = form.value();
+        var payload = { packId: q.packId, buyer: who };
+        if (who === 'personal') {
+          payload.personal = { name: me.name.value, email: me.email.value, fullInvoice: me.full.checked, address: me.address.value };
+        } else if (form) payload.billing = form.value();
         ui.busy(go, 'กำลังสร้าง…', function () {
-          return api.call('pay.order', payload).then(function (o) { app.go('#order/' + o.id); });
+          return api.call('pay.order', payload).then(function (o) {
+            if (payload.billing) app.refreshMe();   // details saved to the company page (and maybe +1 credit)
+            app.go('#order/' + o.id);
+          });
         }).catch(function (e) { ui.mount(msg, ui.note('err', ui.errorText(e))); });
       });
       ui.mount(view, [
         ui.pageHead('ซื้อเครดิต · โอนเข้าบัญชีบริษัท', 'สั่งซื้อ ' + q.packName),
         h('div.grid-2', {},
-          h('section.card', {}, h('h2', { text: 'ออกใบกำกับภาษีในนาม' }),
-            editing ? h('p.muted', { text: 'กรอกครั้งแรกครั้งเดียว ครั้งต่อไประบบใช้ข้อมูลนี้ให้ (แก้ได้ที่หน้าข้อมูลบริษัท)' }) : null,
-            billBox, whtRow),
+          h('section.card.stack', {}, h('h2', { text: 'ซื้อในนาม' }),
+            h('div.who-cards', { role: 'radiogroup', 'aria-label': 'ซื้อในนาม' },
+              whoCard('org', 'ในนามองค์กร', 'ใบกำกับภาษีเต็มรูปในนามบริษัท'),
+              whoCard('personal', 'ซื้อเอง (ส่วนตัว)', 'ไม่ต้องใช้ข้อมูลบริษัท เหมาะกับคนที่อยากใช้เอง')),
+            orgBox, meBox),
           h('section.card', {}, h('h2', { text: 'สรุปยอด' }), total,
-            h('p.small.muted', { text: 'กดสร้างคำสั่งซื้อแล้ว ระบบแสดงบัญชีที่ต้องโอน เครดิตเข้าหลังผู้ดูแลตรวจสลิป ใบกำกับภาษีส่งทางอีเมลแยกต่างหาก' }),
+            h('p.small.muted', { text: 'กดสร้างคำสั่งซื้อแล้ว ระบบแสดงบัญชีที่ต้องโอน เครดิตเข้าหลังผู้ดูแลตรวจสลิป เอกสารการชำระเงินส่งทางอีเมลแยกต่างหาก' }),
             h('p.small.muted', {}, 'การซื้อเครดิตเป็นไปตาม ', h('a', { href: '../refund.html', target: '_blank', rel: 'noopener', text: 'นโยบายคืนเงินและเครดิต' }),
               ' และ ', h('a', { href: '../terms.html', target: '_blank', rel: 'noopener', text: 'ข้อตกลงการใช้งาน' }), ' · เครดิตอายุ 12 เดือน'),
             msg, h('div.row.end', {}, ui.button('ghost', 'ย้อนกลับ', function () { app.go('#credits'); }), go)))
@@ -228,7 +262,7 @@
               field('เลขประจำตัวผู้เสียภาษี', cfg.seller.taxId, cfg.seller.taxId),
               field('ที่อยู่', cfg.seller.address)) : null,
             msg, h('div.row.end', {}, cancel, send))) : null,
-        h('section.card', {}, h('h2', { text: 'ออกใบกำกับภาษีในนาม' }), o.billing ? billingSummary(o.billing) : h('p.muted', { text: '-' }),
+        h('section.card', {}, h('h2', { text: o.billing && o.billing.type === 'personal' ? 'ผู้ซื้อ' : 'ออกใบกำกับภาษีในนาม' }), o.billing ? billingSummary(o.billing) : h('p.muted', { text: '-' }),
           cfg.seller ? h('p.small.muted', { text: 'ผู้ขาย: ' + cfg.seller.name + ' (' + cfg.seller.branch + ') เลขประจำตัวผู้เสียภาษี ' + cfg.seller.taxId + ' · ' + cfg.seller.address }) : null),
         h('div.row', {}, h('a.btn', { href: '#credits', text: 'กลับไปหน้าเครดิต' }))
       ]);

@@ -648,6 +648,12 @@ html { scrollbar-gutter: stable; }
 .radio-pill { display: inline-flex; gap: 8px; align-items: center; padding: 8px 14px; border: 1.5px solid var(--line-strong); border-radius: 10px; cursor: pointer; }
 .radio-pill:has(input:checked) { border-color: var(--blue); background: var(--blue-soft); font-weight: 600; }
 .bill-summary { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; background: var(--paper-2); border-radius: 10px; }
+.who-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.who-card { display: grid; grid-template-columns: 20px 1fr; gap: 2px 10px; padding: 12px 14px; border: 1.5px solid var(--line-strong); border-radius: 10px; cursor: pointer; }
+.who-card input { margin-top: 4px; width: 16px; height: 16px; accent-color: var(--blue); }
+.who-card .small { grid-column: 2; }
+.who-card:has(input:checked) { border-color: var(--blue); background: var(--blue-soft); }
+@media (max-width: 560px) { .who-cards { grid-template-columns: 1fr; } }
 .pay-total { display: flex; flex-direction: column; }
 .pay-line { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line-soft); }
 .pay-line.due { border-bottom: 0; padding-top: 12px; font-size: 18px; }

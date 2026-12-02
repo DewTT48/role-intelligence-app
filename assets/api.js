@@ -108,16 +108,20 @@
   // Company bonuses once per taxpayer id (backend CompanyBonus.js). In demo mode 0000000000019 counts as "already used by another company"
   // (made up on purpose: valid check digit, not a real company).
   var DEMO_TAKEN_TAX_ID = '0000000000019';
+  // Rules since 2026-12-02: business +1, competencies +1 each, feedback +2 at once; tax-invoice details +1 once per taxpayer id.
   function bonusStatus() {
     var has = function (a) { return db.ledger.some(function (r) { return r.action === a; }); };
-    var paid = { company: has('company_profile_bonus'), core: has('core_competency_bonus'), leadership: has('leadership_competency_bonus') };
+    var old = has('company_profile_bonus');
+    var paid = { business: old || has('business_bonus'), taxInfo: old || has('tax_info_bonus'), core: has('core_competency_bonus'), leadership: has('leadership_competency_bonus') };
+    paid.company = paid.business && paid.taxInfo;
     var dup = !!db.billing && db.billing.taxId === DEMO_TAKEN_TAX_ID;
-    return { hasTaxId: !!db.billing, duplicate: dup, paid: paid, left: dup ? 0 : (paid.company ? 0 : 2) + (paid.core ? 0 : 1) + (paid.leadership ? 0 : 1) };
+    return { hasTaxId: !!db.billing, duplicate: dup, paid: paid,
+      left: (paid.business ? 0 : 1) + (paid.taxInfo || dup ? 0 : 1) + (paid.core ? 0 : 1) + (paid.leadership ? 0 : 1) };
   }
   function grantDemo() {
-    var st = bonusStatus(), total = 0;
-    if (!st.hasTaxId || st.duplicate) return 0;
-    [['company_profile_bonus', 2, 'โบนัสกรอกข้อมูลบริษัท', complete()],
+    var st = bonusStatus(), total = 0, old = db.ledger.some(function (r) { return r.action === 'company_profile_bonus'; });
+    [['business_bonus', 1, 'โบนัสกรอกข้อมูลธุรกิจของบริษัท', !old && complete()],
+     ['tax_info_bonus', 1, 'โบนัสข้อมูลออกใบกำกับภาษีของบริษัท', !old && !!db.billing && db.billing.type !== 'person' && !st.duplicate],
      ['core_competency_bonus', 1, 'โบนัสกำหนด Core Competency ของบริษัท', !!(db.org.core || []).length],
      ['leadership_competency_bonus', 1, 'โบนัสกำหนด Leadership Competency ของบริษัท', !!(db.org.leadership || []).length]].forEach(function (x) {
       if (!x[3] || db.ledger.some(function (r) { return r.action === x[0]; })) return;
@@ -380,11 +384,20 @@
     'pay.order': function (p) {
       var s = db.paySet || {};
       if (!s.enabled) throw fail('PAY_OFF', 'ยังไม่เปิดรับชำระเงิน ติดต่อผู้ดูแลระบบ');
-      if (p.billing) db.billing = demoBilling(p.billing);
-      if (!db.billing) throw fail('NEED_BILLING', 'กรอกข้อมูลสำหรับออกใบกำกับภาษีก่อน');
-      var q = demoQuote(p.packId, !!p.wht && s.whtEnabled && db.billing.type === 'company');
+      var buyer;
+      if (p.buyer === 'personal') {
+        var pp = p.personal || {};
+        buyer = { type: 'personal', name: String(pp.name || '').trim(), email: String(pp.email || '').trim() || db.user.email, fullInvoice: !!pp.fullInvoice, address: pp.fullInvoice ? String(pp.address || '').trim() : '' };
+        if (!buyer.name) throw fail('BAD_VALUE', 'ใส่ชื่อผู้ซื้อ');
+        if (buyer.fullInvoice && buyer.address.length < 10) throw fail('BAD_VALUE', 'ใส่ที่อยู่สำหรับใบกำกับภาษีให้ครบ');
+      } else {
+        if (p.billing) { db.billing = demoBilling(p.billing); grantDemo(); }
+        if (!db.billing) throw fail('NEED_BILLING', 'กรอกข้อมูลสำหรับออกใบกำกับภาษีก่อน');
+        buyer = db.billing;
+      }
+      var q = demoQuote(p.packId, false);
       var o = { id: 'pay_' + Date.now(), ref: 'RI' + now().slice(2, 10).replace(/-/g, '') + '-' + Math.floor(1000 + Math.random() * 9000), packId: q.packId, credits: q.credits, bonusCredits: q.bonusCredits,
-        total: q.total, whtThb: q.whtThb, amountDue: q.amountDue, status: 'awaiting_transfer', hasSlip: false, hasWhtCert: false, note: '', created_at: now(), paid_at: '', billing: db.billing, email: db.user.email };
+        total: q.total, whtThb: q.whtThb, amountDue: q.amountDue, status: 'awaiting_transfer', hasSlip: false, hasWhtCert: false, note: '', created_at: now(), paid_at: '', billing: buyer, email: db.user.email };
       db.orders = [o].concat(db.orders || []);
       return o;
     },
@@ -429,8 +442,8 @@
       if (!(p.nps >= 0 && p.nps <= 10) || p.nps === null) throw fail('BAD_VALUE', 'เลือกคะแนน 0–10 ว่าจะแนะนำให้คนอื่นใช้ไหม');
       if (String(p.comment || '').trim().length < 10) throw fail('BAD_VALUE', 'ช่วยเขียนสิ่งที่อยากให้ปรับสักหนึ่งประโยค');
       db.feedback = Object.assign({ at: now() }, p); var bonus = 0;
-      if (bonusStatus().hasTaxId && !bonusStatus().duplicate) { db.ledger.push({ action: 'feedback_bonus', amount: 2, note: 'ขอบคุณที่ตอบแบบสอบถาม', at: now() }); bonus = 2; }
-      return { bonus: bonus, pending: !bonusStatus().hasTaxId, me: me() };
+      if (!db.ledger.some(function (r) { return r.action === 'feedback_bonus'; })) { db.ledger.push({ action: 'feedback_bonus', amount: 2, note: 'ขอบคุณที่ตอบแบบสอบถาม', at: now() }); bonus = 2; }
+      return { bonus: bonus, pending: false, me: me() };
     },
     'feedback.dismiss': function () { db.feedback = { dismissed: true }; return { me: me() }; },
     'admin.feedback': function () {

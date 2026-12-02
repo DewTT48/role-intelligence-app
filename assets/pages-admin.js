@@ -1059,7 +1059,9 @@
           var b = o.billing || {};
           return h('tr', {},
             h('td', {}, h('strong.mono', { text: o.ref }), h('div.small.muted', { text: when(o.created_at) })),
-            h('td', {}, h('div', { text: o.email }), h('div.small.muted', { text: (b.name || '') + (b.taxId ? ' · ' + b.taxId : '') + (b.branch ? ' · ' + b.branch : '') })),
+            h('td', {}, h('div', { text: o.email }), h('div.small.muted', { text: b.type === 'personal'
+              ? 'ซื้อเอง (ส่วนตัว) · ' + (b.name || '') + (b.fullInvoice ? ' · ขอใบกำกับภาษีเต็มรูป · ' + (b.address || '') : '') + (b.email ? ' · ' + b.email : '')
+              : (b.name || '') + (b.taxId ? ' · ' + b.taxId : '') + (b.branch ? ' · ' + b.branch : '') })),
             h('td', {}, h('div', { text: o.credits + (o.bonusCredits ? ' + ' + o.bonusCredits : '') + ' เครดิต' }),
               h('div.small.muted', { text: 'รวม ' + baht(o.total) + (o.whtThb ? ' · หัก ณ ที่จ่าย ' + baht(o.whtThb) : '') })),
             h('td', {}, h('strong', { text: baht(o.amountDue) })),

@@ -227,6 +227,9 @@ html.poster .nav a, html.poster .nav a.on { font-weight: 600; }
 
 /* buying credits */
 html.poster .radio-pill { border: 1px solid #080808; border-radius: var(--radius); }
+html.poster .who-card { border: 1px solid #080808; border-radius: var(--radius); }
+html.poster .who-card input { accent-color: var(--indigo); }
+html.poster .who-card:has(input:checked) { outline: 2px solid var(--indigo); border-color: var(--indigo); background: var(--indigo-soft); }
 html.poster .radio-pill:has(input:checked) { border-color: var(--indigo); background: var(--indigo-soft); color: var(--indigo-ink); }
 html.poster .bill-summary { background: var(--indigo-soft); border-left: 4px solid var(--indigo); border-radius: var(--radius); }
 html.poster .pay-line.due strong, html.poster .pay-amount strong { color: var(--hot-ink); font-family: var(--font-display); font-weight: 400; letter-spacing: .01em; }

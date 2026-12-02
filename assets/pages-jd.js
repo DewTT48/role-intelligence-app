@@ -512,8 +512,7 @@
       function feedbackCard() {
         var fb = app.me.org.feedback || {};
         if (!fb.ask || !v.latest || (v.tier !== 'silver' && v.tier !== 'gold')) return null;
-        var bs = app.me.org.bonus || {};
-        var reward = bs.duplicate ? '' : bs.hasTaxId ? ' · รับ 2 เครดิตฟรี' : ' · รับ 2 เครดิตฟรี (เข้าเมื่อกรอกเลขผู้เสียภาษี)';
+        var reward = ' · รับ 2 เครดิตฟรี';   // at once, no taxpayer id needed (owner 2026-12-02)
         var card = h('section.card.fb-card', { id: 'feedback', 'aria-labelledby': 'fb-h' });
         var st = { rating: 0, nps: null, sections: [], use: 'none' };
         function closed() {
