@@ -133,7 +133,7 @@
     var paidTier = db.versions.some(function (v) { return v.tier === 'silver' || v.tier === 'gold'; });
     return { user: db.user, org: Object.assign({ complete: complete(), bonus: bonusStatus(), billing: db.billing || null, feedback: { ask: paidTier && !db.feedback, done: !!(db.feedback && !db.feedback.dismissed) }, core: [], leadership: [], competencyLimits: { core: demoLimits('core'), leadership: demoLimits('leadership') } }, db.org),
       credits: { balance: balance(), freeBronzeLeft: Math.max(0, FREE - bronzeUsed()), costs: D.costs, packs: D.packs, pricing: D.pricing },
-      onboarding: onboarding(), hasSample: !!db.sample, outputs: true, outputsOrg: true, outputsNew: true, jdImport: true,
+      onboarding: onboarding(), hasSample: !!db.sample, outputs: true, outputsOrg: true, outputsNew: true, jdImport: true, features: { jdExport: true, orgChart: true },
       isFinance: ((db.paySet || {}).financeEmails || []).indexOf(db.user && db.user.email) >= 0 };
   }
   // Demo copy of JdImport.js: whatever is pasted, the reading is a made-up purchasing officer JD.
@@ -589,6 +589,12 @@
       return { enabled: !!db.importOn, perDay: 5, imports: made.length, failed: 0, generated: made.filter(function (x) { return vers(x.id).length; }).length };
     },
     'admin.import.save': function (p) { db.importOn = !!p.enabled; return handlers['admin.import'](); },
+    'admin.features': function () {
+      var on = db.featuresOn || {};
+      return { jdExport: { key: 'jdExport', name: 'ส่งออกรายการ JD', enabled: !!on.jdExport, exports: 0, orgs: 0, formats: {}, topPresets: [] },
+        orgChart: { key: 'orgChart', name: 'ผังองค์กร', enabled: !!on.orgChart, orgsConfirmed: 0, planned: 0 } };
+    },
+    'admin.features.save': function (p) { db.featuresOn = db.featuresOn || {}; db.featuresOn[p.key] = !!p.enabled; return handlers['admin.features'](); },
     'jd.import.quota': function () { return { enabled: true, perDay: 5, left: Math.max(0, 5 - (db.importsToday || 0)), maxChars: 15000 }; },
     'jd.import.read': function (p) {
       if (String(p.text || '').replace(/\s/g, '').length < 40) throw fail('BAD_VALUE', 'ข้อความสั้นเกินไป วาง JD ทั้งฉบับ หรือเลือกไฟล์ Word อีกครั้ง');
@@ -612,6 +618,13 @@
       if (p.answerLang) row.answerLang = p.answerLang;
       row.title = row.answers.position_title || ''; row.department = row.answers.department || ''; row.updated_at = now();
       return view(row);
+    },
+    'org.options': function (p) {
+      var names = [];
+      db.positions.forEach(function (x) { var d = String(x.department || '').trim(); if (d && names.indexOf(d) < 0) names.push(d); });
+      return { departments: names.map(function (n, i) { return { id: 'dep_' + i, name: n }; }),
+        positions: db.positions.filter(function (x) { return x.id !== p.positionId && x.title; }).map(function (x) { return { id: x.id, title: x.title, code: x.code || '', planned: false }; })
+          .concat([{ id: 'pos_planned_md', title: 'กรรมการผู้จัดการ', code: '', planned: true }]) };
     },
     'positions.delete': function (p) { db.positions = db.positions.filter(function (x) { return x.id !== p.id; }); return { deleted: true }; },
     'jd.quote': function (p) {

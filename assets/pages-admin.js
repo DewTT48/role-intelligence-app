@@ -289,10 +289,51 @@
               h('span.row-tight', {}, k.made ? h('a.btn.ghost.small-btn', { href: '#doc/sample:' + k.key, text: 'ดู' }) : null, b));
           }))]);
       }
-      ui.mount(el, [importCard(), h('section.card.stack', {}, h('h2', { text: 'ฟีเจอร์ต่อยอดจาก JD' }),
+      ui.mount(el, [newFeaturesCard(), importCard(), h('section.card.stack', {}, h('h2', { text: 'ฟีเจอร์ต่อยอดจาก JD' }),
         h('p.muted.small', { text: 'ใช้คุมว่าลูกค้าเห็นฟีเจอร์ไหน · ผู้ดูแลระบบใช้ได้ทุกฟีเจอร์เสมอเพื่อลองบนของจริง · เปิดรายงานรวมแล้วระบบเปิดเอกสารต้นทางให้ด้วย' }),
         master, state, h('h3', { text: 'ฟีเจอร์ที่เปิดให้ลูกค้า' }), rows, h('div.row.end', {}, save)), samples]);
     }
+  }
+
+  // ---------------- ส่งออกรายการ JD / ผังองค์กร: switches for new features (Features.adminGet / adminSave); admins can always use them ----------------
+  var NEW_FEATURES = {
+    jdExport: { label: 'เปิดการส่งออกรายการ JD ให้ลูกค้า', on: 'ลูกค้าเห็นปุ่ม "ส่งออกรายการ JD" ในหน้า JD ของฉัน ส่งออกเป็น Excel / CSV ได้',
+      off: 'ปิดอยู่ · ลูกค้าไม่เห็นปุ่มส่งออก (ผู้ดูแลใช้ได้เสมอ)', hint: 'เลือก JD และช่องข้อมูล แล้วดาวน์โหลด Excel (.xlsx) หรือ CSV · ไม่ใช้เครดิต',
+      yes: 'ลูกค้าทุกบริษัทจะเห็นปุ่ม "ส่งออกรายการ JD" และดาวน์โหลดได้ทันที', no: 'ปิดการส่งออกสำหรับลูกค้า (ไฟล์ที่ดาวน์โหลดไปแล้วอยู่ที่เครื่องลูกค้า)',
+      stats: function (d) {
+        var f = d.formats || {};
+        return [[d.exports, 'ส่งออกแล้ว (ครั้ง)'], [d.orgs, 'บริษัทที่ใช้'], [(f.xlsx || 0) + ' / ' + (f.csv || 0), 'Excel / CSV'],
+          [(d.topPresets || []).map(function (x) { return x.preset; }).join(', ') || '-', 'ชุดข้อมูลที่ใช้บ่อย']];
+      } },
+    orgChart: { label: 'เปิดผังองค์กรให้ลูกค้า', on: 'ลูกค้าเห็นเมนู "ผังองค์กร" และ JD Quest มีรายการให้เลือกฝ่ายกับหัวหน้า',
+      off: 'ปิดอยู่ · ลูกค้าไม่เห็นเมนูผังองค์กร และ JD Quest ยังเป็นช่องพิมพ์แบบเดิม (ผู้ดูแลใช้ได้เสมอ)', hint: 'ผังจากตำแหน่งงาน: ฝ่าย หัวหน้า จำนวนคน · ดาวน์โหลดฟรีเมื่อมี JD ระดับ Role Profile ขึ้นไป 1 ฉบับ',
+      yes: 'ลูกค้าทุกบริษัทจะเห็นเมนูผังองค์กร และ JD Quest จะมีรายการให้เลือกฝ่ายกับหัวหน้าทันที', no: 'ปิดผังองค์กรสำหรับลูกค้า (ข้อมูลที่กรอกในผังยังอยู่ เปิดใหม่แล้วเห็นเหมือนเดิม)',
+      stats: function (d) { return [[d.orgsConfirmed, 'บริษัทที่ยืนยันหัวหน้าแล้ว'], [d.planned, 'กล่องตำแหน่งที่ยังไม่มี JD']]; } }
+  };
+  function newFeaturesCard() {
+    var wrap = h('div.stack', {}, h('p.muted', { text: 'กำลังโหลดสวิตช์ส่งออก JD และผังองค์กร…' }));
+    api.call('admin.features', {}).then(draw, function (e) { ui.mount(wrap, ui.note('err', ui.errorText(e))); });
+    function draw(all) { ui.mount(wrap, Object.keys(NEW_FEATURES).map(function (k) { return one(k, all[k]); })); }
+    function one(key, d) {
+      var f = NEW_FEATURES[key], enabled = d.enabled, state = h('div');
+      function paint() { ui.mount(state, h('div.pick-status' + (enabled ? '.ok' : '.bad'), {}, h('span', { text: enabled ? 'เปิดให้ลูกค้าใช้ · ' + f.on : f.off }))); }
+      var sw = h('label.pick-row.master-switch', {}, h('input.switch', { type: 'checkbox', role: 'switch', 'aria-label': f.label,
+        checked: enabled ? 'checked' : null, onchange: function (e) { enabled = e.target.checked; paint(); } }),
+        h('span.pick-main', {}, h('strong', { text: f.label }), h('small', { text: f.hint })));
+      var save = ui.button('primary', 'บันทึก', function () {
+        if (enabled === d.enabled) { ui.toast('ไม่มีอะไรเปลี่ยน'); return; }
+        ui.confirmBox('บันทึกสวิตช์' + d.name, enabled ? f.yes : f.no, 'บันทึก').then(function (yes) {
+          if (!yes) return;
+          ui.busy(save, 'กำลังบันทึก…', function () { return api.call('admin.features.save', { key: key, enabled: enabled }).then(function (r) { ui.toast('บันทึกแล้ว'); draw(r); }); })
+            .catch(function (e) { ui.toast(ui.errorText(e), 'err'); });
+        });
+      });
+      paint();
+      return h('section.card.stack', {}, h('h2', { text: d.name }), sw, state,
+        h('div.import-stats', {}, f.stats(d).map(function (x) { return h('div.stat', {}, h('strong.stat-value', { text: String(x[0]) }), h('span.stat-label', { text: x[1] })); })),
+        h('div.row.end', {}, save));
+    }
+    return wrap;
   }
 
   // ---------------- นำเข้า JD เดิม: the switch for customers (JdImport.adminGet / adminSave); admins can always use it ----------------

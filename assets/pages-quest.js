@@ -49,6 +49,7 @@
       saving: 'กำลังบันทึก…', saved: 'บันทึกแล้ว', saveFailed: 'บันทึกไม่สำเร็จ: ', previewLabel: 'ตัวอย่าง JD ที่กำลังสร้าง',
       meter: function (a, b) { return 'JD ' + a + ' / ' + b + ' หมวด'; },
       livePreview: 'JOB DESCRIPTION · ตัวอย่างสด', titlePh: 'ชื่อตำแหน่ง', deptPh: 'หน่วยงาน', reportsTo: 'รายงานตรงต่อ ',
+      pickDept: 'เลือกฝ่ายที่มีอยู่ หรือพิมพ์ชื่อใหม่ ระบบเพิ่มฝ่ายให้เอง', pickBoss: 'เลือกตำแหน่งในบริษัท หรือพิมพ์เอง', plannedBox: 'ยังไม่มี JD',
       ready: 'พร้อมเขียน', skipped: 'ข้ามไว้ หมวดนี้จะไม่อยู่ในเอกสาร', company: 'เพิ่มข้อมูลบริษัทเพื่อปลดล็อก', needGold: 'ตอบคำถามระดับ Blueprint อย่างน้อย 4 ข้อ',
       unlockBy: function (l) { return 'ตอบ "' + l + '" เพื่อปลดล็อก'; }, needRequired: 'ตอบคำถามที่จำเป็นให้ครบก่อน',
       sketch: 'เส้นประ = หมวดที่ยังรอข้อมูล · ตัวหมึก = หมวดที่เขียนได้แล้ว',
@@ -87,6 +88,7 @@
       saving: 'Saving…', saved: 'Saved', saveFailed: 'Could not save: ', previewLabel: 'Preview of the JD being written',
       meter: function (a, b) { return 'JD ' + a + ' / ' + b + ' sections'; },
       livePreview: 'JOB DESCRIPTION · LIVE PREVIEW', titlePh: 'Job title', deptPh: 'Department', reportsTo: 'Reports to ',
+      pickDept: 'Pick a department or type a new one; it is added for you', pickBoss: 'Pick a position in your company, or type one', plannedBox: 'no JD yet',
       ready: 'Ready to write', skipped: 'Skipped: this section will not be in the document', company: 'Add company information to unlock', needGold: 'Answer at least 4 Blueprint questions',
       unlockBy: function (l) { return 'Answer "' + l + '" to unlock'; }, needRequired: 'Answer the required questions first',
       sketch: 'Dashed = waiting for information · Solid = ready to write',
@@ -243,7 +245,8 @@
       var sent = st.pendingImport;
       st.pendingImport = {};
       api.call('positions.save', { id: st.pos.id || undefined, answers: st.pos.answers, skipped: st.pos.skipped,
-        jdLang: st.pos.jdLang, answerLang: st.pos.answerLang, import: Object.keys(sent).length ? sent : undefined }).then(function (p) {
+        jdLang: st.pos.jdLang, answerLang: st.pos.answerLang, import: Object.keys(sent).length ? sent : undefined,
+        departmentId: pickedId('department'), reportsToId: pickedId('reports_to') }).then(function (p) {
         var isNew = !st.pos.id;
         st.pos.id = p.id;
         st.pos.code = p.code;
@@ -262,6 +265,46 @@
     var save = ui.debounce(saveNow, 700);
 
     function change() { save(); renderPreview(); renderMeter(); }
+
+    // ---------- department and "reports to" pickers (docs/DESIGN-org-structure.md 6; only with the orgChart switch) ----------
+    // The answer stays free text (the prompt reads it as before); a text that is exactly one item of the list also sends its id.
+    var orgOpts = null;
+    function pickers() { return !!(app.me && app.me.features && app.me.features.orgChart); }
+    function pickList(field) {
+      if (!orgOpts) return [];
+      return field === 'department' ? orgOpts.departments.map(function (d) { return { id: d.id, value: d.name, label: '' }; })
+        : orgOpts.positions.map(function (x) { return { id: x.id, value: x.title, label: [x.code, x.planned ? t().plannedBox : ''].filter(Boolean).join(' · ') }; });
+    }
+    function pickedId(field) {
+      var text = String(A()[field] || '').trim();
+      var hits = text ? pickList(field).filter(function (o) { return o.value === text; }) : [];
+      return hits.length === 1 ? hits[0].id : undefined;
+    }
+    function fillLists() {
+      ['department', 'reports_to'].forEach(function (f) {
+        var dl = document.getElementById('dl-' + f);
+        if (!dl) return;
+        var seen = {};
+        ui.mount(dl, pickList(f).filter(function (o) { if (seen[o.value]) return false; seen[o.value] = true; return true; })
+          .map(function (o) { return h('option', { value: o.value, label: o.label || null }); }));
+      });
+    }
+    function loadPickers() {
+      if (orgOpts || !pickers()) return;
+      orgOpts = { departments: [], positions: [] };
+      api.call('org.options', { positionId: st.pos.id || undefined }).then(function (r) { orgOpts = r; fillLists(); }, function () { /* the plain text box still works */ });
+    }
+    function pairField(f) {
+      var input = textField(f[0], f[2], 'q-' + f[0]);
+      if (!pickers() || (f[0] !== 'department' && f[0] !== 'reports_to')) return h('label.field', { for: 'q-' + f[0] }, f[1], input);
+      loadPickers();
+      input.setAttribute('list', 'dl-' + f[0]);
+      input.setAttribute('autocomplete', 'off');
+      var out = h('label.field', { for: 'q-' + f[0] }, f[1], input, h('datalist', { id: 'dl-' + f[0] }),
+        h('small.muted', { text: f[0] === 'department' ? t().pickDept : t().pickBoss }));
+      setTimeout(fillLists, 0);
+      return out;
+    }
 
     // ---------- layout ----------
     var els = {};
@@ -447,7 +490,7 @@
       var ux = QUI[L()][q.id];
       var body;
       if (ux.kind === 'text') body = textField(ux.field, ux.placeholder, 'q-' + q.id);
-      else if (ux.kind === 'pair') body = h('div.stack', {}, ux.fields.map(function (f) { return h('label.field', { for: 'q-' + f[0] }, f[1], textField(f[0], f[2], 'q-' + f[0])); }));
+      else if (ux.kind === 'pair') body = h('div.stack', {}, ux.fields.map(pairField));
       else if (ux.kind === 'people') body = peopleField();
       else if (ux.kind === 'decision') body = chipsField(q, 'decision_making_own_authority', true);
       else body = chipsField(q, ux.field, false, ux.extra);
