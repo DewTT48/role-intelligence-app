@@ -124,6 +124,14 @@
     }
   };
 
+  /** A button whose price is a credit chip (docs/UI-STANDARD.md 1); 0 credits shows a "free" tag. */
+  function priceButton(cls, label, credits, onclick, freeText, unit) {
+    var b = ui.button(cls, label, onclick);
+    b.classList.add('q-pricebtn');
+    b.appendChild(credits ? ui.price(credits, unit) : ui.tag('done', freeText));
+    return b;
+  }
+
   function filled(v) {
     if (Array.isArray(v)) return v.some(function (x) { return String(x || '').trim(); });
     return v !== undefined && v !== null && String(v).trim() !== '';
@@ -322,7 +330,7 @@
         els.review,
         els.meter,
         en() ? null : (onboard.checklist() || competencyNudge()),
-        h('div.quest-grid', {}, h('div.stack', {}, els.langs, els.card, els.generate), els.preview)
+        h('div.s-sec.alt.q-band', {}, h('div.quest-grid', {}, h('div.stack', {}, els.langs, els.card, els.generate), els.preview))
       ]);
       renderLangs(); renderMeter(); renderCard(); renderPreview(); renderGenerate(); renderStatus(); renderReview();
     }
@@ -331,11 +339,11 @@
     function importCta() {
       if (st.pos.id || !app.me.jdImport || en()) return null;
       if (Object.keys(A()).some(function (k) { return filled(A()[k]); })) return null;
-      return h('section.card.imp-cta', {},
-        h('span.imp-cta-big', { text: 'JD' }),
-        h('div', {}, h('h2', {}, 'มี JD เดิมของตำแหน่งนี้อยู่แล้ว?', h('span.free', { text: 'ฟรี' })),
+      return h('section.s-card.quiet.imp-cta', {},
+        h('span.s-ico.soft', {}, ui.icon('jds')),
+        h('div', {}, h('h2', {}, 'มี JD เดิมของตำแหน่งนี้อยู่แล้ว? ', ui.tag('done', 'ฟรี')),
           h('p.muted.small', { text: 'วางข้อความหรืออัปโหลดไฟล์ Word ระบบเติมคำตอบให้ แล้วคุณทบทวนทีละข้อ ได้ตรวจ JD เดิมไปในตัว' })),
-        ui.button('primary', 'นำเข้า JD เดิม', function () { app.go('#import'); }));
+        ui.button('', 'นำเข้า JD เดิม', function () { app.go('#import'); }));
     }
 
     /** Answer language (this screen) and JD language (the document), chosen separately. */
@@ -370,7 +378,11 @@
       if (!missing.length) return null;
       return h('div.note.info.core-nudge', { role: 'status' },
         h('span', { text: 'บริษัทยังไม่ได้กำหนด ' + missing.join(' และ ') + ' Competency · JD จะใช้ชุดที่ระบบคิดให้ไปก่อน' }),
-        ui.button('small-btn', (app.me.org.bonus || {}).duplicate ? 'กำหนดตอนนี้' : 'กำหนดตอนนี้ · +1 เครดิตต่อชุด', function () { app.go('#company/' + (missing[0] === 'Core' ? 'core' : 'leadership')); }));
+        (function () {
+          var btn = ui.button('small-btn', 'กำหนดตอนนี้', function () { app.go('#company/' + (missing[0] === 'Core' ? 'core' : 'leadership')); });
+          if (!(app.me.org.bonus || {}).duplicate) { btn.classList.add('q-pricebtn'); btn.appendChild(h('span.s-price', {}, h('b', { text: '+1' }), 'เครดิต/ชุด')); }
+          return btn;
+        })());
     }
 
     function renderStatus() { if (els.status) els.status.textContent = st.saving; }
@@ -467,7 +479,7 @@
         en() ? null : onboard.tip('quest-milestone', 'สร้างตอนนี้เลยก็ได้ หรือตอบต่อก็ได้ ถ้าสร้างแล้วอยากได้ระดับสูงขึ้น อัปเกรดทีหลังได้ จ่ายเฉพาะส่วนต่าง และหมวดที่สร้างแล้วไม่เปลี่ยน'),
         h('p', { text: t().enough(ready, tierName(tier), left, ui.TIER[nextTier].label, tierName(nextTier)) }),
         h('div.milestone-actions', {},
-          ui.button('primary', t().create + ui.TIER[tier].label + (credits ? ' · ' + credits + t().credits : ' · ' + t().free), function (e) { generate(tier, e.currentTarget); }),
+          priceButton('primary', t().create + ui.TIER[tier].label, credits, function (e) { generate(tier, e.currentTarget); }, t().free, t().credits.trim()),
           ui.button('', t().answerMore(left, ui.TIER[nextTier].label), function () { st.milestone = ''; renderCard(); renderMeter(); }))
       ]);
     }
@@ -481,7 +493,7 @@
           h('h2.ask', { text: t().readyToCreate('Role Blueprint') }),
           h('p', { text: t().fullReady }),
           h('div.milestone-actions', {},
-            ui.button('primary', t().create + 'Role Blueprint · ' + meta.tierCredits.gold + t().credits, function (e) { generate('gold', e.currentTarget); }),
+            priceButton('primary', t().create + 'Role Blueprint', meta.tierCredits.gold, function (e) { generate('gold', e.currentTarget); }, t().free, t().credits.trim()),
             ui.button('ghost', t().goBack, function () { st.idx = qs.length - 1; renderCard(); renderMeter(); }))
         ]);
         return;
@@ -500,9 +512,9 @@
         h('div.qmeta', {},
           ui.tierPill(q.tier),
           h('span', { text: t().qOf(st.idx + 1, qs.length) }),
-          q.required ? h('span.req', { text: t().required }) : null),
+          q.required ? ui.tag('', t().required) : null),
         en() ? null : onboard.tip('quest-how', 'ตอบทีละข้อ: กดเลือกตัวเลือกได้หลายข้อ หรือพิมพ์เองก็ได้ ข้อไหนไม่แน่ใจกด "ข้ามไปก่อน" ระบบบันทึกให้อัตโนมัติ กลับมาแก้ทีหลังได้'),
-        h('h2.ask', { text: ux.ask }),
+        h('div.q-ask', {}, h('span.q-no', { 'aria-hidden': 'true', text: String(st.idx + 1) }), h('h2.ask', { text: ux.ask })),
         reviewNote(q),
         body,
         unlockHint(q),
@@ -631,11 +643,13 @@
         h('div.gen-buttons', {}, ui.TIERS.map(function (tier) {
           var credits = meta.tierCredits[tier];
           var paidCredits = paid ? meta.tierCredits[paid] : 0;
-          var label = tier === 'bronze' ? t().free : (paid && tierRank(paid) >= tierRank(tier) ? t().regenerate : (paid ? '+' + (credits - paidCredits) : credits) + t().credits);
-          return h('button.gen.' + ui.TIER[tier].cls, { type: 'button', disabled: !can, onclick: function (e) { generate(tier, e.currentTarget); } },
-            h('strong', { text: ui.TIER[tier].label }),
-            h('small', { text: tierName(tier) }),
-            h('span', { text: label }));
+          var again = paid && tierRank(paid) >= tierRank(tier);
+          var cost = tier === 'bronze' ? ui.tag('done', t().free) : again ? ui.tag('', t().regenerate)
+            : paid ? h('span.s-price', {}, h('b', { text: '+' + ui.fmtCredits(credits - paidCredits) }), t().credits.trim()) : ui.price(credits, t().credits.trim());
+          return h('button.s-card.band.q-gen', { type: 'button', disabled: !can, onclick: function (e) { generate(tier, e.currentTarget); } },
+            ui.tierPill(tier),
+            h('small.muted', { text: tierName(tier) }),
+            h('span.q-gen-cost', {}, cost));
         }))
       ]);
     }
@@ -657,7 +671,7 @@
           en() ? null : h('p', { text: qt.reason }),
           upgrade ? ui.note('ok', t().upgradeNote(ui.TIER[had].label, ui.TIER[tier].label)) : null,
           rewrite ? ui.note('err', t().rewriteNote) : null,
-          h('p', {}, t().use, h('strong', { text: qt.credits ? qt.credits + t().credits : t().noCredit }), t().left(ui.fmtCredits(app.me.credits.balance))),
+          h('p.q-use', {}, t().use, qt.credits ? ui.price(qt.credits, t().credits.trim()) : ui.tag('done', t().noCredit), t().left(ui.fmtCredits(app.me.credits.balance))),
           h('p.muted.small', { text: t().about1min }));
         if (qt.blocked) { ui.toast(qt.reason, 'err'); return null; }
         return ui.confirmBox(upgrade ? t().upgradeTo(ui.TIER[tier].label) : rewrite ? t().rewriteTitle(ui.TIER[tier].label) : t().create + ui.TIER[tier].label, body,

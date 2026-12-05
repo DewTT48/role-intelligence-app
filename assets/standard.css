@@ -225,3 +225,45 @@ html .s-search { flex: 1 1 260px; max-width: 380px; font-size: 15px; padding: 10
 .s-why-list .s-n.ok { font-size: 15px; }
 .s-baht b.s-text { font-family: 'Chakra Petch', 'Noto Sans Symbols 2', 'IBM Plex Sans', sans-serif; font-weight: 700; font-size: 26px; }
 .s-why-list button, .s-steps button { font-family: inherit; }
+
+/* create JD (quest), 2026-12-06: grey band behind the working area, current question number pink, tier colour only in pills */
+.q-band { margin-top: 18px; }
+html.poster .ask { color: var(--s-ink); }
+.q-ask { display: flex; gap: 12px; align-items: flex-start; }
+.q-ask .ask { margin: 0; }
+.q-no { width: 38px; height: 38px; flex: none; display: grid; place-items: center; background: var(--s-hot); color: var(--s-ink); border: 2px solid var(--s-ink); border-radius: var(--s-r);
+  font-family: Anton, 'Chakra Petch', 'Noto Sans Symbols 2', 'IBM Plex Sans', sans-serif; font-size: 21px; margin-top: 2px; }
+html.poster .lang-opt.on { background: var(--s-ink); border-color: var(--s-ink); color: #fff; }
+/* progress: answered = green, current = pink, skipped = dashed, not yet = grey; the section meter is structure (black) */
+html.poster .meter span { background: var(--s-ink); }
+html.poster .meter-label { color: var(--s-ink); font-weight: 700; }
+html.poster .steps i.done { background: var(--s-green); }
+html.poster .steps i.now { background: var(--s-hot); outline: 1px solid var(--s-ink); }
+html.poster .steps i.skip { background: #fff; outline: 1px dashed #8F918C; outline-offset: -1px; }
+html.poster .steps i.pre, html.poster .steps i.chk { background: var(--s-amber-soft); outline: 1px solid var(--s-amber); outline-offset: -1px; }
+/* level stop: "READY" stamp means done, so green */
+html.poster .stamp { background: var(--s-green); color: #fff; border-color: var(--s-ink); }
+html.poster .stamp-top { border-bottom-color: rgba(255, 255, 255, .6); }
+/* buttons that carry a credit chip */
+.q-pricebtn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; }
+.q-pricebtn .s-price { font-size: 11px; padding: 1px 8px 2px; }
+.q-pricebtn .s-price b { font-size: 18px; }
+.q-use { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+/* create buttons: one card per level */
+.q-gen { flex-direction: row; align-items: center; gap: 12px; padding: 12px 16px; border-top-width: 2px; border-left-width: 6px; }
+.q-gen small { font-size: 14px; flex: 1; }
+.q-gen-cost { margin-left: auto; }
+.q-gen:hover:not([disabled]) { box-shadow: 4px 4px 0 var(--s-ink); transform: translate(-1px, -1px); }
+.q-gen[disabled] { opacity: .45; cursor: default; }
+/* live preview: the label is structure, not a pink highlight; written sections black, waiting sections grey */
+html.poster .preview::before { background: var(--s-ink); color: #fff; border-color: var(--s-ink); }
+html.poster .sec.ready .sec-no { color: var(--s-ink); }
+html.poster .sec.ready .sec-why { color: var(--s-green); }
+html.poster .sec.skipped .sec-why { color: var(--s-muted); }
+/* import offer: a quiet card */
+.imp-cta.s-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 16px; align-items: center; }
+.imp-cta h2 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+@media (max-width: 720px) { .imp-cta.s-card { grid-template-columns: 1fr; } }
+.q-gen .tier { white-space: nowrap; }
+.s-sec .gen-buttons { grid-template-columns: 1fr; gap: 10px; }
+.q-gen { flex-wrap: wrap; } .q-gen small { white-space: nowrap; }
