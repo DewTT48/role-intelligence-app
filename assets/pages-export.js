@@ -64,15 +64,19 @@
     };
     if (!st.fields.length) st.fields = preset.fields.slice();
     var body = h('div.stack');
-    var steps = h('ol.exp-steps');
-    ui.mount(view, [h('a.back-link', { href: '#jds', text: '← JD ของฉัน' }), ui.pageHead('ส่งออกรายการ JD', 'ส่งออกรายการ JD'), steps, body]);
+    var steps = h('div');
+    ui.mount(view, [h('a.back-link', { href: '#jds', text: '← JD ของฉัน' }), ui.pageHead('รายการ JD ทั้งบริษัท', 'ส่งออกรายการ JD'),
+      h('p.s-lead', { text: 'เลือก JD เลือกข้อมูล แล้วดาวน์โหลดเป็น Excel หรือ CSV · ฟรี ไม่ใช้เครดิต' }), steps, h('div', { style: 'margin-top:22px' }, body)]);
     render();
 
     function go(n) { st.step = n; render(); window.scrollTo(0, 0); }
     function render() {
-      ui.mount(steps, ['เลือก JD', 'เลือกข้อมูล', 'ตัวอย่างและดาวน์โหลด'].map(function (t, i) {
-        return h('li' + (st.step === i + 1 ? '.on' : st.step > i + 1 ? '.done' : ''), {}, h('span', { text: String(i + 1) }), t);
-      }));
+      var subs = [st.chosen.length + ' JD', st.fields.length + ' คอลัมน์', st.format === 'csv' ? 'CSV' : 'Excel'];
+      ui.mount(steps, ui.stepBar(['เลือก JD', 'เลือกข้อมูล', 'ตัวอย่างและดาวน์โหลด'].map(function (t, i) {
+        var n = i + 1;
+        return { label: t, sub: st.step === n ? 'กำลังทำ' : subs[i], state: st.step === n ? 'now' : st.step > n ? 'ok' : '',
+          onclick: st.step > n ? function () { go(n); } : null };
+      })));
       ({ 1: stepJds, 2: stepFields, 3: stepPreview })[st.step]();
     }
 
@@ -97,7 +101,7 @@
           if (st.chosen.length > o.max) { st.chosen = st.chosen.slice(0, o.max); ui.toast('ส่งออกได้ครั้งละไม่เกิน ' + o.max + ' JD', 'err'); }
           stepJds();
         } });
-      ui.mount(body, h('section.card.stack', {},
+      ui.mount(body, h('section.s-card.stack', {},
         h('p.muted', { text: 'ใช้ฉบับล่าสุดของแต่ละ JD · ส่งออกได้ครั้งละไม่เกิน ' + o.max + ' JD · ฟรี ไม่ใช้เครดิต' }),
         depts.length > 1 ? h('div.chips', { role: 'group', 'aria-label': 'กรองตามหน่วยงาน' }, [''].concat(depts).map(function (d) {
           return h('button.chip' + (st.dept === d ? '.on' : ''), { type: 'button', 'aria-pressed': String(st.dept === d), text: d || 'ทุกหน่วยงาน', onclick: function () { st.dept = d; stepJds(); } });
@@ -139,10 +143,11 @@
         st.preset = '';
         stepFields();
       }
-      var presets = h('div.exp-presets', { role: 'group', 'aria-label': 'ชุดสำเร็จรูป' }, o.presets.map(function (p) {
-        return h('button.option' + (st.preset === p.id ? '.on' : ''), { type: 'button', 'aria-pressed': String(st.preset === p.id), onclick: function () {
+      var PICON = { register: 'jds', recruit: 'quest', evaluation: 'scale', all: 'layers' };
+      var presets = h('div.s-grid.exp-pick', { role: 'group', 'aria-label': 'ชุดสำเร็จรูป' }, o.presets.map(function (p) {
+        return h('button.s-card.band.s-pick' + (st.preset === p.id ? '.on' : ''), { type: 'button', 'aria-pressed': String(st.preset === p.id), onclick: function () {
           st.preset = p.id; st.fields = p.fields.slice(); stepFields();
-        } }, h('strong', { text: p.name }), h('small', { text: p.desc }));
+        } }, h('div.s-top', {}, h('span.s-ico', {}, ui.icon(PICON[p.id] || 'jds')), h('div', {}, h('h3', { text: p.name }), h('p.muted.small', { text: p.desc }))));
       }));
       var groups = h('div.exp-groups', {}, o.groups.map(function (g) {
         var list = o.fields.filter(function (f) { return f.group === g.id; });
@@ -165,11 +170,11 @@
       var next = ui.button('primary', 'ดูตัวอย่างไฟล์ →', function () { remember(st); st.preview = null; st.sheet = 0; go(3); });
       next.disabled = !st.fields.length;
       ui.mount(body, [
-        h('section.card.stack', {}, h('h2', { text: 'เริ่มจากชุดสำเร็จรูป' }), h('p.muted.small', { text: 'แล้วติ๊กเพิ่มหรือเอาออกได้ · ระบบจำชุดที่เลือกล่าสุดไว้ให้' }), presets),
-        h('div.exp-fields', {},
-          h('section.card.stack', {}, h('h2', { text: 'ข้อมูลที่มี' }), groups),
-          h('section.card.stack.exp-side', {},
-            h('h2', { text: 'คอลัมน์ในไฟล์ (' + st.fields.length + ')' }),
+        ui.section(1, 'เริ่มจากชุดสำเร็จรูป', 'แล้วติ๊กเพิ่มหรือเอาออกได้ · ระบบจำชุดที่เลือกล่าสุดไว้ให้', presets, { right: null }),
+        ui.section(2, 'เลือกข้อมูลและเรียงคอลัมน์', 'ข้อมูลที่ติดป้ายระดับ จะว่างใน JD ที่ยังไม่ถึงระดับนั้น', h('div.exp-fields', {},
+          h('section.s-card.stack', {}, h('h3', { text: 'ข้อมูลที่มี' }), groups),
+          h('section.s-card.stack.exp-side', {},
+            h('h3', { text: 'คอลัมน์ในไฟล์ (' + st.fields.length + ')' }),
             st.fields.length ? order : h('p.muted', { text: 'ยังไม่ได้เลือกข้อมูล' }),
             h('div.stack-tight', {},
               h('span.small.muted', { text: 'หัวคอลัมน์' }),
@@ -180,8 +185,8 @@
               h('span', { text: 'ชีตสมรรถนะและ KPI แยก (หนึ่งแถวต่อหนึ่งรายการ ใช้ทำ pivot ได้)' })),
             h('label.exp-field', {}, h('input', { type: 'checkbox', checked: st.sheets.structure ? 'checked' : null, onchange: function (e) { st.sheets.structure = e.target.checked; } }),
               h('span', { text: 'ชีต "โครงสร้าง" (ใครรายงานต่อใคร จำนวนคน รวมตำแหน่งที่ยังไม่มี JD)' })),
-            h('p.muted.small', { text: 'ชีตแยกมีเฉพาะใน Excel · CSV มีแค่ตารางรายการ JD' }))),
-        h('div.row-between', {}, ui.button('ghost', '← เลือก JD', function () { go(1); }), next)
+            h('p.muted.small', { text: 'ชีตแยกมีเฉพาะใน Excel · CSV มีแค่ตารางรายการ JD' }))), { alt: true }),
+        h('div.row-between', { style: 'margin-top:20px' }, ui.button('ghost', '← เลือก JD', function () { go(1); }), next)
       ]);
     }
 
@@ -189,7 +194,7 @@
     function req() { return { positionIds: st.chosen, fields: st.fields, lang: st.lang, sheets: st.sheets, preset: st.preset }; }
     function stepPreview() {
       if (!st.preview) {
-        ui.mount(body, h('section.card', {}, h('p.muted', { text: 'กำลังเตรียมตัวอย่าง ' + st.chosen.length + ' JD…' })));
+        ui.mount(body, h('section.s-card', {}, h('p.muted', { text: 'กำลังเตรียมตัวอย่าง ' + st.chosen.length + ' JD…' })));
         api.call('jd.export.preview', req()).then(function (r) { st.preview = r; stepPreview(); },
           function (e) { ui.mount(body, [ui.note('err', ui.errorText(e)), h('div.row', {}, ui.button('ghost', '← แก้ข้อมูลที่เลือก', function () { go(2); }))]); });
         return;
@@ -213,13 +218,12 @@
           });
         }).catch(function (e) { ui.toast(ui.errorText(e), 'err'); });
       });
-      var fmt = h('div.exp-presets.two', { role: 'radiogroup', 'aria-label': 'รูปแบบไฟล์' }, [
+      var fmt = h('div.s-grid.g2', { role: 'radiogroup', 'aria-label': 'รูปแบบไฟล์' }, [
         ['xlsx', 'Excel (.xlsx)', 'หลายชีต ตัดบรรทัดในเซลล์ ตรึงหัวตาราง · เปิดใน Excel หรือ Google Sheets'],
         ['csv', 'CSV (UTF-8)', 'ตารางเดียว สำหรับนำเข้า HRIS หรือระบบอื่น · ภาษาไทยไม่เพี้ยน']].map(function (x) {
-        return h('button.option' + (st.format === x[0] ? '.on' : ''), { type: 'button', role: 'radio', 'aria-checked': String(st.format === x[0]), onclick: function () { st.format = x[0]; remember(st); stepPreview(); } },
-          h('strong', { text: x[1] }), h('small', { text: x[2] }));
+        return h('button.s-card.band.s-pick' + (st.format === x[0] ? '.on' : ''), { type: 'button', role: 'radio', 'aria-checked': String(st.format === x[0]), onclick: function () { st.format = x[0]; remember(st); render(); } },
+          h('div.s-top', {}, h('span.s-ico', {}, ui.icon(x[0] === 'csv' ? 'jds' : 'download')), h('div', {}, h('h3', { text: x[1] }), h('p.muted.small', { text: x[2] }))));
       }));
-      var stat = function (n, label) { return h('div.stat', {}, h('strong.stat-value', { text: String(n) }), h('span.stat-label', { text: label })); };
       var MAX_ROWS = 20;
       var cell = function (c) {
         if (c === null) return h('td.exp-locked', { text: st.format === 'csv' ? '' : r.lockedText });
@@ -227,11 +231,11 @@
         return h('td', { text: t.length > 220 ? t.slice(0, 220) + '…' : t });
       };
       ui.mount(body, [
-        h('section.card.stack', {}, fmt,
-          h('div.import-stats.exp-stats', {}, stat(r.jdCount, 'JD'), stat(r.sheets[0].header.length, 'คอลัมน์'), stat(sheets.length, 'ชีต'), stat(r.locked, 'ช่องที่ล็อกตามระดับ JD')),
+        h('section.stack', {}, fmt,
+          ui.stats([{ n: r.jdCount, label: 'JD' }, { n: r.sheets[0].header.length, label: 'คอลัมน์' }, { n: sheets.length, label: 'ชีต' }, { n: r.locked, label: 'ช่องที่ล็อกตามระดับ JD' }]),
           r.locked ? h('p.muted.small', { text: 'ช่องที่ล็อกคือหมวดที่ JD ฉบับนั้นยังไม่ถึงระดับ ' + (st.format === 'csv' ? '(ใน CSV ปล่อยว่าง)' : '(ใน Excel เขียนว่า "' + r.lockedText + '")') + ' อัปเกรด JD แล้วส่งออกใหม่ได้' }) : null,
           h('div.row.end', {}, dl)),
-        h('section.card.stack', {},
+        h('section.s-sec.alt.stack', {},
           h('div.row-between', {}, h('h2', { text: 'ตัวอย่าง: ' + r.fileName + (st.format === 'csv' ? '.csv' : '.xlsx') }),
             sh.rows.length > MAX_ROWS ? h('span.small.muted', { text: 'แสดง ' + MAX_ROWS + ' จาก ' + sh.rows.length + ' แถว' }) : null),
           sheets.length > 1 ? h('div.chips', { role: 'tablist', 'aria-label': 'ชีตในไฟล์' }, sheets.map(function (s, i) {

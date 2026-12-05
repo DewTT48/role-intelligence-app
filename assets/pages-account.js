@@ -77,8 +77,8 @@
   window.pages.company = function (view) {
     var org = app.me.org;
     var name = h('input', { type: 'text', id: 'org-name', value: org.name || '', placeholder: 'เช่น บริษัท ตัวอย่าง จำกัด' });
-    var type = h('input', { type: 'text', id: 'org-type', value: org.business_type || '', placeholder: 'เช่น ค้าปลีกสินค้าอุปโภคบริโภค 25 สาขา' });
-    var goal = h('input', { type: 'text', id: 'org-goal', value: org.main_goal || '', placeholder: 'เช่น ขยายเป็น 40 สาขา และลดสินค้าขาดชั้น' });
+    var type = h('textarea', { id: 'org-type', rows: '2', value: org.business_type || '', placeholder: 'เช่น ค้าปลีกสินค้าอุปโภคบริโภค 25 สาขา ลูกค้าหลักเป็นครอบครัวในต่างจังหวัด' });
+    var goal = h('textarea', { id: 'org-goal', rows: '2', value: org.main_goal || '', placeholder: 'เช่น ขยายเป็น 40 สาขา และลดสินค้าขาดชั้น' });
     var jdLang = h('select', { id: 'org-lang' },
       h('option', { value: 'th', text: 'ภาษาไทย', selected: org.jd_lang !== 'en' }),
       h('option', { value: 'en', text: 'ภาษาอังกฤษ (English)', selected: org.jd_lang === 'en' }));
@@ -106,23 +106,18 @@
         h('span', { text: 'เลขผู้เสียภาษีนี้มีบัญชีในระบบแล้ว คุณใช้งานได้ตามปกติ แต่ไม่ได้รับ +1 เครดิตจากข้อมูลใบกำกับภาษี · ถ้าต้องการใช้งานร่วมกันทั้งองค์กร ' }),
         h('a', { href: '../#org-request', target: '_blank', rel: 'noopener', text: 'ติดต่อเรา' }));
     }
-    function bonusNote() {
-      var paid = B.paid || {}, parts = [];
-      if (!paid.business) parts.push('ตอบครบ 3 ข้อ รับ +1 เครดิตทันที');
-      if (!paid.taxInfo) parts.push('กรอกข้อมูลใบกำกับภาษีครบ รับอีก +1 เครดิต (ไม่บังคับ ถ้าไม่กรอกตอนนี้ ตอนซื้อเครดิตในนามบริษัท ระบบบันทึกข้อมูลมาที่นี่และเพิ่ม +1 ให้อัตโนมัติ)');
-      return parts.length ? ui.note('info', parts.join(' · ')) : null;
-    }
+    function bonusNote() { return null; }   // credits are explained in the box at the top of the page (drawWhy)
     var topNote = h('div', {}, B.duplicate ? dupNote() : bonusNote());
     function compBonus(kind) {
       var b = app.me.org.bonus || {};
       return b.paid && b.paid[kind] ? '' : ' รับ +1 เครดิตทันที';
     }
     var sets = {
-      core: { box: h('section.card.narrow.core-card', { id: 'core' }), no: '2', title: 'Core Competency ของบริษัท',
+      core: { box: h('section.s-card.s-big.core-card', { id: 'core' }), no: '2', title: 'Core Competency ของบริษัท',
         intro: 'พฤติกรรมที่พนักงานทุกคนต้องมี ไม่ว่าจะทำตำแหน่งไหน ระบบใส่ให้ทุก JD ในหมวด Competency',
         empty: 'ยังไม่ได้กำหนด ตอนนี้ JD ใช้ Core กลาง 3 ข้อไปก่อน',
         hint: 'เช่น บริการลูกค้าเป็นเลิศ ซื่อสัตย์ ทำงานเร็ว', example: 'ใส่ใจลูกค้า (Customer Focus)' },
-      leadership: { box: h('section.card.narrow.core-card', { id: 'leadership' }), no: '3', title: 'Leadership Competency ของบริษัท',
+      leadership: { box: h('section.s-card.s-big.core-card', { id: 'leadership' }), no: '3', title: 'Leadership Competency ของบริษัท',
         intro: 'พฤติกรรมที่หัวหน้าทุกคนต้องมี ระบบใส่ให้ JD ของตำแหน่งที่มีลูกน้อง แทนที่ AI คิดใหม่ทุกตำแหน่ง หัวหน้าทุกแผนกจึงใช้มาตรฐานเดียวกัน',
         empty: 'ยังไม่ได้กำหนด ตอนนี้ AI คิด Leadership ให้แต่ละตำแหน่งแยกกัน',
         hint: 'เช่น สอนงานลูกน้อง ตัดสินใจเร็ว เป็นตัวอย่างที่ดี', example: 'พัฒนาทีม (Developing People)' }
@@ -161,22 +156,24 @@
         return saveCompany().then(function (ok) { if (ok) goNext('company'); });
       }).catch(function () { /* shown in msg */ });
     });
-    var companyCard = h('section.card.narrow', { id: 'company-info', oninput: markDirty, onchange: markDirty },
-      h('h2', { text: '1. ข้อมูลบริษัท' }),
-      h('p', { text: 'ข้อมูลนี้ช่วยให้ AI เขียนหมวด "ความเชื่อมโยงกับธุรกิจ" ได้ตรงกับบริษัท ชื่อบริษัทจะไม่ถูกส่งให้ AI' }),
+    var billPart = bill ? h('details.s-card.quiet.s-bill', {},
+      h('summary', {}, h('strong', { text: 'ข้อมูลสำหรับออกใบกำกับภาษี (ไม่บังคับ)' }), h('span.small.muted', { text: ' · +1 เครดิต ครั้งเดียวต่อเลขผู้เสียภาษี' })),
+      h('p.small.muted', { text: 'ใช้ออกใบกำกับภาษีเมื่อซื้อเครดิตในนามบริษัท ไม่ต้องกรอกซ้ำ · ไม่ถูกส่งให้ AI' }), billBox) : null;
+    var companyHead = h('div');
+    var companyCard = h('section.s-card.s-big', { id: 'company-info', oninput: markDirty, onchange: markDirty },
+      companyHead,
       topNote,
-      h('label.field', { for: 'org-name' }, 'ชื่อบริษัท (แสดงบนเอกสาร)', name),
-      h('label.field', { for: 'org-type' }, 'ธุรกิจทำอะไร', type),
-      h('label.field', { for: 'org-goal' }, 'เป้าหมายหลักปีนี้', goal),
-      h('label.field', { for: 'org-lang' }, 'ภาษาเริ่มต้นของ JD ใหม่ (เปลี่ยนได้ทีละตำแหน่งในหน้าสร้าง JD)', jdLang),
-      bill ? h('h3.sub-head', { text: 'ข้อมูลสำหรับออกใบกำกับภาษี (ไม่บังคับ)' }) : null,
-      bill ? h('p.small.muted', { text: 'ใช้ออกใบกำกับภาษีเมื่อซื้อเครดิตในนามบริษัท ไม่ต้องกรอกซ้ำ · +1 เครดิต ให้ 1 ครั้งต่อเลขผู้เสียภาษี' }) : null,
-      billBox,
+      h('div.s-form', {},
+        h('label.field', { for: 'org-name' }, 'ชื่อบริษัท', h('small.muted', { text: 'แสดงบนเอกสาร ไม่ถูกส่งให้ AI' }), name),
+        h('label.field', { for: 'org-lang' }, 'ภาษาเริ่มต้นของ JD ใหม่', h('small.muted', { text: 'เปลี่ยนได้ทีละตำแหน่งในหน้าสร้าง JD' }), jdLang),
+        h('label.field.full', { for: 'org-type' }, 'ธุรกิจทำอะไร', h('small.muted', { text: 'สินค้าหรือบริการ ขนาด ลูกค้าหลัก · ยิ่งละเอียด JD ยิ่งตรง' }), type),
+        h('label.field.full', { for: 'org-goal' }, 'เป้าหมายหลักปีนี้', h('small.muted', { text: 'AI ใช้เชื่อมงานของแต่ละตำแหน่งกับเป้าหมายนี้' }), goal)),
+      billPart,
       msg,
       h('div.row.end', {}, unsaved, save));
 
     // ---------------- 4. start making JDs: what is done, one button to move on ----------------
-    var finish = h('section.card.narrow.finish-card', { id: 'start-jd' });
+    var finish = h('section.s-finish', { id: 'start-jd' });
     function stepDone(k) {
       var o = app.me.org;
       if (k === 'company') return !dirty && !!o.complete;   // the tax-invoice details are optional
@@ -205,8 +202,8 @@
           return saveCompany().then(function (ok) { if (ok) app.go('#quest'); });
         }).catch(function () { /* shown in section 1 */ });
       });
-      ui.mount(finish, [
-        h('h2', { text: '4. เริ่มสร้าง JD' }),
+      ui.mount(finish, [h('div', { style: 'flex:1;min-width:260px' },
+        h('h2', { text: 'เริ่มสร้าง JD' }),
         h('ul.finish-list', {}, STEPS.map(function (s) {
           var done = stepDone(s.k), b = stepBonus(s.k);
           var label = s.k === 'company' && dirty ? s.label + ' (ยังไม่ได้บันทึก)' : s.label;
@@ -219,15 +216,47 @@
         left.length
           ? h('p.small.muted', { text: 'ข้อที่ยังไม่ทำ ข้ามไปก่อนได้ กลับมาทำทีหลังก็' + (credits ? 'ยังได้เครดิต ' + credits + ' เครดิตเหมือนเดิม' : 'ได้') +
               (dirty ? ' · ข้อมูลบริษัทที่กรอกไว้ ระบบจะบันทึกให้ก่อนไปต่อ' : '') })
-          : h('p.small.muted', { text: 'ครบแล้ว JD ทุกฉบับจะใช้ข้อมูลและ Competency ชุดนี้' }),
-        h('div.row.end', {}, go)
+          : h('p.small.muted', { text: 'ครบแล้ว JD ทุกฉบับจะใช้ข้อมูลและ Competency ชุดนี้' })), go
       ]);
+      drawWhy(credits);
     }
-    ui.mount(view, [
+    /** Right side of a card head: "+n เครดิต" still to get, or done. */
+    function reward(k) {
+      var b = stepBonus(k);
+      if (b && !(k === 'company' && stepDone(k))) return h('span.s-price', {}, h('b', { text: '+' + b }), 'เครดิต');
+      if (stepDone(k)) return ui.tag('done', k === 'company' ? '✓ ครบแล้ว' + (b ? ' · ใบกำกับภาษี +' + b + ' เครดิต' : '') : '✓ ' + (app.me.org[k] || []).length + ' ข้อ');
+      return ui.tag('todo', 'ยังไม่ทำ');
+    }
+    // the box at the top: why this page matters and what each card gives
+    var why = h('section.s-card.info.s-why');
+    function drawWhy(credits) {
+      var paid = (app.me.org.bonus || {}).paid || {};
+      var ROWS = [
+        { k: 'company', t: 'ข้อมูลบริษัท', d: 'AI ใช้เขียนหมวด "ความเชื่อมโยงกับธุรกิจ" ของทุก JD ให้ตรงกับธุรกิจและเป้าหมายจริง ไม่ใช่ข้อความกลาง ๆ',
+          c: [paid.business ? null : 'ตอบครบ 3 ข้อ +1 เครดิต', paid.taxInfo || B.duplicate ? null : 'ข้อมูลใบกำกับภาษี +1 เครดิต (ไม่บังคับ หรือได้อัตโนมัติตอนซื้อเครดิตในนามบริษัท)'] },
+        { k: 'core', t: 'Core Competency', d: 'ใส่ให้ทุก JD เหมือนกัน พนักงานทุกตำแหน่งจึงถูกวัดด้วยค่านิยมชุดเดียวกัน', c: [paid.core ? null : 'บันทึก 3–5 ข้อ +1 เครดิต'] },
+        { k: 'leadership', t: 'Leadership Competency', d: 'ใส่ให้ JD ที่มีลูกน้อง หัวหน้าทุกแผนกใช้มาตรฐานเดียวกัน แทนที่ AI คิดใหม่ทุกตำแหน่ง', c: [paid.leadership ? null : 'บันทึก 3–5 ข้อ +1 เครดิต'] }];
+      ui.mount(why, [
+        h('div.s-why-head', {}, h('div', {}, h('h2', { text: 'ทำไมต้องกรอกหน้านี้' }),
+          h('p', { text: 'กรอกครั้งเดียว ทุก JD ของบริษัทใช้ชุดนี้ JD ออกมาตรงกับบริษัทและเป็นมาตรฐานเดียวกันทุกตำแหน่ง · ใช้เวลาราว 5 นาที เปลี่ยนเมื่อไรก็ได้ ฟรี' })),
+          credits ? h('div.s-why-total', {}, h('small', { text: 'ยังรับได้อีก' }), h('span.s-price', {}, h('b', { text: '+' + credits }), 'เครดิต')) : ui.tag('done', '✓ รับเครดิตครบแล้ว')),
+        h('ol.s-why-list', {}, ROWS.map(function (r, i) {
+          var done = stepDone(r.k), c = r.c.filter(Boolean);
+          return h('li', {}, h('button', { type: 'button', onclick: function () { boxOf(r.k).scrollIntoView({ behavior: 'smooth', block: 'start' }); } },
+            h('span.s-n', { text: done ? '✓' : String(i + 1) }),
+            h('span', {}, h('strong', { text: r.t }), h('small', { text: r.d }),
+              c.length ? h('em', { text: c.join(' · ') }) : h('em', { text: 'รับเครดิตแล้ว' }))));
+        })),
+        h('p.s-why-lock', {}, ui.icon('lock'), h('span', { text: 'AI ไม่เห็นชื่อบริษัทและข้อมูลใบกำกับภาษี · ข้ามไปก่อนได้ กลับมากรอกทีหลังก็ยังได้เครดิต' }))]);
+      ui.mount(companyHead, ui.secHead(1, 'ข้อมูลบริษัท', null, reward('company')));
+    }
+    ui.mount(view, h('div.s-page', {},
       ui.pageHead('ใช้กับทุก JD ของบริษัท', 'ข้อมูลบริษัท'),
-      companyCard,
-      sets.core.box, sets.leadership.box, finish
-    ]);
+      why,
+      h('div.s-sec', {}, companyCard),
+      h('div.s-sec.alt', {}, sets.core.box),
+      h('div.s-sec', {}, sets.leadership.box),
+      finish));
     // leaving the page (closing the tab) with section 1 unsaved
     window.onbeforeunload = function (e) { if (dirty && document.body.contains(companyCard)) { e.preventDefault(); e.returnValue = ''; return ''; } };
     drawFinish();
@@ -244,25 +273,28 @@
     }
     function limitText(kind) { var l = lim(kind); return l.min + '–' + l.max + ' ข้อ'; }
 
-    function head(S) { return [h('h2', { text: S.no + '. ' + S.title }), h('p', { text: S.intro })]; }
+    function head(S, right) {
+      var kind = S === sets.core ? 'core' : 'leadership';
+      return [ui.secHead(S.no, S.title.replace(' ของบริษัท', ''), null, [reward(kind)].concat(right || [])), h('p.s-lead', { text: S.intro, style: 'margin:-6px 0 14px' })];
+    }
 
     function drawSet(kind) {
       var S = sets[kind];
       var items = app.me.org[kind] || [];
       if (!items.length) {
         ui.mount(S.box, head(S).concat([
-          ui.note('info', S.empty + ' · กำหนดของบริษัทเอง ' + limitText(kind) + compBonus(kind)),
-          h('div.row', {}, ui.button('ai-go', 'ให้ AI เสนอ', function () { openEditor(kind, [], true); }),
-            ui.button('', 'พิมพ์เอง', function () { openEditor(kind, [], false); }))]));
+          h('div.s-card.dash', {}, h('p', { text: S.empty }), h('p.muted.small', { text: 'กำหนดของบริษัทเอง ' + limitText(kind) + compBonus(kind) }),
+            h('div.row', {}, ui.button('ai-go', 'ให้ AI เสนอ', function () { openEditor(kind, [], true); }),
+              ui.button('', 'พิมพ์เอง', function () { openEditor(kind, [], false); })))]));
         return;
       }
-      ui.mount(S.box, head(S).concat([
-        h('ol.core-list', {}, items.map(function (c) {
-          return h('li', {}, h('strong', { text: c.competency }), h('span.small', { text: c.definition }),
-            c.behavioral_indicators ? h('span.muted.small.pre', { text: c.behavioral_indicators }) : null);
+      ui.mount(S.box, head(S, [ui.button('', 'แก้ไข', function () { openEditor(kind, items, false); }, { icon: 'edit' })]).concat([
+        h('ol.s-comps', {}, items.map(function (c, n) {
+          return h('li.s-comp', {}, h('div.s-top', {}, h('span.s-k', { text: (n < 9 ? '0' : '') + (n + 1) }), h('h4', { text: c.competency })),
+            c.definition ? h('p', { text: c.definition }) : null,
+            c.behavioral_indicators ? h('span.pre', { text: c.behavioral_indicators }) : null);
         })),
-        h('p.muted.small', { text: 'เปลี่ยนเมื่อไรก็ได้ ฟรี · JD ที่สร้างไว้ก่อนจะขึ้นปุ่มให้อัปเดตในหน้า JD (ฟรี)' }),
-        h('div.row', {}, ui.button('', 'เปลี่ยน ' + S.title.replace(' ของบริษัท', ''), function () { openEditor(kind, items, false); }))]));
+        h('p.muted.small', { text: 'เปลี่ยนเมื่อไรก็ได้ ฟรี · JD ที่สร้างไว้ก่อนจะขึ้นปุ่มให้อัปเดตในหน้า JD (ฟรี)', style: 'margin-top:12px' })]));
     }
 
     function openEditor(kind, current, askAi) {
@@ -281,7 +313,7 @@
       var aiBtn = ui.button('ai-go', rows.length ? 'AI เสนอเพิ่ม' : 'ให้ AI เสนอ', function () { suggest(); });
       var saveBtn = ui.button('primary', 'บันทึก', function () { saveSet(); });
       ui.mount(box, [
-        h('h2', { text: S.no + '. ' + S.title }),
+        ui.secHead(S.no, S.title.replace(' ของบริษัท', ''), 'กำลังแก้ไข'),
         h('p', { text: 'กดปุ่มกุญแจ "เก็บข้อนี้" กับข้อที่ใช่ ' + limitText(kind) + ' ข้อที่เก็บแล้ว AI จะไม่แตะ ส่วนข้อที่ไม่ได้เก็บ จะถูกแทนเมื่อกด "AI เสนอเพิ่ม"' }),
         h('label.field', { for: kind + '-hint' }, 'บริษัทให้ความสำคัญกับอะไร (ไม่บังคับ ช่วยให้ AI เสนอได้ตรงขึ้น)', hint),
         h('div.row', {}, aiBtn, ui.button('', 'พิมพ์เอง', function () { rows.push({ c: blank(), locked: true }); draw(); }, { icon: 'plus' })),

@@ -1,8 +1,8 @@
 /* theme-poster.css – the Persone look (persone.dewteerapap.com), so Role Intelligence sits in the same family.
  * Warm off-white page, black sidebar, indigo blocks, hot-pink actions with black text and a hard black offset
  * shadow, Anton for numbers, IBM Plex Sans Thai bold for Thai headings, small 4px corners.
- * Roles: black = structure · pink = the main action and highlights · indigo = information, AI and Role Profile ·
- * green = done/pay. Everything is scoped to html.poster (switch on with ?theme=poster).
+ * Roles (docs/UI-STANDARD.md): black = structure · pink = what to press next · credits = black chip, pink number ·
+ * indigo = AI and information · green = done/pay · selected = black. Shared page parts live in standard.css. Everything is scoped to html.poster (switch on with ?theme=poster).
  */
 html.poster {
   --bg: #F4F6F2; --surface: #FFFFFF; --paper-2: #F4F6F2; --head-bg: #E8EAE6;
@@ -34,9 +34,9 @@ html.poster .wordmark, html.poster .brand-text strong, html.poster .brand-text s
 html.poster .nav a { color: #F7F7F4; border-radius: var(--radius); font-weight: 500; }
 html.poster .nav a:hover { background: #1C1C1C; color: #fff; }
 html.poster .nav a.on { background: var(--hot); color: #080808; font-weight: 700; }
-html.poster .credit-box { background: var(--indigo); border: 0; color: #fff; border-radius: var(--radius); }
-html.poster .credit-box .credit-label { color: #C9CDF5; }
-html.poster .credit-box .muted { color: #E1E3FA; }
+html.poster .credit-box { background: #080808; border: 1px solid #3A3B3F; color: #fff; border-radius: var(--radius); }
+html.poster .credit-box .credit-label { color: #fff; }
+html.poster .credit-box .muted { color: #B9BBB6; }
 html.poster .credit-box a { color: #fff; }
 html.poster .credit-num { font-family: var(--font-display); font-weight: 400; font-size: 52px; line-height: 1; color: var(--hot); }
 html.poster .side-foot, html.poster #who, html.poster .side .link-btn { color: #B9BBB5; }
@@ -76,13 +76,13 @@ html.poster input:focus, html.poster select:focus, html.poster textarea:focus { 
 /* quest */
 html.poster .ask { font-size: 26px; font-weight: 700; color: var(--indigo-ink); line-height: 1.3; }
 html.poster .chip, html.poster .option { border: 1px solid var(--line-strong); background: #fff; }
-html.poster .chip:hover, html.poster .option:hover { background: var(--indigo-soft); }
-html.poster .chip.on, html.poster .option.on { background: var(--indigo); border-color: var(--indigo); color: #fff; border-width: 1px; }
-html.poster .option.on small { color: #D5D8F7; }
+html.poster .chip:hover, html.poster .option:hover { background: var(--head-bg); }
+html.poster .chip.on, html.poster .option.on { background: #080808; border-color: #080808; color: #fff; border-width: 1px; }
+html.poster .option.on small { color: #D4D5D0; }
 html.poster .ai-tag { color: var(--indigo); font-weight: 700; }
 html.poster .chip-wait { border: 1px dashed var(--indigo-line); background: var(--indigo-soft); }
 html.poster .chip-ghosts span { background: #D5D8F7; }
-html.poster .hint { background: var(--green-soft); color: var(--green-ink); border-left: 4px solid var(--green); border-radius: var(--radius); }
+html.poster .hint { background: var(--indigo-soft); color: var(--indigo-ink); border-left: 4px solid var(--indigo); border-radius: var(--radius); }
 html.poster .req { color: var(--hot-ink); }
 html.poster .meter { height: 10px; background: #fff; border: 1px solid #080808; border-radius: 0; }
 html.poster .meter::before, html.poster .meter::after { display: none; }
@@ -108,7 +108,7 @@ html.poster .editing-tag { background: var(--indigo); border-radius: 2px; }
 
 /* notes (Persone's signal colours) */
 html.poster .note, html.poster .tip, html.poster .edit-help { border: 0; border-left: 4px solid var(--indigo); background: var(--indigo-soft); color: var(--indigo-ink); border-radius: var(--radius); }
-html.poster .note.info { border-left-color: var(--hot-ink); background: var(--hot-soft); color: #7E1A4E; }
+html.poster .note.info { border-left-color: var(--indigo); background: var(--indigo-soft); color: var(--indigo-ink); }
 html.poster .note.ok { border-left-color: var(--green); background: var(--green-soft); color: var(--green-ink); }
 html.poster .note.err { border-left-color: var(--red-ink); background: var(--red-soft); color: #9E1F35; }
 html.poster .note.warn { border-left-color: #9A5B00; background: #FFF6E3; color: #6E4100; }
@@ -140,7 +140,8 @@ html.poster .save-bar-in .btn.primary { box-shadow: none; border-color: var(--ho
 html.poster .pos-row { transition: transform .08s, box-shadow .08s; }
 html.poster .pos-row:hover { border-color: #080808; box-shadow: var(--hard); transform: translate(-2px, -2px); }
 html.poster .pos-main:hover strong { color: var(--indigo); }
-html.poster .balance, html.poster .launch, html.poster .welcome-credit { background: var(--indigo); color: #fff; border: 0; border-radius: var(--radius); }
+html.poster .launch { background: var(--indigo); color: #fff; border: 0; border-radius: var(--radius); }
+html.poster .balance, html.poster .welcome-credit { background: #080808; color: #fff; border: 0; border-radius: var(--radius); }
 html.poster .balance strong { font-family: var(--font-display); font-weight: 400; font-size: 44px; color: var(--hot); }
 html.poster .launch .bonus { color: var(--hot); }
 html.poster .pack.rec { border: 2px solid #080808; box-shadow: 6px 6px 0 var(--hot); }
@@ -249,13 +250,14 @@ html.poster .out-card { border-left: 4px solid var(--indigo); }
 
 /* menu (2026-12-01): separator on black, "ใหม่" tag, phone top bar */
 html.poster .nav-sep { background: #2C2C2C; }
-html.poster .new-tag { background: var(--hot); color: #080808; }
-html.poster .nav a.on .new-tag { background: #080808; color: var(--hot); }
+html.poster .new-tag { background: #080808; color: #fff; }
+html.poster .side .new-tag { background: #fff; color: #080808; }
+html.poster .nav a.on .new-tag { background: #080808; color: #fff; }
 @media (max-width: 720px) {
   html.poster .topbar:not([hidden]) { background: #080808; color: #fff; border-bottom: 0; }
   html.poster .brand-mini { color: #fff; }
   html.poster .brand-mini .wm-dot { background: var(--hot); }
-  html.poster .topbar-credit { background: var(--indigo); color: #fff; }
+  html.poster .topbar-credit { background: #080808; color: #fff; border: 1px solid #3A3B3F; }
   html.poster .topbar-credit b { color: var(--hot); }
   html.poster .menu-close { color: #fff; }
 }

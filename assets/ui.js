@@ -60,7 +60,14 @@
     down: ['M12 5v14', 'M6 13l6 6 6-6'],
     logout: ['M14 4h5v16h-5', 'M10 8l-4 4 4 4', 'M6 12h10'],
     finance: ['M3 7h18v10H3z', 'M12 9.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 0 0 0-5z', 'M6 10v4', 'M18 10v4'],
-    globe: ['M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18z', 'M3 12h18', 'M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9', 'M12 3c-2.5 2.6-3.8 5.6-3.8 9s1.3 6.4 3.8 9']
+    globe: ['M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18z', 'M3 12h18', 'M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9', 'M12 3c-2.5 2.6-3.8 5.6-3.8 9s1.3 6.4 3.8 9'],
+    mic: ['M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0z', 'M5 11a7 7 0 0 0 14 0', 'M12 18v3'],
+    star: ['M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z'],
+    route: ['M6 21a2 2 0 1 0 0-4a2 2 0 0 0 0 4z', 'M18 7a2 2 0 1 0 0-4a2 2 0 0 0 0 4z', 'M8 19h8a3 3 0 0 0 0-6H8a3 3 0 0 1 0-6h8'],
+    book: ['M5 5a2 2 0 0 1 2-2h12v15H7a2 2 0 0 0-2 2z', 'M5 20a2 2 0 0 0 2 1h12v-3'],
+    scale: ['M12 4v16', 'M8 20h8', 'M5 7h14', 'M5 7l-3 6a3 3 0 0 0 6 0z', 'M19 7l-3 6a3 3 0 0 0 6 0z'],
+    layers: ['M12 3l9 5-9 5-9-5z', 'M3 13l9 5 9-5'],
+    chart: ['M4 4v16h16', 'M8 16v-5', 'M12 16V8', 'M16 16v-3']
   };
   function icon(name) {
     var NS = 'http://www.w3.org/2000/svg';
@@ -173,9 +180,41 @@
     return wrap;
   }
 
+  // ---------- standard page parts (docs/UI-STANDARD.md, styles in standard.css) ----------
+  /** Numbers strip under the page head. items: [{n, label, kind: 'done'|'credit'|''}] (null items skipped). */
+  function stats(items) {
+    items = items.filter(Boolean);
+    return h('div.s-stats', { style: '--n:' + items.length }, items.map(function (x) {
+      return h('div', {}, h('b' + (x.kind ? '.' + x.kind : ''), { text: String(x.n) }), h('span', { text: x.label }));
+    }));
+  }
+  /** Section heading: number in a white box, title, short grey line, things on the right. */
+  function secHead(no, title, sub, right) {
+    return h('div.s-head', {}, no ? h('span.s-no', { text: String(no), 'aria-hidden': 'true' }) : null,
+      h('h2', { text: title }), sub ? h('span.s-sub', { text: sub }) : null, right ? h('div.s-right', {}, right) : null);
+  }
+  /** A section: secHead + body. opts.alt = grey band (sections alternate white and grey); opts.id. */
+  function section(no, title, sub, body, opts) {
+    opts = opts || {};
+    return h('section.s-sec' + (opts.alt ? '.alt' : ''), { id: opts.id }, secHead(no, title, sub, opts.right), body);
+  }
+  /** Black step bar. steps: [{label, sub, state: 'ok'|'now'|'', onclick?}] */
+  function stepBar(steps) {
+    return h('ol.s-steps', {}, steps.map(function (s, i) {
+      var inner = [h('b', { text: s.state === 'ok' ? '✓' : String(i + 1) }), h('span', {}, h('strong', { text: s.label }), s.sub ? h('small', { text: s.sub }) : null)];
+      return h('li' + (s.state ? '.' + s.state : ''), { 'aria-current': s.state === 'now' ? 'step' : null },
+        s.onclick ? h('button', { type: 'button', onclick: s.onclick }, inner) : inner);
+    }));
+  }
+  /** Credit chip: the only look credits have (price and balance). */
+  function price(n, unit) { return h('span.s-price', {}, h('b', { text: fmtCredits(n) }), unit || 'เครดิต'); }
+  /** Status tag: done, todo, ai, warn, err, new or '' (grey). */
+  function tag(kind, text) { return h('span.s-tag' + (kind ? '.' + kind : ''), { text: text }); }
+
   window.ui = {
     h: h, append: append, clear: clear, mount: mount, pageHead: pageHead, note: note, button: button, busy: busy,
     confirmBox: confirmBox, toast: toast, debounce: debounce, fmtCredits: fmtCredits, TIER: TIER, TIERS: TIERS,
-    tierPill: tierPill, errorText: errorText, icon: icon, setLabel: setLabel, moreMenu: moreMenu
+    tierPill: tierPill, errorText: errorText, icon: icon, setLabel: setLabel, moreMenu: moreMenu,
+    stats: stats, secHead: secHead, section: section, stepBar: stepBar, price: price, tag: tag
   };
 })();

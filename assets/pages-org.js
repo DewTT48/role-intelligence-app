@@ -40,50 +40,68 @@
     ui.mount(view, h('p.muted', { text: 'กำลังโหลด…' }));
     api.call('output.hub', {}).then(render, function (e) { ui.mount(view, ui.note('err', ui.errorText(e))); });
 
+    // a line icon for each tool card
+    var ICON = { interview_kit: 'mic', appraisal: 'star', dev_plan: 'route', comp_dictionary: 'book', job_eval: 'scale', comp_library: 'layers', grade_report: 'chart' };
+
     function render(d) {
       var head = ui.pageHead('เครื่องมือ HR', 'ต่อยอดจาก JD');
       if (!d.kinds.length && !d.org.length) { ui.mount(view, [head, ui.note('info', 'ฟีเจอร์นี้ยังไม่เปิดให้ใช้')]); return; }
       var reportBox = h('div');
-      var steps = h('div.hub-steps', {}, [['1', 'เลือกสิ่งที่อยากได้', 'การ์ดด้านล่าง'], ['2', 'เลือก JD', 'หรือหลายตำแหน่งสำหรับรายงานรวม'], ['3', 'ได้เอกสาร', 'ดูบนเว็บ แก้ได้ ดาวน์โหลด Word']]
-        .map(function (x) { return h('div.hub-step', {}, h('span.hub-no', { text: x[0] }), h('div', {}, h('strong', { text: x[1] }), h('span', { text: x[2] }))); }));
+      var ready = d.positions.filter(function (p) { return TIER_RANK[p.tier] >= 1; }).length;
+      var reports = d.documents.filter(function (x) { return x.scope === 'org'; }).length;
+      var top = [head,
+        h('p.s-lead', { text: 'สร้างเอกสาร HR จาก JD ที่มีอยู่ · JD ต้นทางไม่ถูกแก้ · แก้เอกสารต่อเองได้ฟรี' }),
+        ui.stats([{ n: d.documents.length, label: 'เอกสารที่สร้างแล้ว' }, { n: ready, label: 'JD ระดับ Profile ขึ้นไป' },
+          { n: reports, label: 'รายงานรวมหลายตำแหน่ง' }, app.me.credits ? { n: ui.fmtCredits(app.me.credits.balance), label: 'เครดิตคงเหลือ', kind: 'credit' } : null]),
+        ui.stepBar([{ label: 'เลือกสิ่งที่อยากได้', sub: 'การ์ดด้านล่าง', state: 'now' }, { label: 'เลือก JD', sub: 'หรือหลายตำแหน่งสำหรับรายงานรวม' },
+          { label: 'ได้เอกสาร', sub: 'ดูบนเว็บ แก้ได้ ดาวน์โหลด Word' }])];
 
+      function cardTop(k) {
+        return h('div.s-top', {}, h('span.s-ico', {}, ui.icon(ICON[k.key] || 'jds')),
+          h('div', {}, h('h3', { text: k.name }), WHY[k.key] ? h('p.muted.small', { text: WHY[k.key] }) : null));
+      }
       function toolCard(k) {
-        return h('div.tool', {}, k.isNew ? h('span.new-tag', { text: 'ใหม่' }) : null,
-          h('h3', { text: k.name }),
-          WHY[k.key] ? h('p.tool-why', { text: WHY[k.key] }) : null,
-          h('dl', {}, h('dt', { text: 'ได้' }), h('dd', { text: GETS[k.key] || k.desc }), h('dt', { text: 'สร้างจาก' }), h('dd', { text: 'JD ระดับ ' + TIER_NAME[k.minTier] + (k.minTier === 'gold' ? '' : ' ขึ้นไป') })),
-          h('div.tool-foot', {}, h('span.tool-cost', {}, String(k.credits), h('small', { text: 'เครดิต' })),
-            k.made ? h('span.tool-made', { text: '✓ สร้างแล้ว ' + k.made }) : h('span'),
-            h('span.row-tight', {}, k.hasSample ? h('a.btn.ghost.small-btn', { href: '#doc/sample:' + k.key, text: 'ดูตัวอย่าง' }) : null,
-              ui.button('primary.small-btn', 'สร้าง', function () { pickJd(k, d); }))));
+        return h('div.s-card.band', {}, cardTop(k),
+          h('dl.s-meta', {}, h('dt', { text: 'ได้' }), h('dd', { text: GETS[k.key] || k.desc }), h('dt', { text: 'สร้างจาก' }), h('dd', { text: 'JD ระดับ ' + TIER_NAME[k.minTier] + (k.minTier === 'gold' ? '' : ' ขึ้นไป') })),
+          k.made || k.isNew ? h('div.row-tight', {}, k.isNew ? ui.tag('new', 'ใหม่') : null, k.made ? ui.tag('done', '✓ สร้างแล้ว ' + k.made) : null) : null,
+          h('div.s-foot', {}, ui.price(k.credits), h('span.s-spacer'),
+            k.hasSample ? h('a.btn.ghost.small-btn', { href: '#doc/sample:' + k.key, text: 'ดูตัวอย่าง' }) : null,
+            ui.button('primary.small-btn', 'สร้าง', function () { pickJd(k, d); })));
       }
       function reportCard(k) {
         var groups = {};
         k.sources.forEach(function (s) { var g = s.group || ''; groups[g] = (groups[g] || 0) + 1; });
         var best = Object.keys(groups).reduce(function (m, g) { return Math.max(m, groups[g]); }, 0);
-        var ready = best >= 2;
-        return h('div.tool.report', {}, k.isNew ? h('span.new-tag', { text: 'ใหม่' }) : null,
-          h('h3', { text: k.name }),
-          WHY[k.key] ? h('p.tool-why', { text: WHY[k.key] }) : null,
-          h('dl', {}, h('dt', { text: 'ได้' }), h('dd', { text: GETS[k.key] || k.desc }), h('dt', { text: 'สร้างจาก' }), h('dd', { text: k.fromName + ' 2–' + k.cap + ' ฉบับ' })),
-          ready ? h('span.tool-ready', { text: '✓ พร้อมรวม · คุณมี ' + k.sources.length + ' ฉบับ' })
-            : h('span.tool-need', { text: 'ต้องมี ' + k.fromName + ' อย่างน้อย 2 ฉบับ' + (best !== k.sources.length ? ' (สเกลหรือภาษาเดียวกัน)' : '') + ' · ตอนนี้มี ' + best }),
-          k.reports.length ? h('span.small', {}, 'รายงานที่สร้างแล้ว ', h('a', { href: '#doc/' + k.reports[0].id, text: k.reports.length + ' ฉบับ · เปิดล่าสุด' })) : null,
-          h('div.tool-foot', {}, h('span.tool-cost', {}, String(k.credits), h('small', { text: 'เครดิต' })), h('span'),
-            ui.button((ready ? 'primary' : 'ghost') + '.small-btn', 'เลือกตำแหน่ง', function () {
-              if (!ready) { var src = d.kinds.filter(function (x) { return x.key === k.from; })[0]; if (src) pickJd(src, d); return; }
+        var ok = best >= 2;
+        return h('div.s-card.band', {}, cardTop(k),
+          h('dl.s-meta', {}, h('dt', { text: 'ได้' }), h('dd', { text: GETS[k.key] || k.desc }), h('dt', { text: 'สร้างจาก' }), h('dd', { text: k.fromName + ' 2–' + k.cap + ' ฉบับ' })),
+          h('div.row-tight', {}, k.isNew ? ui.tag('new', 'ใหม่') : null,
+            ok ? ui.tag('done', '✓ พร้อมรวม · คุณมี ' + k.sources.length + ' ฉบับ')
+              : ui.tag('todo', 'ต้องมี ' + k.fromName + ' อย่างน้อย 2 ฉบับ' + (best !== k.sources.length ? ' (สเกลหรือภาษาเดียวกัน)' : '') + ' · ตอนนี้มี ' + best)),
+          h('div.s-foot', {}, ui.price(k.credits), h('span.s-spacer'),
+            k.reports.length ? h('a.small', { href: '#doc/' + k.reports[0].id, text: 'สร้างแล้ว ' + k.reports.length + ' · เปิดล่าสุด' }) : null,
+            ui.button((ok ? 'primary' : 'ghost') + '.small-btn', 'เลือกตำแหน่ง', function () {
+              if (!ok) { var src = d.kinds.filter(function (x) { return x.key === k.from; })[0]; if (src) pickJd(src, d); return; }
               ui.mount(reportBox, kindCard(k)); reportBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
             })));
       }
+      function setCard(href, ico, title, now) {
+        return h('a.s-card.quiet', { href: href }, h('div.s-top', {}, h('span.s-ico.soft', {}, ui.icon(ico)),
+          h('div', {}, h('h3', { text: title }), h('p.muted.small', { text: now }))), h('span.small', { text: 'เปลี่ยน →' }));
+      }
       var settings = [];
-      if (d.methods.comp_scale) settings.push(h('a.hub-set', { href: '#org/scale' }, h('strong', { text: 'สเกล Competency' }), h('span', { text: 'ตอนนี้: ' + d.methods.comp_scale.label + (d.methods.comp_scale.own ? ' รุ่น ' + d.methods.comp_scale.version : '') + ' · ใช้กับ Dictionary' }), h('span.hub-set-go', { text: 'เปลี่ยน →' })));
-      if (d.methods.job_weights) settings.push(h('a.hub-set', { href: '#org/weights' }, h('strong', { text: 'น้ำหนักประเมินค่างาน' }), h('span', { text: 'ตอนนี้: ' + d.methods.job_weights.label + (d.methods.job_weights.own ? ' รุ่น ' + d.methods.job_weights.version : '') + ' · ใช้กับประเมินค่างาน' }), h('span.hub-set-go', { text: 'เปลี่ยน →' })));
+      if (d.methods.comp_scale) settings.push(setCard('#org/scale', 'scale', 'สเกล Competency', 'ตอนนี้: ' + d.methods.comp_scale.label + (d.methods.comp_scale.own ? ' รุ่น ' + d.methods.comp_scale.version : '') + ' · ใช้กับ Dictionary'));
+      if (d.methods.job_weights) settings.push(setCard('#org/weights', 'ai-settings', 'น้ำหนักประเมินค่างาน', 'ตอนนี้: ' + d.methods.job_weights.label + (d.methods.job_weights.own ? ' รุ่น ' + d.methods.job_weights.version : '') + ' · ใช้กับประเมินค่างาน'));
 
-      ui.mount(view, [head, h('p.muted', { text: 'สร้างเอกสาร HR จาก JD ที่มีอยู่ · JD ต้นทางไม่ถูกแก้ · แก้เอกสารต่อเองได้ฟรี' }), steps,
-        d.kinds.length ? h('section.hub-group', {}, h('div.hub-group-head', {}, h('h2', { text: 'สร้างจาก JD ฉบับเดียว' }), h('span.muted.small', { text: 'เอกสารของตำแหน่งนั้น' })), h('div.tools.n' + d.kinds.length, {}, d.kinds.map(toolCard))) : null,
-        d.org.length ? h('section.hub-group', {}, h('div.hub-group-head', {}, h('h2', { text: 'รวมหลายตำแหน่ง' }), h('span.muted.small', { text: 'ภาพรวมของทั้งบริษัท · 2–20 ตำแหน่ง' })), h('div.tools.reports', {}, d.org.map(reportCard)), reportBox) : null,
-        settings.length ? h('section.hub-group', {}, h('div.hub-group-head', {}, h('h2', { text: 'ตั้งค่าของบริษัท' }), h('span.muted.small', { text: 'ไม่บังคับ · ใช้ค่ามาตรฐานได้เลย' })), h('div.hub-sets', {}, settings)) : null,
-        docsSection(d.documents)]);
+      // sections alternate white and grey (docs/UI-STANDARD.md)
+      var parts = [], no = 0;
+      function add(title, sub, body) { no++; parts.push(ui.section(no, title, sub, body, { alt: no % 2 === 0 })); }
+      if (d.kinds.length) add('สร้างจาก JD ฉบับเดียว', 'เอกสารของตำแหน่งนั้น', h('div.s-grid.g3', {}, d.kinds.map(toolCard)));
+      if (d.org.length) add('รวมหลายตำแหน่ง', 'ภาพรวมของทั้งบริษัท · 2–20 ตำแหน่ง', [h('div.s-grid.g2', {}, d.org.map(reportCard)), reportBox]);
+      if (settings.length) add('ตั้งค่าของบริษัท', 'ไม่บังคับ · ใช้ค่ามาตรฐานได้เลย', h('div.s-grid.g2', {}, settings));
+      var docs = docsSection(d.documents);
+      add('เอกสารที่สร้างแล้ว', d.documents.length + ' ฉบับ', docs);
+      ui.mount(view, top.concat(parts));
     }
 
     /** All documents made, newest first, filtered by kind. */
@@ -105,8 +123,7 @@
           })))) : h('p.muted', { text: 'ยังไม่มีเอกสาร · เริ่มจากการ์ดด้านบน' }));
       }
       draw();
-      return h('section.hub-group', {}, h('div.hub-group-head', {}, h('h2', { text: 'เอกสารที่สร้างแล้ว' }), h('span.muted.small', { text: docs.length + ' ฉบับ' })),
-        docs.length ? chips : null, body);
+      return h('div', {}, docs.length ? chips : null, body);
     }
 
     /** Pick the JD for a tool: every position, those at a lower tier faded with a link to upgrade. */
@@ -177,7 +194,7 @@
         });
       }
       draw();
-      return h('section.card.stack', {},
+      return h('section.s-card.lift.stack', { style: 'margin-top:16px' },
         h('div', {}, h('h2', { text: k.name }), h('p.muted.small', { text: k.desc })),
         k.reports.length ? h('div', {}, h('h3', { text: 'รายงานที่สร้างแล้ว' }), h('ul.plain-list', {}, k.reports.map(function (x) {
           return h('li', {}, h('a', { href: '#doc/' + x.id, text: x.title + ' · Rev. ' + x.version }), h('span.small.muted', { text: ' · ' + when(x.updated_at) }));
