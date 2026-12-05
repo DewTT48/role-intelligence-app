@@ -330,7 +330,10 @@
 
   window.pages.jds = function (view) {
     var box = h('div.stack', {}, h('p.muted', { text: 'กำลังโหลด…' }));
-    ui.mount(view, [ui.pageHead('ตำแหน่งทั้งหมดของบริษัท', 'JD ของฉัน', ui.button('primary', 'สร้าง JD ใหม่', function () { app.go('#quest'); }, { icon: 'plus' })), onboard.checklist(), box]);
+    var head = h('span.row-tight', {},
+      (app.me.features || {}).jdExport ? ui.button('ghost', 'ส่งออกรายการ JD', function () { app.go('#export'); }) : null,   // docs/DESIGN-org-structure.md 8 (switch jd_export)
+      ui.button('primary', 'สร้าง JD ใหม่', function () { app.go('#quest'); }, { icon: 'plus' }));
+    ui.mount(view, [ui.pageHead('ตำแหน่งทั้งหมดของบริษัท', 'JD ของฉัน', head), onboard.checklist(), box]);
     api.call('positions.list').then(function (rows) {
       if (!rows.length) {
         ui.mount(box, h('section.card.empty', {}, h('h2', { text: 'ยังไม่มี JD' }),

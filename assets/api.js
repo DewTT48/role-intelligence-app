@@ -133,9 +133,15 @@
     var paidTier = db.versions.some(function (v) { return v.tier === 'silver' || v.tier === 'gold'; });
     return { user: db.user, org: Object.assign({ complete: complete(), bonus: bonusStatus(), billing: db.billing || null, feedback: { ask: paidTier && !db.feedback, done: !!(db.feedback && !db.feedback.dismissed) }, core: [], leadership: [], competencyLimits: { core: demoLimits('core'), leadership: demoLimits('leadership') } }, db.org),
       credits: { balance: balance(), freeBronzeLeft: Math.max(0, FREE - bronzeUsed()), costs: D.costs, packs: D.packs, pricing: D.pricing },
-      onboarding: onboarding(), hasSample: !!db.sample, outputs: true, outputsOrg: true, outputsNew: true, jdImport: true, features: { jdExport: true, orgChart: true },
+      onboarding: onboarding(), hasSample: !!db.sample, outputs: true, outputsOrg: true, outputsNew: true, jdImport: true, features: { jdExport: !!(db.featuresOn || {}).jdExport, orgChart: !!(db.featuresOn || {}).orgChart },
       isFinance: ((db.paySet || {}).financeEmails || []).indexOf(db.user && db.user.email) >= 0 };
   }
+  // [key, Thai header, English header, group, tier, JD section key] for the demo export
+  var DEMO_EXPORT = [['code', 'รหัส JD', 'JD Code', 'id', 'bronze'], ['title', 'ชื่อตำแหน่ง', 'Job Title', 'id', 'bronze'], ['department', 'หน่วยงาน', 'Department', 'id', 'bronze'],
+    ['reports_to', 'รายงานต่อ', 'Reports To', 'id', 'bronze'], ['tier', 'ระดับ JD', 'JD Tier', 'id', 'bronze'],
+    ['purpose', 'วัตถุประสงค์ของตำแหน่ง', 'Job Purpose', 'core', 'bronze', 'job_purpose'], ['responsibilities', 'หน้าที่หลัก', 'Key Responsibilities', 'core', 'bronze', 'key_responsibilities'],
+    ['kpi', 'ตัวชี้วัดความสำเร็จ (KPI)', 'Key Performance Indicators', 'profile', 'silver', 'key_indicators'], ['qualifications', 'คุณสมบัติที่จำเป็น', 'Qualifications', 'profile', 'silver', 'qualifications'],
+    ['scope', 'ขอบเขตความรับผิดชอบ', 'Scope of Responsibility', 'blueprint', 'gold', 'scope_of_responsibility'], ['decision', 'อำนาจการตัดสินใจ', 'Decision-Making Authority', 'blueprint', 'gold', 'decision_making_authority']];
   // Demo copy of JdImport.js: whatever is pasted, the reading is a made-up purchasing officer JD.
   var DEMO_IMPORT = {
     answers: { position_title: 'เจ้าหน้าที่จัดซื้อ', department: 'ฝ่ายจัดซื้อ', reports_to: 'ผู้จัดการฝ่ายจัดซื้อ', people_management_type: 'NONE',
@@ -619,6 +625,45 @@
       row.title = row.answers.position_title || ''; row.department = row.answers.department || ''; row.updated_at = now();
       return view(row);
     },
+    // Demo copy of JdExport.js (fewer fields; same shapes)
+    'jd.export.options': function () {
+      return { max: 300, jds: db.positions.filter(function (x) { return vers(x.id).length; }).map(function (x) {
+        var v = vers(x.id).slice(-1)[0];
+        return { id: x.id, code: x.code || '', title: x.title, department: x.department || '', tier: v.tier, version: v.version, updated: String(v.created_at).slice(0, 10) };
+      }), groups: [{ id: 'id', name: 'ข้อมูลประจำตำแหน่ง' }, { id: 'core', name: 'เนื้อหาหลัก' }, { id: 'profile', name: 'ผลงานและคุณสมบัติ' }, { id: 'blueprint', name: 'ขอบเขตและการประเมินค่างาน' }],
+      fields: DEMO_EXPORT.map(function (f) { return { key: f[0], label: f[1], label_en: f[2], group: f[3], tier: f[4] }; }),
+      presets: [{ id: 'register', name: 'ทะเบียนตำแหน่ง', desc: 'รหัส ชื่อ หน่วยงาน รายงานต่อ', fields: ['code', 'title', 'department', 'reports_to', 'tier'] },
+        { id: 'recruit', name: 'สำหรับสรรหา', desc: 'วัตถุประสงค์ หน้าที่ คุณสมบัติ', fields: ['code', 'title', 'department', 'purpose', 'responsibilities', 'qualifications'] },
+        { id: 'evaluation', name: 'ประเมินค่างาน / โครงสร้างเงินเดือน', desc: 'ขอบเขต อำนาจตัดสินใจ', fields: ['code', 'title', 'scope', 'decision'] },
+        { id: 'all', name: 'ทั้งหมด', desc: 'ทุกข้อมูลที่มี', fields: DEMO_EXPORT.map(function (f) { return f[0]; }) }] };
+    },
+    'jd.export.preview': function (p) {
+      var F = {}; DEMO_EXPORT.forEach(function (f) { F[f[0]] = f; });
+      var rank = { bronze: 0, silver: 1, gold: 2 }, en = p.lang === 'en';
+      var text = function (v) {
+        if (Array.isArray(v)) return v.map(function (x) { return '• ' + (typeof x === 'string' ? x : Object.keys(x).map(function (k) { return x[k]; }).filter(Boolean)[0] || ''); }).join('\n');
+        if (v && typeof v === 'object') return Object.keys(v).map(function (k) { return k + ': ' + [].concat(v[k]).join(', '); }).join('\n');
+        return v ? String(v) : '';
+      };
+      var rows = p.positionIds.map(function (id) { var x = pos(id); return { p: x, v: vers(id).slice(-1)[0] }; });
+      var main = { name: en ? 'JD List' : 'รายการ JD', header: p.fields.map(function (k) { return F[k][en ? 2 : 1]; }), rows: rows.map(function (r) {
+        return p.fields.map(function (k) {
+          var f = F[k];
+          if (rank[r.v.tier] < rank[f[4]]) return null;
+          if (f[5]) return text((r.v.jd.sections || {})[f[5]]);
+          return { code: r.p.code || '', title: r.p.title, department: r.p.department || '', reports_to: (r.p.answers || {}).reports_to || '', tier: { bronze: 'Role Brief', silver: 'Role Profile', gold: 'Role Blueprint' }[r.v.tier] }[k];
+        });
+      }) };
+      var sheets = [main];
+      if (p.sheets && p.sheets.kpi) sheets.push({ name: 'KPI', header: ['รหัส JD', 'ตำแหน่ง', 'ตัวชี้วัด', 'เป้าหมาย'], rows: [].concat.apply([], rows.filter(function (r) { return rank[r.v.tier] >= 1; }).map(function (r) {
+        return ((r.v.jd.sections || {}).key_indicators || []).map(function (k) { return [r.p.code || '', r.p.title, k.indicator || '', k.suggested_target || '']; }); })) });
+      if (p.sheets && p.sheets.structure) sheets.push({ name: 'โครงสร้าง', header: ['รหัส JD', 'ตำแหน่ง', 'หน่วยงาน', 'รายงานต่อ', 'สถานะ'], rows: rows.map(function (r) { return [r.p.code || '', r.p.title, r.p.department || '', (r.p.answers || {}).reports_to || '', 'มี JD']; })
+        .concat([['', 'กรรมการผู้จัดการ', '', '', 'ยังไม่มี JD']]) });
+      return { sheets: sheets, locked: main.rows.reduce(function (n, r) { return n + r.filter(function (c) { return c === null; }).length; }, 0), lockedText: en ? 'Upgrade to view' : 'อัปเกรดเพื่อดู',
+        fileName: 'รายการ-JD_' + new Date().toISOString().slice(0, 10), jdCount: rows.length };
+    },
+    'jd.export.xlsx': function () { throw fail('DEMO', 'โหมดตัวอย่างสร้างไฟล์ Excel ไม่ได้ ลองเลือก CSV หรือเข้าสู่ระบบจริง'); },
+    'jd.export.log': function () { return { logged: true }; },
     'org.options': function (p) {
       var names = [];
       db.positions.forEach(function (x) { var d = String(x.department || '').trim(); if (d && names.indexOf(d) < 0) names.push(d); });
