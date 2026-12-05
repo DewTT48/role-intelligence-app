@@ -334,7 +334,8 @@
       (app.me.features || {}).jdExport ? ui.button('ghost', 'ส่งออกรายการ JD', function () { app.go('#export'); }, { icon: 'download' }) : null,   // docs/DESIGN-org-structure.md 8 (switch jd_export)
       ui.button('primary', 'สร้าง JD ใหม่', function () { app.go('#quest'); }, { icon: 'plus' }));
     ui.mount(view, [ui.pageHead('ตำแหน่งทั้งหมดของบริษัท', 'JD ของฉัน', head), onboard.checklist(), box]);
-    api.call('positions.list').then(function (rows) {
+    var st = { q: '', dept: '' };   // kept when fresh data replaces the copy from the last visit
+    api.cached('positions.list', {}, function (rows) {
       if (!rows.length) {
         ui.mount(box, h('section.s-card.dash.s-empty', {}, h('span.s-ico.ai', {}, ui.icon('jds')), h('h2', { text: 'ยังไม่มี JD' }),
           h('p.muted', { text: 'เริ่มจากชื่อตำแหน่ง ตอบ 5 ข้อ ก็ได้ JD ร่างฟรี' }),
@@ -347,9 +348,9 @@
       var count = function (t) { return made.filter(function (p) { return p.latestTier === t; }).length; };
       var depts = [];
       rows.forEach(function (p) { if (p.department && depts.indexOf(p.department) < 0) depts.push(p.department); });
-      var st = { q: '', dept: '' };
+      if (st.dept && depts.indexOf(st.dept) < 0) st.dept = '';
       var lists = h('div');
-      var search = h('input.s-search', { type: 'search', placeholder: 'ค้นหาชื่อตำแหน่งหรือรหัส', 'aria-label': 'ค้นหา JD', oninput: function () { st.q = search.value.trim().toLowerCase(); draw(); } });
+      var search = h('input.s-search', { type: 'search', placeholder: 'ค้นหาชื่อตำแหน่งหรือรหัส', 'aria-label': 'ค้นหา JD', value: st.raw || '', oninput: function () { st.raw = search.value; st.q = search.value.trim().toLowerCase(); draw(); } });
       var chips = h('div.chips', { role: 'group', 'aria-label': 'กรองตามหน่วยงาน' });
       function drawChips() {
         ui.mount(chips, depts.length > 1 ? [''].concat(depts).map(function (d) {
@@ -386,7 +387,8 @@
           { n: count('gold'), label: 'Role Blueprint' }, { n: open.length, label: 'กำลังตอบคำถาม' }]),
         rows.length > 5 || depts.length > 1 ? h('div.s-filter', {}, search, chips) : null,
         lists]);
-    }, function (e) { ui.mount(box, ui.note('err', ui.errorText(e))); });
+      if (st.raw && document.activeElement === document.body) search.focus();
+    }, box).catch(function (e) { ui.mount(box, ui.note('err', ui.errorText(e))); });
   };
 
   window.pages.jd = function (view, arg) {

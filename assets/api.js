@@ -1207,9 +1207,48 @@
     });
   }
 
+  function call(action, payload) { return demo ? local(action, payload) : remote(action, payload); }
+
+  /**
+   * For list pages that load slowly on Apps Script (3-6 s): onData(copy) runs at once with the copy kept from the last visit
+   * in this browser tab (sessionStorage, this sign-in only), then onData(fresh) when the answer arrives, only if it changed.
+   * el (optional) gets the class s-refresh while the copy is shown. Rejects only when there was no copy to show.
+   */
+  var PAGE_KEY = 'ri.page.';
+  function signInKey() {
+    var t = getToken(), h = 5381;
+    for (var i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0;
+    return (demo ? 'demo.' : '') + h.toString(36);
+  }
+  function cached(action, payload, onData, el) {
+    var key = PAGE_KEY + signInKey() + '.' + action + JSON.stringify(payload || {});
+    var oldText = null, hash = location.hash;
+    try { oldText = sessionStorage.getItem(key); } catch (e) { oldText = null; }
+    if (oldText) {
+      try { onData(JSON.parse(oldText), true); if (el) el.classList.add('s-refresh'); } catch (e) { oldText = null; }
+    }
+    return call(action, payload).then(function (d) {
+      var text = JSON.stringify(d);
+      try { sessionStorage.setItem(key, text); } catch (e) { /* storage full or off: fine */ }
+      if (el) el.classList.remove('s-refresh');
+      if (text !== oldText && location.hash === hash) onData(d, false);   // the user may have gone to another page meanwhile
+      return d;
+    }, function (e) {
+      if (el) el.classList.remove('s-refresh');
+      if (!oldText) throw e;
+      if (window.ui) ui.toast('อัปเดตข้อมูลล่าสุดไม่สำเร็จ: ' + (e.message || ''), 'err');
+    });
+  }
+  /** Sign-out: forget the copies (they belong to that sign-in). */
+  function forgetPages() {
+    try { Object.keys(sessionStorage).forEach(function (k) { if (k.indexOf(PAGE_KEY) === 0) sessionStorage.removeItem(k); }); } catch (e) { /* ignore */ }
+  }
+
   window.api = {
     demo: demo,
-    call: function (action, payload) { return demo ? local(action, payload) : remote(action, payload); },
+    call: call,
+    cached: cached,
+    forgetPages: forgetPages,
     setToken: setToken,
     hasToken: function () { return !!getToken(); }
   };

@@ -38,10 +38,9 @@
     if (arg === 'scale') { scalePage(view); return; }
     if (arg === 'weights') { weightsPage(view); return; }
     ui.mount(view, h('p.muted', { text: 'กำลังโหลด…' }));
-    api.call('output.hub', {}).then(render, function (e) { ui.mount(view, ui.note('err', ui.errorText(e))); });
-
-    // a line icon for each tool card
+    // a line icon for each tool card (set before api.cached: it may draw the copy from the last visit at once)
     var ICON = { interview_kit: 'mic', appraisal: 'star', dev_plan: 'route', comp_dictionary: 'book', job_eval: 'scale', comp_library: 'layers', grade_report: 'chart' };
+    api.cached('output.hub', {}, render, view).catch(function (e) { ui.mount(view, ui.note('err', ui.errorText(e))); });
 
     function render(d) {
       var head = ui.pageHead('เครื่องมือ HR', 'ต่อยอดจาก JD');

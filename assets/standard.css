@@ -267,3 +267,7 @@ html.poster .sec.skipped .sec-why { color: var(--s-muted); }
 .q-gen .tier { white-space: nowrap; }
 .s-sec .gen-buttons { grid-template-columns: 1fr; gap: 10px; }
 .q-gen { flex-wrap: wrap; } .q-gen small { white-space: nowrap; }
+
+/* list pages show the copy from the last visit at once while fresh data loads (api.cached): a small line, no dimming, still clickable */
+.s-refresh { position: relative; }
+.s-refresh::before { content: 'กำลังอัปเดตข้อมูลล่าสุด…'; position: absolute; right: 0; top: -22px; font-size: 12px; color: var(--s-muted); }
