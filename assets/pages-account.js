@@ -243,7 +243,7 @@
         h('ol.s-why-list', {}, ROWS.map(function (r, i) {
           var done = stepDone(r.k), c = r.c.filter(Boolean);
           return h('li', {}, h('button', { type: 'button', onclick: function () { boxOf(r.k).scrollIntoView({ behavior: 'smooth', block: 'start' }); } },
-            h('span.s-n', { text: done ? '✓' : String(i + 1) }),
+            h('span.s-n' + (done ? '.ok' : ''), { text: done ? '✓' : String(i + 1) }),
             h('span', {}, h('strong', { text: r.t }), h('small', { text: r.d }),
               c.length ? h('em', { text: c.join(' · ') }) : h('em', { text: 'รับเครดิตแล้ว' }))));
         })),
@@ -449,11 +449,12 @@
       var bonusOf = {};
       (cfg.packs || []).forEach(function (q) { bonusOf[q.packId] = Number(q.bonusCredits) || 0; });
       Object.keys(bonusSlots).forEach(function (id) {
-        ui.mount(bonusSlots[id], bonusOf[id] ? h('span.bonus', { text: '+ แถม ' + bonusOf[id] + ' เครดิต ช่วงเปิดตัว' }) : null);
+        ui.mount(bonusSlots[id], bonusOf[id] ? ui.tag('done', '+ แถม ' + bonusOf[id] + ' เครดิต ช่วงเปิดตัว') : null);
       });
       var anyBonus = Object.keys(bonusOf).some(function (id) { return bonusOf[id]; });
-      ui.mount(launchBox, anyBonus && pr.launchBonusPct ? h('div.launch', {}, h('strong', { text: 'โปรเปิดตัว แถมเครดิต +' + pr.launchBonusPct + '% สำหรับการซื้อครั้งแรก' }),
-        h('span', { text: 'สำหรับลูกค้า ' + pr.launchBonusCustomers + ' รายแรก เช่น ซื้อ Team 30 เครดิต ได้ ' + Math.round(30 * (1 + pr.launchBonusPct / 100)) + ' เครดิต' })) : null);
+      ui.mount(launchBox, anyBonus && pr.launchBonusPct ? h('div.s-card.info.s-launch', {}, h('div.s-top', {}, h('span.s-ico.on-info', {}, ui.icon('ai')),
+        h('div', {}, h('h3', { text: 'โปรเปิดตัว แถมเครดิต +' + pr.launchBonusPct + '% สำหรับการซื้อครั้งแรก' }),
+          h('p.muted', { text: 'สำหรับลูกค้า ' + pr.launchBonusCustomers + ' รายแรก เช่น ซื้อ Team 30 เครดิต ได้ ' + Math.round(30 * (1 + pr.launchBonusPct / 100)) + ' เครดิต' })))) : null);
       Object.keys(buyBtns).forEach(function (id) {
         var on = cfg.enabled;
         ui.mount(buyBtns[id], on ? ui.button(buyBtns[id].dataset.rec ? 'primary' : '', 'ซื้อแพ็กนี้', function () { app.go('#buy/' + id); })
@@ -484,37 +485,38 @@
       });
     }
 
+    var gold = c.costs.gold || 1;
+    function packCard(p) {
+      return h('div.s-card.band.s-pack' + (p.recommended ? '.lift' : ''), {},
+        h('div.row-between', {}, h('h3', { text: p.name || p.id }), p.recommended ? ui.tag('new', 'คุ้มที่สุดสำหรับทีม') : null),
+        h('span.s-price.s-price-big', {}, h('b', { text: String(p.credits) }), 'เครดิต'),
+        (bonusSlots[p.id] = h('div.bonus-slot')),
+        h('div.s-baht', {}, h('b', { text: p.priceThb.toLocaleString('th-TH') }), ' ฿', pr.pricesIncludeVat ? null : h('small', { text: ' + VAT' })),
+        h('p.muted.small', { text: (pr.pricesIncludeVat ? 'รวม VAT แล้ว · ' : '') + '~' + Math.round(p.priceThb / p.credits) + ' ฿ ต่อเครดิต · Role Blueprint ' + Math.floor(p.credits / gold) + ' ฉบับ' }),
+        h('div.s-foot', {}, (buyBtns[p.id] = h('div.buy-slot', { 'data-rec': p.recommended ? '1' : '' }, h('button.btn', { type: 'button', disabled: true, text: 'กำลังโหลด…' })))));
+    }
+    var enterprise = h('div.s-card.quiet.s-pack', {},
+      h('h3', { text: 'Enterprise / ที่ปรึกษา' }),
+      h('div.s-baht', {}, h('b.s-text', { text: 'ตกลงราคา' })),
+      h('p.muted.small', { text: 'ทำ JD ทั้งองค์กร 300 ตำแหน่งขึ้นไป พร้อม workshop และ Competency ขององค์กร' }),
+      h('div.s-foot', {}, ui.button('', 'ขอใบเสนอราคา', quoteForm)));
     ui.mount(view, [
-      ui.pageHead('ซื้อเมื่อหมด ไม่มีรายเดือน · เครดิตอายุ ' + pr.validMonths + ' เดือน', 'เครดิต',
-        h('div.balance', {}, h('span', { text: 'คงเหลือ' }), h('strong', { text: ui.fmtCredits(c.balance) }), h('span', { text: 'เครดิต' }))),
+      ui.pageHead('ซื้อเมื่อหมด ไม่มีรายเดือน · เครดิตอายุ ' + pr.validMonths + ' เดือน', 'เครดิต'),
+      ui.stats([{ n: ui.fmtCredits(c.balance), label: 'เครดิตคงเหลือ', kind: 'credit' },
+        { n: Math.floor(c.balance / gold), label: 'Role Blueprint ที่สร้างได้' },
+        c.freeBronzeLeft !== undefined ? { n: c.freeBronzeLeft, label: 'Role Brief ฟรี เหลือเดือนนี้' } : null,
+        c.expiring ? { n: ui.fmtCredits(c.expiring.credits), label: 'เครดิตใกล้หมดอายุ' } : null]),
       c.expiring ? ui.note('warn', ui.fmtCredits(c.expiring.credits) + ' เครดิตจะหมดอายุวันที่ ' +
         new Date(c.expiring.date).toLocaleDateString('th-TH', { dateStyle: 'long' }) + ' ใช้ก่อนวันนั้นได้เลย ระบบหักเครดิตที่ใกล้หมดอายุก่อนเสมอ') : null,
-      launchBox,
-      h('div.packs', {}, c.packs.map(function (p) {
-        return h('div.card.pack' + (p.recommended ? '.rec' : ''), {},
-          h('div.row-between', {}, h('strong', { text: p.name || p.id }), p.recommended ? h('span.pill', { text: 'คุ้มที่สุดสำหรับทีม' }) : null),
-          h('div.pack-num', {}, h('b', { text: String(p.credits) }), ' เครดิต'),
-          (bonusSlots[p.id] = h('div.bonus-slot')),
-          h('div.pack-price', { text: p.priceThb.toLocaleString('th-TH') + ' ฿' + (pr.pricesIncludeVat ? '' : ' + VAT') }),
-          h('span.muted.small', { text: (pr.pricesIncludeVat ? 'รวม VAT แล้ว · ' : '') + '~' + Math.round(p.priceThb / p.credits) + ' ฿ ต่อเครดิต · Role Blueprint ' + Math.floor(p.credits / c.costs.gold) + ' ฉบับ' }),
-          (buyBtns[p.id] = h('div.buy-slot', { 'data-rec': p.recommended ? '1' : '' }, h('button.btn', { type: 'button', disabled: true, text: 'กำลังโหลด…' }))));
-      }).concat([h('div.card.pack', {},
-        h('strong', { text: 'Enterprise / ที่ปรึกษา' }),
-        h('div.pack-num.pack-deal', { text: 'ตกลงราคา' }),
-        h('span.muted.small', { text: 'ทำ JD ทั้งองค์กร 300 ตำแหน่งขึ้นไป พร้อม workshop และ Competency ขององค์กร' }),
-        h('div.buy-slot', {}, ui.button('', 'ขอใบเสนอราคา', quoteForm)))])),
-      payNote,
-      ordersBox,
-      h('div.grid-2', {},
-        h('section.card', {},
-          h('h2', { text: 'ใช้เครดิตกับอะไร' }),
-          priceRow('Role Brief · ร่างดูบนจอ', 'ฟรี ' + pr.freeBriefPerMonth + ' ครั้ง/เดือน'),
-          priceRow('Role Profile · พร้อมสรรหา + ไฟล์ Word', c.costs.silver),
-          priceRow('Role Blueprint · ฉบับเต็ม 19 หมวด', c.costs.gold),
-          priceRow('อัปเกรด Profile เป็น Blueprint', '+' + (c.costs.gold - c.costs.silver)),
-          priceRow('สร้างระดับเดิมใหม่', 'ฟรี ' + pr.freeRegenerations + ' ครั้ง'),
-          h('p.muted.small', { text: 'สร้างไม่สำเร็จเพราะระบบขัดข้อง ระบบคืนเครดิตอัตโนมัติ · ซื้อแล้วไม่คืนเงิน' })),
-        h('section.card', {}, h('h2', { text: 'ประวัติเครดิต' }), hist))
+      ui.section(1, 'เติมเครดิต', 'จ่ายครั้งเดียว ไม่มีรายเดือน', [launchBox, h('div.s-grid.s-packs', {}, c.packs.map(packCard).concat([enterprise])), payNote, ordersBox]),
+      ui.section(2, 'ใช้เครดิตกับอะไร', 'สร้างไม่สำเร็จเพราะระบบขัดข้อง ระบบคืนเครดิตอัตโนมัติ', h('div.s-card', {},
+        priceRow('Role Brief · ร่างดูบนจอ', 'ฟรี ' + pr.freeBriefPerMonth + ' ครั้ง/เดือน'),
+        priceRow('Role Profile · พร้อมสรรหา + ไฟล์ Word', c.costs.silver),
+        priceRow('Role Blueprint · ฉบับเต็ม 19 หมวด', c.costs.gold),
+        priceRow('อัปเกรด Profile เป็น Blueprint', c.costs.gold - c.costs.silver, '+'),
+        priceRow('สร้างระดับเดิมใหม่', 'ฟรี ' + pr.freeRegenerations + ' ครั้ง'),
+        h('p.muted.small', { text: 'ซื้อแล้วไม่คืนเงิน' })), { alt: true }),
+      ui.section(3, 'ประวัติเครดิต', 'ล่าสุดอยู่บน', h('div.s-card', {}, hist))
     ]);
     api.call('credits.history').then(function (rows) {
       ui.mount(hist, rows.length ? rows.map(function (r) {
@@ -524,8 +526,9 @@
       }) : h('p.muted', { text: 'ยังไม่มีรายการ' }));
     }, function (e) { ui.mount(hist, ui.note('err', ui.errorText(e))); });
 
-    function priceRow(label, cost) {
-      return h('div.price-row', {}, h('span', { text: label }), h('strong', { text: typeof cost === 'number' ? cost + ' เครดิต' : cost }));
+    function priceRow(label, cost, sign) {
+      return h('div.price-row', {}, h('span', { text: label }),
+        typeof cost === 'number' ? h('span.s-price', {}, h('b', { text: (sign || '') + cost }), 'เครดิต') : ui.tag('done', cost));
     }
   };
 })();

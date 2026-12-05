@@ -276,3 +276,13 @@ html.poster body.side-mini .credit-mini { font-family: Anton, sans-serif; color:
 html.poster { --font-mono: 'IBM Plex Mono', 'Chakra Petch', ui-monospace, Menlo, monospace; }
 html.poster .pill, html.poster .rec-tag, html.poster .table-wrap th, html.poster .doc-table th, html.poster .stamp, html.poster .meter-label, html.poster .mono-label { font-family: var(--font); }
 html.poster .pill { font-weight: 600; letter-spacing: 0; }
+
+/* symbols (2026-12-06): Chakra Petch and Anton have no ✓ ✕ ▶ ○ → ← ▾ ⚠, so those come from Noto Sans Symbols 2
+ * and arrows from IBM Plex Sans (both loaded in index.html with only these characters) instead of whatever system font the browser picks. */
+html.poster {
+  --font: 'Chakra Petch', 'Noto Sans Symbols 2', 'IBM Plex Sans', 'IBM Plex Sans Thai', system-ui, sans-serif;
+  --font-head: 'Chakra Petch', 'Noto Sans Symbols 2', 'IBM Plex Sans', 'IBM Plex Sans Thai', system-ui, sans-serif;
+  --font-display: Anton, 'Chakra Petch', 'Noto Sans Symbols 2', 'IBM Plex Sans', Impact, sans-serif;
+  --font-mono: 'IBM Plex Mono', 'Chakra Petch', 'Noto Sans Symbols 2', 'IBM Plex Sans', ui-monospace, Menlo, monospace;
+}
+html.poster .side-toggle, html.poster .menu-close { font-family: var(--font); }
