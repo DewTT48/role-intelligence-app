@@ -199,3 +199,11 @@ html .s-big .s-form textarea { min-height: 76px; resize: vertical; }
 .s-sec.alt > .s-card.s-big { border-color: var(--s-ink); }
 @media (max-width: 900px) { .s-why-list { grid-template-columns: 1fr; } .s-why-total { justify-items: start; } }
 @media (max-width: 720px) { .s-card.s-big { padding: 18px 16px; } .s-why { padding: 18px 16px; } }
+
+/* list pages (My JDs): search + chips, empty state */
+.s-filter { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 18px; }
+.s-filter .chips { margin: 0; }
+html .s-search { flex: 1 1 260px; max-width: 380px; font-size: 15px; padding: 10px 14px; border: 1.5px solid #6E706B; border-radius: var(--s-r); background: #fff; font-family: inherit; }
+.s-empty { align-items: flex-start; padding: 28px; }
+.s-empty h2 { margin: 4px 0 0; }
+.s-sec .stack-tight > .pos-row { margin: 0; }

@@ -329,32 +329,63 @@
   window.jdView = { render: view_ };
 
   window.pages.jds = function (view) {
-    var box = h('div.stack', {}, h('p.muted', { text: 'กำลังโหลด…' }));
+    var box = h('div', {}, h('p.muted', { text: 'กำลังโหลด…' }));
     var head = h('span.row-tight', {},
-      (app.me.features || {}).jdExport ? ui.button('ghost', 'ส่งออกรายการ JD', function () { app.go('#export'); }) : null,   // docs/DESIGN-org-structure.md 8 (switch jd_export)
+      (app.me.features || {}).jdExport ? ui.button('ghost', 'ส่งออกรายการ JD', function () { app.go('#export'); }, { icon: 'download' }) : null,   // docs/DESIGN-org-structure.md 8 (switch jd_export)
       ui.button('primary', 'สร้าง JD ใหม่', function () { app.go('#quest'); }, { icon: 'plus' }));
     ui.mount(view, [ui.pageHead('ตำแหน่งทั้งหมดของบริษัท', 'JD ของฉัน', head), onboard.checklist(), box]);
     api.call('positions.list').then(function (rows) {
       if (!rows.length) {
-        ui.mount(box, h('section.card.empty', {}, h('h2', { text: 'ยังไม่มี JD' }),
+        ui.mount(box, h('section.s-card.dash.s-empty', {}, h('span.s-ico.ai', {}, ui.icon('jds')), h('h2', { text: 'ยังไม่มี JD' }),
           h('p.muted', { text: 'เริ่มจากชื่อตำแหน่ง ตอบ 5 ข้อ ก็ได้ JD ร่างฟรี' }),
           h('div.row', {}, ui.button('primary', 'สร้าง JD แรก', function () { app.go('#quest'); }),
             app.me.hasSample ? ui.button('ghost', 'ดูตัวอย่าง JD ก่อน', function () { app.go('#sample'); }, { icon: 'jds' }) : null)));
         return;
       }
-      ui.mount(box, rows.map(function (p) {
+      var made = rows.filter(function (p) { return p.latestVersion; });
+      var open = rows.filter(function (p) { return !p.latestVersion; });
+      var count = function (t) { return made.filter(function (p) { return p.latestTier === t; }).length; };
+      var depts = [];
+      rows.forEach(function (p) { if (p.department && depts.indexOf(p.department) < 0) depts.push(p.department); });
+      var st = { q: '', dept: '' };
+      var lists = h('div');
+      var search = h('input.s-search', { type: 'search', placeholder: 'ค้นหาชื่อตำแหน่งหรือรหัส', 'aria-label': 'ค้นหา JD', oninput: function () { st.q = search.value.trim().toLowerCase(); draw(); } });
+      var chips = h('div.chips', { role: 'group', 'aria-label': 'กรองตามหน่วยงาน' });
+      function drawChips() {
+        ui.mount(chips, depts.length > 1 ? [''].concat(depts).map(function (d) {
+          return h('button.chip' + (st.dept === d ? '.on' : ''), { type: 'button', 'aria-pressed': String(st.dept === d), text: d || 'ทุกหน่วยงาน', onclick: function () { st.dept = d; drawChips(); draw(); } });
+        }) : null);
+      }
+      function fits(p) {
+        if (st.dept && p.department !== st.dept) return false;
+        return !st.q || [p.code, p.refNo, p.title, p.department].join(' ').toLowerCase().indexOf(st.q) >= 0;
+      }
+      function row(p) {
         var href = p.latestVersion ? '#jd/' + p.id : '#quest/' + p.id;
         return h('div.card.pos-row', {},
           h('a.pos-main', { href: href },
             h('div.row-tight', {}, p.code ? h('span.code-tag', { text: p.code }) : null, refNote(p), h('strong', { text: p.title || 'ยังไม่ตั้งชื่อตำแหน่ง' })),
             h('div.muted.small', { text: (p.department || '-') + (p.latestVersion ? ' · Rev. ' + p.latestVersion : '') + ' · แก้ล่าสุด ' + new Date(p.updated_at).toLocaleString('th-TH') })),
           h('div.pos-side', {},
-            p.latestVersion ? ui.tierPill(p.latestTier) : h('span.pill.gray', { text: 'กำลังตอบคำถาม' }),
+            p.latestVersion ? ui.tierPill(p.latestTier) : ui.tag('todo', 'กำลังตอบคำถาม'),
             h('div.row.pos-actions', {},
               ui.button('small-btn', 'ทำซ้ำ', function () { openDuplicate(p); }, { icon: 'copy', 'aria-label': 'ทำซ้ำ ' + (p.code || p.title || '') }),
               ui.button('small-btn.danger', 'ลบ', function () { confirmDelete(p, function () { window.pages.jds(view); }); },
                 { icon: 'trash', 'aria-label': 'ลบ ' + (p.code || p.title || '') }))));
-      }));
+      }
+      // finished JDs on white, the ones still being answered on a grey band (docs/UI-STANDARD.md: sections alternate)
+      function draw() {
+        var a = made.filter(fits), b = open.filter(fits), parts = [], no = 0;
+        if (a.length) { no++; parts.push(ui.section(no, 'JD ที่สร้างแล้ว', a.length + ' ตำแหน่ง', h('div.stack-tight', {}, a.map(row)), { alt: no % 2 === 0 })); }
+        if (b.length) { no++; parts.push(ui.section(no, 'กำลังตอบคำถาม', b.length + ' ตำแหน่ง · กดเพื่อตอบต่อ', h('div.stack-tight', {}, b.map(row)), { alt: no % 2 === 0 })); }
+        ui.mount(lists, parts.length ? parts : h('p.muted.s-sec', { text: 'ไม่พบตำแหน่งที่ตรงกับที่ค้นหา' }));
+      }
+      drawChips(); draw();
+      ui.mount(box, [
+        ui.stats([{ n: made.length, label: 'JD ที่สร้างแล้ว' }, { n: count('silver') + count('gold'), label: 'ระดับ Profile ขึ้นไป' },
+          { n: count('gold'), label: 'Role Blueprint' }, { n: open.length, label: 'กำลังตอบคำถาม' }]),
+        rows.length > 5 || depts.length > 1 ? h('div.s-filter', {}, search, chips) : null,
+        lists]);
     }, function (e) { ui.mount(box, ui.note('err', ui.errorText(e))); });
   };
 
