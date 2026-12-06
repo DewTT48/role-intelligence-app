@@ -120,7 +120,7 @@
                 paintCount();
               } })),
               h('td.mono', { text: j.code || '-' }), h('td', { text: j.title }), h('td', { text: j.department || '-' }),
-              h('td', {}, ui.tierPill(j.tier, true)), h('td', { text: String(j.version) }), h('td', { text: j.updated }));
+              h('td', {}, ui.tierPill(j.tier, true)), h('td', { text: ui.rev(j.version, j.lang) }), h('td', { text: j.updated }));
           })))),
         h('div.row-between', {}, count, next)));
       paintCount();
@@ -177,10 +177,12 @@
             h('h3', { text: 'คอลัมน์ในไฟล์ (' + st.fields.length + ')' }),
             st.fields.length ? order : h('p.muted', { text: 'ยังไม่ได้เลือกข้อมูล' }),
             h('div.stack-tight', {},
-              h('span.small.muted', { text: 'หัวคอลัมน์' }),
+              h('span.small.muted', { text: 'ภาษาหัวคอลัมน์' }),
               h('div.chips', { role: 'radiogroup', 'aria-label': 'ภาษาหัวคอลัมน์' }, [['th', 'ภาษาไทย'], ['en', 'English']].map(function (x) {
                 return h('button.chip' + (st.lang === x[0] ? '.on' : ''), { type: 'button', role: 'radio', 'aria-checked': String(st.lang === x[0]), text: x[1], onclick: function () { st.lang = x[0]; stepFields(); } });
-              }))),
+              })),
+              h('p.muted.small', { text: 'เนื้อหาในช่องใช้ภาษาของ JD แต่ละฉบับ ไม่ได้แปลให้' }),
+              otherLangNote()),
             h('label.exp-field', {}, h('input', { type: 'checkbox', checked: both ? 'checked' : null, onchange: function (e) { st.sheets.competencies = st.sheets.kpi = e.target.checked; } }),
               h('span', { text: 'ชีตสมรรถนะและ KPI แยก (หนึ่งแถวต่อหนึ่งรายการ ใช้ทำ pivot ได้)' })),
             h('label.exp-field', {}, h('input', { type: 'checkbox', checked: st.sheets.structure ? 'checked' : null, onchange: function (e) { st.sheets.structure = e.target.checked; } }),
@@ -188,6 +190,42 @@
             h('p.muted.small', { text: 'ชีตแยกมีเฉพาะใน Excel · CSV มีแค่ตารางรายการ JD' }))), { alt: true }),
         h('div.row-between', { style: 'margin-top:20px' }, ui.button('ghost', '← เลือก JD', function () { go(1); }), next)
       ]);
+    }
+
+    /** The chosen JDs written in the other language than the headers: a line under the language chips (null when none). */
+    function otherLangNote() {
+      var byId = {};
+      o.jds.forEach(function (j) { byId[j.id] = j; });
+      var n = st.chosen.filter(function (id) { return byId[id] && (byId[id].lang || 'th') !== st.lang; }).length;
+      if (!n) return null;
+      return ui.note('warn', 'JD ที่เลือก ' + n + ' ฉบับเป็น' + (st.lang === 'th' ? 'ภาษาอังกฤษ' : 'ภาษาไทย') + ' เนื้อหาของฉบับนั้นจะเป็น' +
+        (st.lang === 'th' ? 'ภาษาอังกฤษ' : 'ภาษาไทย') + ' · ต้องการภาษาเดียวกันทั้งไฟล์ ให้เปลี่ยนภาษา JD ที่หน้า JD ก่อน (1 เครดิต/ฉบับ)');
+    }
+
+    /** Before the download: which JDs are in the other language, have locked or empty columns. Links open the JD. */
+    function notesBox(r) {
+      if (!r.notes) return null;   // older backend: nothing checked, say nothing
+      var notes = r.notes;
+      if (!notes.length) return ui.note('info', 'ข้อมูลครบทุกช่องใน JD ที่เลือก');
+      var other = notes.filter(function (x) { return x.otherLang; }).length;
+      var locked = notes.filter(function (x) { return x.locked.length; }).length;
+      var empty = notes.filter(function (x) { return x.empty.length; }).length;
+      var langName = function (l) { return l === 'en' ? 'ภาษาอังกฤษ' : 'ภาษาไทย'; };
+      var lines = [];
+      if (other) lines.push('เป็น' + langName(st.lang === 'th' ? 'en' : 'th') + ' ' + other + ' ฉบับ (ไม่ตรงกับภาษาหัวคอลัมน์)');
+      if (locked) lines.push('มีช่องที่ล็อกตามระดับ JD ' + locked + ' ฉบับ (อัปเกรด JD แล้วส่งออกใหม่ได้)');
+      if (empty) lines.push('มีช่องว่าง ' + empty + ' ฉบับ (ยังไม่ได้ตอบคำถามนั้น หรือ JD ไม่มีหมวดนั้น · เพิ่มคำตอบแล้วสร้าง JD ใหม่ได้)');
+      return h('section.note.warn.stack-tight', { role: 'status' },
+        h('strong', { text: 'ตรวจก่อนดาวน์โหลด: ' + notes.length + ' จาก ' + r.jdCount + ' JD มีเรื่องที่ควรรู้' }),
+        h('ul', {}, lines.map(function (t) { return h('li', { text: t }); })),
+        h('details', {}, h('summary', { text: 'ดูรายฉบับ' }),
+          h('ul', {}, notes.map(function (x) {
+            var bits = [];
+            if (x.otherLang) bits.push(langName(x.lang));
+            if (x.locked.length) bits.push('ล็อก: ' + x.locked.join(', '));
+            if (x.empty.length) bits.push('ว่าง: ' + x.empty.join(', '));
+            return h('li', {}, h('a', { href: '#jd/' + x.id, text: (x.code ? x.code + ' ' : '') + x.title }), h('span', { text: ' · ' + bits.join(' · ') }));
+          }))));
     }
 
     // ---------------- 3. preview and download ----------------
@@ -233,6 +271,7 @@
       ui.mount(body, [
         h('section.stack', {}, fmt,
           ui.stats([{ n: r.jdCount, label: 'JD' }, { n: r.sheets[0].header.length, label: 'คอลัมน์' }, { n: sheets.length, label: 'ชีต' }, { n: r.locked, label: 'ช่องที่ล็อกตามระดับ JD' }]),
+          notesBox(r),
           r.locked ? h('p.muted.small', { text: 'ช่องที่ล็อกคือหมวดที่ JD ฉบับนั้นยังไม่ถึงระดับ ' + (st.format === 'csv' ? '(ใน CSV ปล่อยว่าง)' : '(ใน Excel เขียนว่า "' + r.lockedText + '")') + ' อัปเกรด JD แล้วส่งออกใหม่ได้' }) : null,
           h('div.row.end', {}, dl)),
         h('section.s-sec.alt.stack', {},

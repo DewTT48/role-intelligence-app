@@ -629,7 +629,7 @@
     'jd.export.options': function () {
       return { max: 300, jds: db.positions.filter(function (x) { return vers(x.id).length; }).map(function (x) {
         var v = vers(x.id).slice(-1)[0];
-        return { id: x.id, code: x.code || '', title: x.title, department: x.department || '', tier: v.tier, version: v.version, updated: String(v.created_at).slice(0, 10) };
+        return { id: x.id, code: x.code || '', title: x.title, department: x.department || '', tier: v.tier, version: v.version, updated: String(v.created_at).slice(0, 10), lang: (v.jd && v.jd.lang) === 'en' ? 'en' : 'th' };
       }), groups: [{ id: 'id', name: 'ข้อมูลประจำตำแหน่ง' }, { id: 'core', name: 'เนื้อหาหลัก' }, { id: 'profile', name: 'ผลงานและคุณสมบัติ' }, { id: 'blueprint', name: 'ขอบเขตและการประเมินค่างาน' }],
       fields: DEMO_EXPORT.map(function (f) { return { key: f[0], label: f[1], label_en: f[2], group: f[3], tier: f[4] }; }),
       presets: [{ id: 'register', name: 'ทะเบียนตำแหน่ง', desc: 'รหัส ชื่อ หน่วยงาน รายงานต่อ', fields: ['code', 'title', 'department', 'reports_to', 'tier'] },
@@ -660,7 +660,12 @@
       if (p.sheets && p.sheets.structure) sheets.push({ name: 'โครงสร้าง', header: ['รหัส JD', 'ตำแหน่ง', 'หน่วยงาน', 'รายงานต่อ', 'สถานะ'], rows: rows.map(function (r) { return [r.p.code || '', r.p.title, r.p.department || '', (r.p.answers || {}).reports_to || '', 'มี JD']; })
         .concat([['', 'กรรมการผู้จัดการ', '', '', 'ยังไม่มี JD']]) });
       return { sheets: sheets, locked: main.rows.reduce(function (n, r) { return n + r.filter(function (c) { return c === null; }).length; }, 0), lockedText: en ? 'Upgrade to view' : 'อัปเกรดเพื่อดู',
-        fileName: 'รายการ-JD_' + new Date().toISOString().slice(0, 10), jdCount: rows.length };
+        fileName: 'รายการ-JD_' + new Date().toISOString().slice(0, 10), jdCount: rows.length,
+        notes: rows.map(function (r, i) {   // same shape as JdExport.notes_
+          var locked = [], empty = [], jl = (r.v.jd && r.v.jd.lang) === 'en' ? 'en' : 'th';
+          p.fields.forEach(function (k, j) { var c = main.rows[i][j]; if (c === null) locked.push(F[k][1]); else if (!String(c || '').trim()) empty.push(F[k][1]); });
+          return { id: r.p.id, code: r.p.code || '', title: r.p.title, tier: r.v.tier, lang: jl, otherLang: jl !== (en ? 'en' : 'th'), locked: locked, empty: empty };
+        }).filter(function (x) { return x.otherLang || x.locked.length || x.empty.length; }) };
     },
     'jd.export.xlsx': function () { throw fail('DEMO', 'โหมดตัวอย่างสร้างไฟล์ Excel ไม่ได้ ลองเลือก CSV หรือเข้าสู่ระบบจริง'); },
     'jd.export.log': function () { return { logged: true }; },
