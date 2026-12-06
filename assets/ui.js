@@ -33,7 +33,10 @@
       right || null);
   }
 
-  function note(kind, text) { return h('div.note.' + kind, { role: 'status', text: text }); }
+  function note(kind, text) {
+    var rep = kind === 'err' ? reportButton() : null;
+    return rep ? h('div.note.err.has-report', { role: 'status' }, h('span', { text: text }), rep) : h('div.note.' + kind, { role: 'status', text: text });
+  }
 
   /** Single-stroke line icons (24×24, 1.75px stroke, currentColor). Drawn for this app. */
   var ICONS = {
@@ -120,9 +123,10 @@
   }
 
   function toast(text, kind) {
-    var t = h('div.toast.' + (kind || 'ok'), { role: 'status', text: text });
+    var rep = kind === 'err' ? reportButton(function () { t.remove(); }) : null;
+    var t = rep ? h('div.toast.err.has-report', { role: 'status' }, h('span', { text: text }), rep) : h('div.toast.' + (kind || 'ok'), { role: 'status', text: text });
     document.body.appendChild(t);
-    setTimeout(function () { t.remove(); }, 3500);
+    setTimeout(function () { t.remove(); }, rep ? 10000 : 3500);
   }
 
   function debounce(fn, ms) {
@@ -146,8 +150,22 @@
   }
 
   function errorText(e) {
+    lastErr = { e: e, at: Date.now() };
     if (e && e.code === 'NOT_ENOUGH_CREDITS') return 'เครดิตไม่พอ ต้องใช้ ' + e.needed + ' เครดิต แต่เหลือ ' + e.balance + ' เครดิต';
-    return (e && e.message) || 'เกิดข้อผิดพลาด ลองใหม่อีกครั้ง';
+    return ((e && e.message) || 'เกิดข้อผิดพลาด ลองใหม่อีกครั้ง') + (e && e.ref ? ' (รหัสอ้างอิง ' + e.ref + ')' : '');
+  }
+  /**
+   * "แจ้งปัญหานี้" next to an error message, only for an error that is not the customer's doing: one the backend gave a reference
+   * (Problems.js), or no answer from the server. It must be the error errorText() just turned into this message.
+   */
+  var lastErr = null;
+  function reportButton(after) {
+    var x = lastErr;
+    if (!x || Date.now() - x.at > 1500 || !window.report || !window.app || !app.me) return null;
+    var e = x.e || {};
+    if (!e.ref && e.code !== 'NETWORK') return null;
+    lastErr = null;
+    return h('button.report-btn', { type: 'button', text: 'แจ้งปัญหานี้', onclick: function () { if (after) after(); window.report.open({ errorRef: e.ref || '' }); } });
   }
 
   /** "⋯ เพิ่มเติม": less-used actions in a small menu. items: [{label, icon?, note?, danger?, onClick}] or 'sep'; null items are skipped. */

@@ -136,6 +136,7 @@
     window.scrollTo(0, 0);
   }
 
+  document.getElementById('report-open').addEventListener('click', function () { window.report.open(); });
   document.getElementById('logout').addEventListener('click', function () {
     // Admin data kept for quick display belongs to this sign-in only.
     try { Object.keys(sessionStorage).forEach(function (k) { if (k.indexOf('ri.admin.') === 0) sessionStorage.removeItem(k); }); } catch (e) { /* ignore */ }

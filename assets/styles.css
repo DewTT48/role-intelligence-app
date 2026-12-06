@@ -1072,3 +1072,22 @@ html.poster .note.review-note.guess { border-left-color: #9A5B00; background: #F
 .lang-stale { font-size: 11px; padding: 1px 6px; border-radius: 4px; background: #fde68a; color: #111; }
 .lang-pill { font-size: 11px; }
 .lang-pill.stale { background: #fde68a; color: #111; }
+
+/* ===== แจ้งปัญหา (report.js, 2026-12-06) ===== */
+.report-side { display: block; margin-bottom: 6px; }
+.toast.has-report, .note.has-report { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.toast.has-report > span, .note.has-report > span { flex: 1 1 220px; }
+.report-btn { font: inherit; font-size: 13px; font-weight: 600; padding: 6px 12px; border-radius: 4px; cursor: pointer; white-space: nowrap;
+  background: #fff; color: #080808; border: 1.5px solid #080808; }
+.report-btn:hover, .report-btn:focus-visible { background: #FF4FA3; outline: none; box-shadow: 2px 2px 0 #080808; }
+.rp-modal { width: min(540px, 100%); max-height: calc(100vh - 32px); overflow-y: auto; }
+.rp-modal textarea { width: 100%; }
+.rp-charged { display: flex; gap: 8px; flex-wrap: wrap; }
+.rp-chip { position: relative; cursor: pointer; }
+.rp-chip input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.rp-chip:focus-within { outline: 2px solid #30388C; outline-offset: 2px; }
+.rp-attach summary { cursor: pointer; font-size: 13px; color: var(--muted); }
+.rp-attach pre { font-family: var(--font-mono); font-size: 11.5px; line-height: 1.5; white-space: pre-wrap; word-break: break-all; background: var(--paper-2, #F4F4F0);
+  padding: 10px 12px; border-radius: 4px; max-height: 200px; overflow: auto; margin: 8px 0 0; }
+.rp-detail:empty { display: none; }
+.rp-pre { font-family: var(--font-mono); font-size: 11.5px; white-space: pre-wrap; word-break: break-all; margin: 6px 0 0; max-height: 220px; overflow: auto; }

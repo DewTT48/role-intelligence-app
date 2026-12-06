@@ -566,6 +566,28 @@
       if (!db.ledger.some(function (r) { return r.action === 'feedback_bonus'; })) { db.ledger.push({ action: 'feedback_bonus', amount: 2, note: 'ขอบคุณที่ตอบแบบสอบถาม', at: now() }); bonus = 2; }
       return { bonus: bonus, pending: false, me: me() };
     },
+    // ---- แจ้งปัญหา (backend Problems.js) ----
+    'demo.boom': function () { throw fail('ERROR', 'เกิดข้อผิดพลาดในระบบ', { ref: 'ERR-DEMO42' }); },
+    'problem.submit': function (p) {
+      if (!String(p.what || '').trim() && !p.errorRef) throw fail('NEED_INPUT', 'เล่าสั้นๆ ว่าเกิดอะไรขึ้น');
+      var id = 'RP-' + Math.random().toString(36).slice(2, 8).toUpperCase();
+      (db.problems = db.problems || []).unshift({ id: id, email: (db.user || {}).email || 'demo@example.com', org: db.org.name || 'บริษัทตัวอย่าง', area: p.area,
+        what: String(p.what || ''), charged: p.charged || '', errorRef: p.errorRef || '', context: p.context || {}, status: 'new', note: '', createdAt: now() });
+      return { id: id, email: (db.user || {}).email || 'demo@example.com' };
+    },
+    'admin.problems': function () { return demoProblems(); },
+    'admin.problem.get': function (p) {
+      var r = (db.problems || []).filter(function (x) { return x.id === p.id; })[0];
+      if (!r) throw fail('NOT_FOUND', 'ไม่พบเรื่องนี้');
+      var errs = r.errorRef ? [{ id: r.errorRef, action: 'jd.generate', code: 'AI_FAILED', message: 'สร้างด้วย AI ไม่สำเร็จ ลองใหม่อีกครั้ง', detail: 'AI_HTTP 503 overloaded', ids: r.context.positionId || '', email: r.email, createdAt: r.createdAt }] : [];
+      return { report: problemView(r), context: r.context, errors: errs,
+        ai: r.errorRef ? [{ task: 'full_jd', provider: 'google', model: 'gemini-3.8-flash', attempt: 1, status: 'failed', httpStatus: 503, seconds: 31.2, error: 'AI_HTTP overloaded', referenceId: r.context.positionId || '', createdAt: r.createdAt }] : [],
+        credits: [], position: null };
+    },
+    'admin.problem.update': function (p) {
+      (db.problems || []).forEach(function (x) { if (x.id === p.id) { if (p.status) x.status = p.status; if (p.note !== undefined) x.note = p.note; x.updatedAt = now(); } });
+      return demoProblems();
+    },
     'feedback.dismiss': function () { db.feedback = { dismissed: true }; return { me: me() }; },
     'admin.feedback': function () {
       var f = db.feedback && !db.feedback.dismissed ? [{ id: 'fb1', created_at: db.feedback.at, email: (db.user || {}).email || '', org: db.org.name || '', position: 'JD-0001 · ตัวอย่าง', tier: 'silver', rating: db.feedback.rating, nps: db.feedback.nps, sections: db.feedback.sections, comment: db.feedback.comment, use: db.feedback.use }] : [];
@@ -1430,6 +1452,22 @@
       }) };
   }
 
+  var PROBLEM_AREAS = { quest: 'สร้าง JD (JD Quest)', import: 'นำเข้า JD เดิม', jd: 'แก้ไข อัปเกรด หรือดาวน์โหลด JD', outputs: 'เอกสารต่อยอด', chart: 'ผังองค์กร',
+    export: 'ส่งออกรายการ JD', credits: 'เครดิตและการชำระเงิน', account: 'เข้าสู่ระบบและบัญชี', other: 'อื่นๆ' };
+  var PROBLEM_STATUS = { new: 'ใหม่', looking: 'กำลังดู', fixed: 'แก้แล้ว', not_bug: 'ไม่ใช่ปัญหา' };
+  function problemView(r) {
+    return { id: r.id, email: r.email, org: r.org, area: r.area, areaName: PROBLEM_AREAS[r.area] || r.area, what: r.what, charged: r.charged,
+      chargedName: { yes: 'ถูกหัก', no: 'ไม่ถูกหัก', unsure: 'ไม่แน่ใจ' }[r.charged] || '-', errorRef: r.errorRef, positionId: (r.context || {}).positionId || '',
+      status: r.status, statusName: PROBLEM_STATUS[r.status], note: r.note, createdAt: r.createdAt, updatedAt: r.updatedAt || '', page: (r.context || {}).page || '',
+      failed: ((r.context || {}).recent || []).filter(function (x) { return !x.ok; }).length };
+  }
+  function demoProblems() {
+    var rows = (db.problems || []).map(problemView);
+    var errs = rows.filter(function (r) { return r.errorRef; }).map(function (r) { return { id: r.errorRef, action: 'jd.generate', code: 'AI_FAILED', message: 'สร้างด้วย AI ไม่สำเร็จ ลองใหม่อีกครั้ง', detail: '', ids: r.positionId, email: r.email, createdAt: r.createdAt }; });
+    return { rows: rows, newCount: rows.filter(function (r) { return r.status === 'new'; }).length,
+      errors: { week: errs.length, top: errs.length ? [{ key: 'AI_FAILED · jd.generate', count: errs.length }] : [], latest: errs }, notify: 'owner@example.com' };
+  }
+
   function local(action, payload) {
     var delay = action === 'jd.generate' ? 2500 : action === 'jd.import.read' ? 4000 : action === 'jd.quality' ? 1800 : action === 'quest.suggest' ? 600 : 250;
     return new Promise(function (resolve, reject) {
@@ -1445,7 +1483,18 @@
     });
   }
 
-  function call(action, payload) { return demo ? local(action, payload) : remote(action, payload); }
+  /** The last calls (action, ok/code, reference, time): attached to a problem report (report.js). Never the payload or the answer. */
+  var RECENT = [];
+  function remember(action, t0, e) {
+    if (action === 'problem.submit') return;
+    RECENT.push({ a: action, ok: !e, code: e ? e.code || '' : '', ref: (e && e.ref) || '', ms: Date.now() - t0, at: new Date().toISOString() });
+    if (RECENT.length > 15) RECENT.shift();
+  }
+  function call(action, payload) {
+    var t0 = Date.now();
+    return (demo ? local(action, payload) : remote(action, payload))
+      .then(function (d) { remember(action, t0); return d; }, function (e) { remember(action, t0, e); throw e; });
+  }
 
   /**
    * For list pages that load slowly on Apps Script (3-6 s): onData(copy) runs at once with the copy kept from the last visit
@@ -1486,6 +1535,7 @@
     demo: demo,
     call: call,
     cached: cached,
+    recent: function () { return RECENT.map(function (x) { return Object.assign({}, x); }); },
     forgetPages: forgetPages,
     setToken: setToken,
     hasToken: function () { return !!getToken(); }

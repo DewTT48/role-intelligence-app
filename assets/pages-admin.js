@@ -149,7 +149,7 @@
   }
 
   // ======================= admin home: tabs =======================
-  var TABS = [['overview', 'ภาพรวม'], ['cost', 'ค่า AI'], ['journey', 'เส้นทางผู้ใช้'], ['customers', 'ลูกค้าและเครดิต'], ['payments', 'การชำระเงิน'], ['followup', 'ผู้ใช้ใหม่ที่ยังไม่เริ่ม'], ['queue', 'คิวเข้าใช้'], ['inquiries', 'คำขอองค์กร'], ['feedback', 'ความเห็นผู้ใช้'], ['features', 'สวิตช์ฟีเจอร์'], ['ai', 'ตั้งค่า AI']];
+  var TABS = [['overview', 'ภาพรวม'], ['cost', 'ค่า AI'], ['journey', 'เส้นทางผู้ใช้'], ['customers', 'ลูกค้าและเครดิต'], ['payments', 'การชำระเงิน'], ['followup', 'ผู้ใช้ใหม่ที่ยังไม่เริ่ม'], ['queue', 'คิวเข้าใช้'], ['inquiries', 'คำขอองค์กร'], ['problems', 'แจ้งปัญหา'], ['feedback', 'ความเห็นผู้ใช้'], ['features', 'สวิตช์ฟีเจอร์'], ['ai', 'ตั้งค่า AI']];
   var KIND_LABEL = { 'new': 'สร้างใหม่', upgrade: 'อัปเกรดจากระดับก่อน', rewrite: 'เขียนใหม่ทั้งฉบับ' };
   var FUNNEL_LABEL = { signup: 'สมัคร', company: 'กรอกข้อมูลบริษัท', firstJd: 'สร้าง JD แรก', paid: 'ซื้อเครดิต' };
   var ACTION_LABEL = { feedback_bonus: 'ขอบคุณที่ตอบแบบสอบถาม', signup_bonus: 'เครดิตฟรีเมื่อสมัคร', company_profile_bonus: 'โบนัสข้อมูลบริษัท', core_competency_bonus: 'โบนัส Core Competency',
@@ -209,8 +209,8 @@
     });
   }
 
-  // 11 tabs in 4 groups: the group row, then the tabs of the open group (one line each, scrolls sideways on phones)
-  var GROUPS = [['ภาพรวม', ['overview', 'cost']], ['ผู้ใช้', ['journey', 'queue', 'followup', 'feedback', 'inquiries']],
+  // 12 tabs in 4 groups: the group row, then the tabs of the open group (one line each, scrolls sideways on phones)
+  var GROUPS = [['ภาพรวม', ['overview', 'cost']], ['ผู้ใช้', ['journey', 'problems', 'queue', 'followup', 'feedback', 'inquiries']],
     ['ลูกค้าและเงิน', ['customers', 'payments']], ['ระบบ', ['features', 'ai']]];
   function adminNav(tab) {
     var name = {}; TABS.forEach(function (t) { name[t[0]] = t[1]; });
@@ -233,7 +233,7 @@
       ui.pageHead('เฉพาะผู้ดูแลระบบ · ลูกค้ามองไม่เห็นหน้านี้', 'ผู้ดูแลระบบ'),
       adminNav(tab),
       body]);
-    ({ overview: overviewTab, cost: costTab, journey: journeyTab, customers: customersTab, payments: paymentsTab, followup: followupTab, queue: queueTab, inquiries: inquiriesTab, feedback: feedbackTab, features: featuresTab, ai: aiSettings })[tab](body);
+    ({ overview: overviewTab, cost: costTab, journey: journeyTab, customers: customersTab, payments: paymentsTab, followup: followupTab, queue: queueTab, inquiries: inquiriesTab, problems: problemsTab, feedback: feedbackTab, features: featuresTab, ai: aiSettings })[tab](body);
   };
   window.pages['ai-settings'] = function (view) { window.pages.admin(view, 'ai'); };
 
@@ -592,6 +592,90 @@
     }
     ui.mount(out, h('p.muted', { text: 'กำลังโหลด…' }));
     api.call('admin.inquiries').then(draw, function (e) { ui.mount(out, ui.note('err', ui.errorText(e))); });
+  }
+
+  // ---------------- แจ้งปัญหา (Problems.js): reports from the app and the error log ----------------
+  function problemsTab(el) {
+    var out = h('div.stack'), detail = h('div.rp-detail');
+    var STATUS = { 'new': 'ใหม่', looking: 'กำลังดู', fixed: 'แก้แล้ว', not_bug: 'ไม่ใช่ปัญหา' };
+    var openId = '';
+    ui.mount(el, [out, detail]);
+    function statusSel(r, after) {
+      var sel = h('select', { 'aria-label': 'สถานะของ ' + r.id, onchange: function () {
+        api.call('admin.problem.update', { id: r.id, status: sel.value }).then(function (d) { ui.toast('บันทึกแล้ว'); draw(d); if (after) after(); }, function (e) { ui.toast(ui.errorText(e), 'err'); });
+      } }, Object.keys(STATUS).map(function (k) { return h('option', { value: k, text: STATUS[k], selected: r.status === k }); }));
+      return sel;
+    }
+    function errRow(e) {
+      return h('tr', {}, h('td.small', { text: when(e.createdAt) }), h('td.mono.small', { text: e.id }), h('td.mono.small', { text: e.action }),
+        h('td.mono.small', { text: e.code }), h('td.small', {}, h('div', { text: e.message }),
+          e.detail ? h('details', {}, h('summary.small.muted', { text: 'รายละเอียด' }), h('pre.rp-pre', { text: e.detail })) : null,
+          e.ids ? h('div.small.muted.mono', { text: e.ids }) : null),
+        h('td.small', { text: e.email || '–' }));
+    }
+    function draw(d) {
+      var rows = d.rows.map(function (r) {
+        return h('tr' + (r.id === openId ? '.on' : ''), {},
+          h('td.small', { text: when(r.createdAt) }),
+          h('td', {}, h('strong.mono', { text: r.id }), h('div.small', { text: r.areaName })),
+          h('td', {}, h('a', { href: 'mailto:' + r.email + '?subject=' + encodeURIComponent('เรื่อง ' + r.id + ' · Role Intelligence'), text: r.email }), r.org ? h('div.small.muted', { text: r.org }) : null),
+          h('td.small', {}, h('div', { text: r.what || '(ไม่ได้พิมพ์)' }),
+            h('div.small.muted', { text: [r.errorRef ? 'รหัส ' + r.errorRef : '', r.failed ? 'คำสั่งไม่สำเร็จ ' + r.failed : '', 'เครดิต: ' + r.chargedName].filter(Boolean).join(' · ') })),
+          h('td', {}, statusSel(r), r.note ? h('div.small.muted', { text: r.note }) : null),
+          h('td', {}, ui.button('ghost.small-btn', 'ดู', function () { show(r.id); })));
+      });
+      var e = d.errors;
+      ui.mount(out, [
+        ui.note('info', 'เรื่องที่ผู้ใช้แจ้งจากปุ่ม "แจ้งปัญหา" ในแอป · ระบบแนบหน้าที่อยู่ เบราว์เซอร์ และคำสั่งล่าสุด (ไม่มีเนื้อหา JD) · อีเมลแจ้งไปที่ ' + d.notify + ' ทุกครั้ง'),
+        h('div.stats', {},
+          stat('เรื่องใหม่', num(d.newCount) + ' เรื่อง', 'ทั้งหมด ' + num(d.rows.length), d.newCount ? 'pink' : null),
+          stat('error ใน 7 วัน', num(e.week) + ' ครั้ง', 'error ที่ระบบให้รหัสอ้างอิง', e.week ? 'pink' : null),
+          stat('เกิดบ่อยสุด', e.top.length ? num(e.top[0].count) + ' ครั้ง' : '–', e.top.slice(0, 3).map(function (x) { return x.key + ' (' + x.count + ')'; }).join(' · '))),
+        d.rows.length ? table(['เมื่อ', 'เรื่อง', 'ผู้แจ้ง', 'เกิดอะไรขึ้น', 'สถานะ', ''], rows) : h('p.muted', { text: 'ยังไม่มีใครแจ้งปัญหา' }),
+        h('h2', { text: 'error ล่าสุด (7 วัน)' }),
+        h('p.muted.small', { text: 'error ที่ไม่ใช่ความผิดของผู้ใช้ (บั๊ก, AI ไม่ตอบ, Drive มีปัญหา) ผู้ใช้เห็นรหัสอ้างอิง ERR-… · เก็บ 90 วัน' }),
+        table(['เมื่อ', 'รหัส', 'คำสั่ง', 'code', 'ข้อความ', 'ผู้ใช้'], e.latest.map(errRow))]);
+    }
+    function show(id) {
+      openId = id;
+      ui.mount(detail, h('p.muted', { text: 'กำลังโหลดรายละเอียด…' }));
+      api.call('admin.problem.get', { id: id }).then(function (d) {
+        var r = d.report, c = d.context || {};
+        var note = h('textarea', { rows: 2, maxlength: 1000, placeholder: 'บันทึกของทีม เช่น สาเหตุ วิธีแก้ คืนเครดิตแล้วหรือยัง' }, r.note || '');
+        var save = ui.button('primary.small-btn', 'บันทึกโน้ต', function () {
+          ui.busy(save, 'กำลังบันทึก…', function () { return api.call('admin.problem.update', { id: r.id, note: note.value }).then(function (x) { ui.toast('บันทึกแล้ว'); draw(x); }); })
+            .catch(function (e) { ui.toast(ui.errorText(e), 'err'); });
+        });
+        var recent = (c.recent || []).slice().reverse().map(function (x) {
+          return h('tr', {}, h('td.small', { text: when(x.at) }), h('td.mono.small', { text: x.a }), h('td.small', { text: x.ok ? 'สำเร็จ' : 'ไม่สำเร็จ ' + x.code }),
+            h('td.mono.small', { text: x.ref || '' }), h('td.small', { text: (x.ms / 1000).toFixed(1) + ' วิ' }));
+        });
+        var ai = d.ai.map(function (a) {
+          return h('tr', {}, h('td.small', { text: when(a.createdAt) }), h('td.mono.small', { text: a.task }), h('td.small', { text: a.provider + ' · ' + a.model + ' · ครั้งที่ ' + a.attempt }),
+            h('td.small', { text: a.status + (a.httpStatus ? ' ' + a.httpStatus : '') }), h('td.small', { text: (a.seconds === '' ? '' : a.seconds + ' วิ') }), h('td.small', { text: a.error || '' }));
+        });
+        var credits = d.credits.map(function (l) {
+          return h('tr', {}, h('td.small', { text: when(l.createdAt) }), h('td.mono.small', { text: l.action }), h('td.mono', { text: (l.amount > 0 ? '+' : '') + l.amount }), h('td.small', { text: l.note || '' }));
+        });
+        ui.mount(detail, h('section.card.stack', {},
+          h('div.row-between', {}, h('h2', {}, 'เรื่อง ', h('span.mono', { text: r.id })), ui.button('ghost.small-btn', 'ปิด', function () { openId = ''; ui.mount(detail, null); })),
+          h('p', { text: r.what || '(ไม่ได้พิมพ์)' }),
+          h('p.small.muted', { text: [r.areaName, 'แจ้งเมื่อ ' + when(r.createdAt), 'เครดิต: ' + r.chargedName, r.errorRef ? 'รหัส ' + r.errorRef : ''].filter(Boolean).join(' · ') }),
+          h('p.small', {}, h('a', { href: 'mailto:' + r.email + '?subject=' + encodeURIComponent('เรื่อง ' + r.id + ' · Role Intelligence'), text: 'ตอบทางอีเมล ' + r.email }), r.org ? ' · ' + r.org : ''),
+          d.position ? h('p.small', { text: 'ตำแหน่ง: ' + d.position.title + ' (' + (d.position.code || d.position.id) + ') · ' + (d.position.tier || '-') + ' · ' + d.position.status }) : null,
+          h('div.row', {}, statusSel(r, function () { show(r.id); })),
+          h('label.field', {}, h('span', { text: 'โน้ตของทีม (ผู้ใช้ไม่เห็น)' }), note), h('div.row.end', {}, save),
+          h('h3', { text: 'error ที่เกี่ยวข้อง' }), d.errors.length ? table(['เมื่อ', 'รหัส', 'คำสั่ง', 'code', 'ข้อความ', 'ผู้ใช้'], d.errors.map(errRow)) : h('p.muted.small', { text: 'ไม่พบ error ของผู้ใช้นี้ใน 24 ชั่วโมงก่อนแจ้ง' }),
+          h('h3', { text: 'คำสั่งล่าสุดจากเบราว์เซอร์' }), table(['เมื่อ', 'คำสั่ง', 'ผล', 'รหัส', 'เวลา'], recent),
+          h('h3', { text: 'การเรียก AI ของตำแหน่งนี้' }), d.ai.length ? table(['เมื่อ', 'งาน', 'โมเดล', 'ผล', 'เวลา', 'error'], ai) : h('p.muted.small', { text: 'ไม่มี' }),
+          h('h3', { text: 'เครดิตของบริษัทช่วงนั้น' }), d.credits.length ? table(['เมื่อ', 'รายการ', 'เครดิต', 'หมายเหตุ'], credits) : h('p.muted.small', { text: 'ไม่มีรายการ' }),
+          h('details', {}, h('summary.small.muted', { text: 'หน้า เวอร์ชัน และเบราว์เซอร์' }),
+            h('pre.rp-pre', { text: ['หน้า: ' + (c.page || '-'), 'เวอร์ชันหน้าเว็บ: ' + (c.app || '-'), 'เบราว์เซอร์: ' + (c.browser || '-'), 'ขนาดจอ: ' + (c.screen || '-'), 'ภาษา: ' + (c.lang || '-'), 'ออนไลน์: ' + (c.online === false ? 'ไม่' : 'ใช่')].join('\n') }))));
+        detail.scrollIntoView({ block: 'start' });
+      }, function (e) { ui.mount(detail, ui.note('err', ui.errorText(e))); });
+    }
+    ui.mount(out, h('p.muted', { text: 'กำลังโหลด…' }));
+    api.call('admin.problems').then(draw, function (e) { ui.mount(out, ui.note('err', ui.errorText(e))); });
   }
 
   // ---------------- ความเห็นผู้ใช้ (UserFeedback.js) ----------------
