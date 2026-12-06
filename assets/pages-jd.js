@@ -406,10 +406,14 @@
     if (viewRev) getArgs.version = viewRev;
     if (viewLang) getArgs.lang = viewLang;
     ui.mount(view, h('p.muted', { text: 'กำลังโหลด…' }));
+    // A slow answer for a page already left (e.g. a quick switch between the language tabs) must not draw over the new page.
+    var myHash = location.hash;
     Promise.all([api.call('jd.get', getArgs), app.loadQuestions(), api.call('positions.get', { id: positionId })]).then(function (r) {
+      if (location.hash !== myHash) return;
       pos = r[2];
       render(r[0], r[1], r[2]);
     }, function (e) {
+      if (location.hash !== myHash) return;
       if (e.code === 'NOT_FOUND' && viewLang) { app.go('#jd/' + positionId); return; }   // no translation in that language (any more)
       if (e.code === 'NOT_FOUND') { app.go('#quest/' + positionId); return; }
       ui.mount(view, ui.note('err', ui.errorText(e)));
