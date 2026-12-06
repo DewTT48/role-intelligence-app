@@ -33,6 +33,13 @@
       right || null);
   }
 
+  /** "▶ ดูวิธีใช้ 1:05 นาที" for the feature's tutorial video (app.GUIDE_VIDEOS[key]), or null when there is none yet. */
+  function videoLink(key) {
+    var v = window.app && app.GUIDE_VIDEOS && app.GUIDE_VIDEOS[key];
+    if (!v) return null;
+    return h('a.video-link', { href: v.url, target: '_blank', rel: 'noopener' }, h('span.video-link-play', { 'aria-hidden': 'true', text: '▶' }), 'ดูวิธีใช้ ' + v.len + ' นาที (YouTube)');
+  }
+
   function note(kind, text) {
     var rep = kind === 'err' ? reportButton() : null;
     return rep ? h('div.note.err.has-report', { role: 'status' }, h('span', { text: text }), rep) : h('div.note.' + kind, { role: 'status', text: text });
@@ -235,7 +242,7 @@
   }
 
   window.ui = {
-    h: h, append: append, clear: clear, mount: mount, pageHead: pageHead, note: note, button: button, busy: busy,
+    h: h, append: append, clear: clear, mount: mount, pageHead: pageHead, videoLink: videoLink, note: note, button: button, busy: busy,
     confirmBox: confirmBox, toast: toast, debounce: debounce, fmtCredits: fmtCredits, TIER: TIER, TIERS: TIERS,
     tierPill: tierPill, errorText: errorText, icon: icon, setLabel: setLabel, moreMenu: moreMenu,
     stats: stats, secHead: secHead, section: section, stepBar: stepBar, price: price, tag: tag, rev: rev

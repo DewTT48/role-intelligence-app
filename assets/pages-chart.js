@@ -27,7 +27,7 @@
     currentSt = st;
     var S = { step: 0, sel: '', collapsed: {}, showCount: true, showCode: true, dept: '', zoom: 1, edit: null };
     var steps = h('div'), body = h('div', { style: 'margin-top:22px' });
-    ui.mount(view, [ui.pageHead('ผังองค์กร', 'ผังองค์กร'),
+    ui.mount(view, [ui.pageHead('ผังองค์กร', 'ผังองค์กร', ui.videoLink('chart')),
       h('p.s-lead', { text: 'ผังจากตำแหน่งที่มี JD · แก้สายบังคับบัญชาและจำนวนคนได้ฟรี ไม่สร้าง JD ใหม่ ไม่ใช้เครดิต' }), steps, body]);
     // first visit or something to look at: the table; otherwise straight to the chart
     S.step = arg === 'edit' || needsReview() ? 1 : 2;

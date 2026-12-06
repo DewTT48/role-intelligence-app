@@ -68,7 +68,7 @@
     if (!st.fields.length) st.fields = preset.fields.slice();
     var body = h('div.stack');
     var steps = h('div');
-    ui.mount(view, [h('a.back-link', { href: '#jds', text: '← JD ของฉัน' }), ui.pageHead('รายการ JD ทั้งบริษัท', 'ส่งออกรายการ JD'),
+    ui.mount(view, [h('a.back-link', { href: '#jds', text: '← JD ของฉัน' }), ui.pageHead('รายการ JD ทั้งบริษัท', 'ส่งออกรายการ JD', ui.videoLink('export')),
       h('p.s-lead', { text: 'เลือก JD เลือกข้อมูล แล้วดาวน์โหลดเป็น Excel หรือ CSV · ฟรี ไม่ใช้เครดิต' }), steps, h('div', { style: 'margin-top:22px' }, body)]);
     render();
 

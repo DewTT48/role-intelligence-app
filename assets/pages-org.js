@@ -43,7 +43,7 @@
     api.cached('output.hub', {}, render, view).catch(function (e) { ui.mount(view, ui.note('err', ui.errorText(e))); });
 
     function render(d) {
-      var head = ui.pageHead('เครื่องมือ HR', 'ต่อยอดจาก JD');
+      var head = ui.pageHead('เครื่องมือ HR', 'ต่อยอดจาก JD', ui.videoLink('docs'));
       if (!d.kinds.length && !d.org.length) { ui.mount(view, [head, ui.note('info', 'ฟีเจอร์นี้ยังไม่เปิดให้ใช้')]); return; }
       var reportBox = h('div');
       var ready = d.positions.filter(function (p) { return TIER_RANK[p.tier] >= 1; }).length;

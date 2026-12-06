@@ -38,7 +38,7 @@
       els.consent = h('input', { type: 'checkbox', id: 'imp-consent', onchange: renderRead });
       ui.mount(view, [
         h('a.back-link', { href: '#quest', text: '← กลับไปสร้าง JD' }),
-        ui.pageHead('นำเข้า JD เดิม', 'วาง JD หรืออัปโหลดไฟล์ Word'),
+        ui.pageHead('นำเข้า JD เดิม', 'วาง JD หรืออัปโหลดไฟล์ Word', ui.videoLink('import')),
         h('p.muted', { text: 'ครั้งละ 1 ตำแหน่ง ระบบอ่านแล้วเติมคำตอบให้ จากนั้นคุณทบทวนทีละข้อเหมือนตอบ JD Quest ปกติ ยังไม่หักเครดิต' }),
         h('div.imp-grid', {},
           h('section.card.stack', {}, els.tabs, els.pane,

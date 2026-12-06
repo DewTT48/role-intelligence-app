@@ -5,6 +5,13 @@
   var app = window.app = {
     me: null,
     VIDEO_URL: 'https://youtu.be/aD_j7jd-yoQ',   // how-to video on the owner's YouTube channel
+    // one short tutorial per feature (same channel), shown on that feature's page by ui.videoLink(key); a missing key shows nothing
+    GUIDE_VIDEOS: {
+      import: { url: 'https://youtu.be/shSnyUUfoZs', len: '1:05' },
+      chart: { url: 'https://youtu.be/GfvQnDtsoVM', len: '0:58' },
+      docs: { url: 'https://youtu.be/OtwmobYaCV0', len: '1:37' },
+      export: { url: 'https://youtu.be/SZivxa9ur8w', len: '0:42' }
+    },
     questions: null,
     view: view,
     /** Reloads the signed-in user (credits change after most actions). */
