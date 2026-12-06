@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <!-- Content-Security-Policy (security review 2026-12-02, 5.3): only our own scripts run. If you change the inline <script> below, its sha256 here must change too (see docs/HANDOFF.md). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-pKvg8cJGRoP2QG/Uwob8xPJNZrL8sxfc2nNC4DH643Q='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src https://script.google.com https://script.googleusercontent.com; frame-src 'self' data: blob: https://www.youtube-nocookie.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-P/gpoDM0AMZcnxLfmNFOGq7wmOhVThinxuKkKiGN7yg='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src https://script.google.com https://script.googleusercontent.com; frame-src 'self' data: blob: https://www.youtube-nocookie.com; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Role Intelligence · เขียน JD ครบทุกหมวดในไม่กี่นาที</title>
-<meta name="description" content="ตามข้อมูลจากหัวหน้างานมาเป็นเดือน JD ก็ยังไม่เสร็จซักฉบับ? ตอบคำถามเรื่องงานทีละข้อ ระบบเขียน JD ให้ครบทุกหมวดในไม่กี่นาที แก้ได้ ดาวน์โหลดเป็น Word ได้ ทั้งภาษาไทยและอังกฤษ เริ่มฟรี">
+<title>Role Intelligence · JD ฉบับเดียว ต่อยอดได้ทั้งงาน HR</title>
+<meta name="description" content="นั่งตอบคำถามกับหัวหน้างาน หรือเอา JD ที่มีอยู่มาอัปเดต ได้ JD ครบทุกหมวดทั้งภาษาไทยและอังกฤษ แล้วต่อเป็นชุดสัมภาษณ์ แบบประเมิน แผนพัฒนา ประเมินค่างาน และผังองค์กร จาก JD ฉบับเดียว">
 <link rel="icon" type="image/png" sizes="32x32" href="/assets/icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="48x48" href="/assets/icons/favicon-48.png">
 <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
@@ -18,7 +18,7 @@
 <script>/* The app moved to app/ (2026-11-23). Old links such as …/#jds, …/#unsubscribe?… or …/?demo=1 go there. */
 (function () {
   var id = location.hash.replace(/^#/, '');
-  var page = ['', 'top', 'hr', 'gain', 'try', 'org', 'how', 'pricing', 'faq', 'join', 'contact', 'org-request'];
+  var page = ['', 'top', 'hr', 'start', 'gain', 'journey', 'try', 'org', 'how', 'pricing', 'faq', 'join', 'contact', 'org-request'];
   if (page.indexOf(id) < 0 && !/^jd-/.test(id) || /[?&](demo|theme)=/.test(location.search)) location.replace('app/' + location.search + location.hash);
 })();
 </script>
@@ -27,7 +27,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Chakra+Petch:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Symbols+2&text=%E2%9C%93%E2%9C%95%E2%96%B6%E2%96%B8%E2%97%8B%E2%97%8F%E2%86%92%E2%86%90%E2%86%97%E2%96%BE%E2%96%B4%E2%9A%A0%E2%9C%A6&display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&text=%E2%86%92%E2%86%90%E2%86%97%C2%B7%C3%97&display=swap"><!-- symbols Chakra Petch lacks: ✓ ✕ ▶ ○ ▾ ⚠ from Noto Sans Symbols 2, arrows · × from IBM Plex Sans (docs/UI-STANDARD.md 3) -->
-<link rel="stylesheet" href="assets/landing.css?v=20261206font2">
+<link rel="stylesheet" href="assets/landing.css?v=20261207v2b">
 </head>
 <body>
 
@@ -35,7 +35,7 @@
   <div class="wrap nav-in">
     <a class="logo" href="#top" aria-label="Role Intelligence"><span class="wm">RI<i></i></span><span class="logo-name">Role Intelligence</span></a>
     <nav class="nav-links" aria-label="เมนู">
-      <a href="#hr">ปัญหาที่เจอ</a><a href="#gain">ได้อะไร</a><a href="#try">ตัวอย่าง</a><a href="#pricing">ราคา</a><a href="#faq">คำถาม</a>
+      <a href="#start">เริ่มได้ 2 ทาง</a><a href="#journey">ต่อยอดจาก JD</a><a href="#try">ตัวอย่าง</a><a href="#pricing">ราคา</a><a href="#faq">คำถาม</a>
     </nav>
     <div class="nav-cta">
       <a class="link" href="app/#signin">เข้าสู่ระบบ</a>
@@ -45,40 +45,51 @@
 </header>
 
 <main>
-  <!-- ============ 1. hero: the HR reality ============ -->
-  <section class="hero">
-    <div class="wrap hero-in">
-      <div class="hero-copy">
-        <h1 class="hero-title">
-          <span class="quote">ตามข้อมูล<br>จากหัวหน้างาน<br>มาเป็นเดือน</span>
-          <span class="a"><mark>JD ก็ยังไม่เสร็จซักฉบับ !!!</mark></span>
-        </h1>
-        <p class="hero-lead">เลิกรอแบบฟอร์มที่ไม่มีใครกรอก นั่งคุยกับหัวหน้างานแล้วตอบคำถามไปด้วยกัน ระบบเขียน JD ให้ครบทุกหมวดในไม่กี่นาที แก้ได้ ดาวน์โหลดเป็น Word ได้ จะเป็นภาษาไทยหรืออังกฤษก็ได้ด้วย</p>
+  <!-- ============ 1. hero: one JD, every HR job ============ -->
+  <section class="hero2">
+    <div class="wrap hero2-in">
+      <div>
+        <h1>JD ฉบับเดียว<br><mark>ต่อยอดได้ทั้งงาน HR</mark></h1>
+        <p class="hero-lead">นั่งตอบคำถามกับหัวหน้างาน หรือเอา JD ที่มีอยู่มาอัปเดต ได้ JD ครบทุกหมวดทั้งภาษาไทยและอังกฤษ แล้วกดต่อเป็นชุดสัมภาษณ์ แบบประเมิน แผนพัฒนา และประเมินค่างาน</p>
         <div class="hero-actions">
           <a class="btn btn-pink btn-lg js-cta" href="#join">ลงชื่อขอใช้งาน <span aria-hidden="true">→</span></a>
-          <a class="btn btn-ghost btn-lg" href="#try">ดูตัวอย่างก่อน</a>
+          <a class="btn btn-ghost btn-lg btn-import" href="#start">มี JD อยู่แล้ว? <small>นำเข้าเลย</small></a>
         </div>
-        <ul class="trust">
-          <li>สมัครด้วยอีเมล ไม่ต้องใช้บัตร</li><li>รับเครดิตฟรีสูงสุด 6 เครดิต</li><li>ไม่มีรายเดือน</li>
+        <ul class="chips2">
+          <li class="lang">ไทย / English</li><li>เครดิตฟรีสูงสุด 6 เครดิต</li><li>ไม่มีรายเดือน</li>
         </ul>
       </div>
-      <figure class="hero-photo">
-        <picture><source media="(min-width: 561px) and (max-width: 960px)" srcset="assets/img/hero-wide.webp"><img src="assets/img/hero.webp" alt="หัวหน้างานอธิบายรายละเอียดงานให้ HR ฟัง" width="1100" height="1300"></picture>
-        <div class="tracker" aria-hidden="true">
-          <p class="tr-head"><span>JD ทั้งบริษัท</span><b>อยู่ที่เดียว มาตรฐานเดียวกัน</b></p>
-          <ul>
-            <li><span class="code">SAL-0003</span>ผู้จัดการฝ่ายขาย<em class="t-bp">Blueprint · Rev.02_TH</em></li>
-            <li><span class="code">FIN-0002</span>นักวิเคราะห์การเงิน<em class="t-pf">Profile · Rev.01_TH</em></li>
-            <li><span class="code">PRD-0012</span>หัวหน้าไลน์ผลิต<em class="t-pf">Profile · Rev.03_TH</em></li>
-            <li><span class="code">MKT-0005</span>การตลาดดิจิทัล<em class="n">กำลังตอบคำถาม</em></li>
-          </ul>
+
+      <div class="hub" aria-label="JD หนึ่งฉบับ ต่อเป็นเอกสาร HR ได้หลายแบบ">
+        <div class="hub-col l">
+          <div class="sat"><i style="background:#30388C"></i><b>ผังองค์กร</b><span>วาดจาก JD ทุกตำแหน่ง</span></div>
+          <div class="sat"><i style="background:#FF4FA3"></i><b>ชุดสัมภาษณ์</b><span>คำถาม + ใบให้คะแนน</span></div>
+          <div class="sat"><i style="background:#1F6B48"></i><b>แบบประเมินผลงาน</b><span>KPI + Competency</span></div>
         </div>
-        <figcaption class="credit">ภาพ: Unsplash</figcaption>
-      </figure>
+        <article class="jd-core">
+          <div class="top"><span class="jcode">SAL-0003</span><span class="tier">Role Blueprint</span></div>
+          <h3>ผู้จัดการฝ่ายขาย</h3>
+          <div class="revs"><span class="on">Rev.03_TH</span><span>Rev.03_EN</span></div>
+          <div class="lines">
+            <div>หน้าที่หลัก<i></i></div>
+            <div>ตัวชี้วัด<i class="s"></i></div>
+            <div>คุณสมบัติ<i></i></div>
+            <div>Competency<i class="s"></i></div>
+            <div>อำนาจตัดสินใจ<i></i></div>
+          </div>
+          <div class="foot2"><span>19 หมวด · Word</span><span>AI อ่านทวนแล้ว ✓</span></div>
+        </article>
+        <div class="hub-col r">
+          <div class="sat"><i style="background:#E0A100"></i><b>ประเมินค่างาน</b><span>7 ด้าน พร้อมเหตุผล</span></div>
+          <div class="sat"><i style="background:#7C4DCC"></i><b>แผนพัฒนา (IDP)</b><span>ตาม Competency ที่ขาด</span></div>
+          <div class="sat"><i style="background:#0E9F9A"></i><b>Competency Dictionary</b><span>ระดับและพฤติกรรม</span></div>
+        </div>
+        <p class="hub-cap">ทุกเอกสารอ่านจาก JD ฉบับล่าสุด แก้ JD แล้วระบบบอกว่าเอกสารไหนต้องทำใหม่</p>
+      </div>
     </div>
   </section>
 
-  <!-- ============ 2. what HR is really up against ============ -->
+  <!-- ============ 2. pain: the old punchline opens it, 3 items ============ -->
   <section class="sec pain" id="hr">
     <div class="wrap pain-in">
       <figure class="pain-photo">
@@ -87,40 +98,177 @@
       </figure>
       <div>
         <p class="kicker dark">ปัญหาที่เจอ</p>
-        <h2 class="sec-title">ทำไม JD ถึงค้างอยู่<br>ในลิสต์งานทุกปี</h2>
+        <p class="punch">ตามข้อมูลจากหัวหน้างานมาเป็นเดือน<br><mark>JD ก็ยังไม่เสร็จซักฉบับ !!!</mark></p>
+        <h2 class="sec-title" style="font-size:clamp(24px,2.6vw,32px);margin-bottom:28px">แล้วพอเสร็จ ก็เอาไปใช้ต่อไม่ได้อีก</h2>
         <ol class="costs">
-          <li><span>01</span><div><h3>ไม่รู้จะเริ่มตรงไหน</h3><p>เปิดไฟล์เปล่าแล้วนั่งนึก สุดท้ายก็ไปหา JD จากเน็ตมาแก้ชื่อตำแหน่ง</p></div></li>
-          <li><span>02</span><div><h3>คนเขียนไม่ใช่คนทำงาน</h3><p>คนที่รู้ว่างานนี้ทำอะไรจริงๆ คือหัวหน้างาน แต่เขาไม่มีเวลามานั่งเขียนให้ ส่งแบบฟอร์มไปก็ได้คืนมาไม่ครบ</p></div></li>
-          <li><span>03</span><div><h3>แต่ละฉบับหน้าตาไม่เหมือนกัน</h3><p>ใครเขียนก็เขียนแบบของตัวเอง พอจะรวมทั้งบริษัทก็ต้องมานั่งจัดใหม่ทั้งหมด</p></div></li>
-          <li><span>04</span><div><h3>เขียนเสร็จแล้วก็ใช้ต่อไม่ได้</h3><p>ไม่มีตัวชี้วัด ไม่มีคุณสมบัติที่ชัดพอ จะเอาไปตั้ง KPI หรือรับคนก็ต้องเขียนเพิ่มอีกรอบ</p></div></li>
+          <li><span>01</span><div><h3>หัวหน้างานไม่มีเวลาเขียน</h3><p>คนที่รู้ว่างานนี้ทำอะไรจริง ๆ คือหัวหน้างาน ส่งแบบฟอร์มไปก็ได้กลับมาไม่กี่บรรทัด</p></div></li>
+          <li><span>02</span><div><h3>JD เก่ามี แต่ไม่มีใครกล้าแตะ</h3><p>ไฟล์ปี 2563 คนละรูปแบบกันทุกฝ่าย จะรื้อใหม่ทั้งหมดก็ไม่มีเวลา</p></div></li>
+          <li><span>03</span><div><h3>เขียนเสร็จแล้ว ก็ต้องเริ่มใหม่อีกรอบ</h3><p>จะทำชุดสัมภาษณ์ แบบประเมิน หรือแผนพัฒนา ต้องกลับไปนั่งอ่าน JD แล้วเขียนเองทีละเอกสาร</p></div></li>
         </ol>
       </div>
     </div>
   </section>
 
-  <!-- ============ 3. what HR gets ============ -->
-  <section class="sec gain" id="gain">
+  <!-- ============ 3. two ways in ============ -->
+  <section class="sec ways" id="start">
     <div class="wrap">
-      <p class="kicker dark">ใช้แล้วได้อะไร</p>
-      <h2 class="sec-title">ไม่ต้องเขียนเอง<br>แค่ตอบคำถาม</h2>
-      <div class="gains">
-        <article class="g-card wide indigo">
-          <span class="g-num">01</span>
-          <h3>มีคำถามนำทุกข้อ</h3>
-          <p>ระบบถามเฉพาะเรื่องที่ JD ต้องมี ไม่ต้องคิดเองว่าต้องใส่อะไรบ้าง</p>
+      <p class="kicker dark">เริ่มได้ 2 ทาง</p>
+      <h2 class="sec-title">มี JD เก่าหรือไม่มี<br>ก็เริ่มได้วันนี้</h2>
+      <div class="ways-grid">
+        <article class="way">
+          <span class="no">A</span>
+          <h3>ยังไม่มี JD<br>นั่งตอบคำถามกับหัวหน้างาน</h3>
+          <p>ระบบถามทีละข้อเฉพาะเรื่องที่ JD ต้องมี AI เสนอคำตอบที่เข้ากับตำแหน่งให้กดเลือก ไม่ใช่ก็พิมพ์เอง</p>
+          <div class="q-demo">
+            <p class="q">งานหลักของตำแหน่งนี้มีอะไรบ้าง</p>
+            <div class="opts"><span class="on">✓ วางแผนยอดขายรายไตรมาส</span><span class="on">✓ ดูแลทีมขาย 8 คน</span><span>ดูแลลูกค้ารายใหญ่</span><span>+ พิมพ์เอง</span></div>
+          </div>
         </article>
-        <article class="g-card"><span class="g-num">02</span><h3>มีตัวเลือกให้กด</h3><p>AI เสนอคำตอบที่เข้ากับตำแหน่งนั้น ถ้าใช่ก็กดเลือก ถ้าไม่ใช่ก็พิมพ์เอง</p></article>
-        <article class="g-card"><span class="g-num">03</span><h3>ทุกฉบับหน้าตาเหมือนกัน</h3><p>หัวข้อและการเรียงหมวดเหมือนกันทุกตำแหน่ง ไม่ว่าใครเป็นคนทำ</p></article>
-        <article class="g-card pink"><span class="g-num">04</span><h3>ใส่ Competency ของบริษัทให้เอง</h3><p>ตั้งครั้งเดียว ทุก JD มีให้พร้อมตัวอย่างพฤติกรรม</p></article>
-        <article class="g-card"><span class="g-num">05</span><h3>ตำแหน่งคล้ายกัน ไม่ต้องทำใหม่</h3><p>คัดลอกจากตำแหน่งเดิมแล้วแก้เฉพาะส่วนที่ต่าง</p></article>
-        <article class="g-card wide"><span class="g-num">06</span><h3>AI อ่านทวนให้อีกรอบ</h3><p>JD เสร็จแล้ว ระบบตรวจให้ว่ามีตรงไหนขัดกันเองหรือเขียนเกินจากที่ตอบไว้ เช่น จำนวนลูกน้องไม่ตรงกันสองหมวด ระบบแค่ชี้จุด คุณเป็นคนตัดสินใจว่าจะแก้ไหม ไม่เสียเครดิต</p></article>
-        <article class="g-card"><span class="g-num">07</span><h3>ไทยหรืออังกฤษก็ได้</h3><p>ตอบคำถามเป็นภาษาไทย แต่ให้ JD ออกมาเป็นภาษาอังกฤษได้ JD ที่ทำเสร็จแล้วก็เปลี่ยนภาษาได้ หัวข้อเหมือนเดิมทุกหมวด</p></article>
-        <article class="g-card dark"><span class="g-num">08</span><h3>ได้ไฟล์ Word พร้อมใช้</h3><p>มีรหัสเอกสาร ฉบับแก้ไข วันที่มีผล และช่องผู้อนุมัติ ทุกครั้งที่แก้มีประวัติ ย้อนดูได้ว่าใครแก้อะไรเมื่อไร</p></article>
+        <article class="way alt">
+          <span class="no">B</span>
+          <h3>มี JD อยู่แล้ว<br>เอามาอัปเดตได้เลย</h3>
+          <p>วางข้อความหรืออัปโหลดไฟล์ Word ระบบอ่านแล้วเติมคำตอบให้ คุณแค่ตรวจข้อที่ระบบไม่แน่ใจ กับเติมข้อที่ JD เดิมไม่มี</p>
+          <div class="q-demo">
+            <p class="q">JD_Sales_Manager_2563.docx</p>
+            <div class="imp-row"><span>ชื่อตำแหน่ง · หน่วยงาน · รายงานต่อ</span><span class="t ok">เติมให้แล้ว</span></div>
+            <div class="imp-row"><span>งานหลัก 6 ข้อ</span><span class="t check">ตรวจอีกที</span></div>
+            <div class="imp-row"><span>ตัวชี้วัด</span><span class="t miss">JD เดิมไม่มี</span></div>
+          </div>
+        </article>
       </div>
     </div>
   </section>
 
-  <!-- ============ 4. try it: corporate and factory roles ============ -->
+  <!-- ============ 4. the JD you get: 4 points ============ -->
+  <section class="sec" id="gain">
+    <div class="wrap">
+      <p class="kicker dark">ได้ JD แบบไหน</p>
+      <h2 class="sec-title">JD ที่บริษัทใช้ได้จริง<br>ไม่ใช่แค่เอกสารเก็บเข้าแฟ้ม</h2>
+      <div class="get4">
+        <article><span class="n">01</span><h3>ทุกฉบับหน้าตาเหมือนกัน</h3><p>หัวข้อและการเรียงหมวดเหมือนกันทุกตำแหน่ง มีรหัสเอกสาร เลข Rev. และช่องผู้อนุมัติ</p></article>
+        <article><span class="n">02</span><h3>Competency ของบริษัท</h3><p>ตั้งครั้งเดียว ทุก JD ได้ Competency พร้อมระดับและตัวอย่างพฤติกรรม</p></article>
+        <article class="lang">
+          <span class="n">03</span><h3>ไทยและอังกฤษ คู่กันทุกฉบับ</h3>
+          <p>ทำ JD ภาษาไทยแล้วเพิ่มฉบับภาษาอังกฤษ เลข Rev. ตรงกันเสมอ แก้ต้นฉบับแล้วระบบแปลเฉพาะหมวดที่เปลี่ยน ส่งออกรายการ JD ทั้งบริษัทเป็นภาษาอังกฤษได้</p>
+          <div class="pair"><div><b>Rev.03_TH</b>ต้นฉบับ · ผู้จัดการฝ่ายขาย</div><em>↔</em><div><b>Rev.03_EN</b>ฉบับแปล · Sales Manager</div></div>
+        </article>
+        <article><span class="n">04</span><h3>AI อ่านทวนให้อีกรอบ</h3><p>บอกตรงไหนขัดกันเอง หรือเขียนเกินจากที่ตอบไว้ ก่อนส่งให้หัวหน้างานอ่าน</p></article>
+        <article><span class="n">05</span><h3>ตำแหน่งคล้ายกัน ไม่ต้องทำใหม่</h3><p>คัดลอกจากตำแหน่งเดิมแล้วแก้เฉพาะที่ต่าง</p></article>
+        <article style="grid-column: span 2; background:#080808; color:#fff"><span class="n">06</span><h3>ได้ไฟล์ Word พร้อมใช้</h3><p style="color:#C9CAC6">ทุกครั้งที่แก้มีประวัติ ย้อนกลับไปฉบับก่อนได้ รู้เสมอว่าฉบับไหนใช้อยู่</p></article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 5. along the employee journey ============ -->
+  <section class="sec journey" id="journey">
+    <div class="wrap">
+      <p class="kicker">ต่อยอดจาก JD</p>
+      <h2 class="sec-title light">JD ฉบับเดียว<br>ใช้ได้ตลอดเส้นทางของพนักงาน</h2>
+      <div class="stages" role="tablist" aria-label="ช่วงของงาน HR">
+        <button type="button" role="tab" id="st1" aria-controls="s1" aria-selected="true" data-s="s1"><small>01</small><b>วางโครงสร้าง</b>ผัง ระดับงาน ค่างาน</button>
+        <button type="button" role="tab" id="st2" aria-controls="s2" aria-selected="false" data-s="s2"><small>02</small><b>รับคน</b>สัมภาษณ์ให้ตรงงาน</button>
+        <button type="button" role="tab" id="st3" aria-controls="s3" aria-selected="false" data-s="s3"><small>03</small><b>ตั้งเป้าและประเมิน</b>KPI และแบบประเมิน</button>
+        <button type="button" role="tab" id="st4" aria-controls="s4" aria-selected="false" data-s="s4"><small>04</small><b>พัฒนาคน</b>IDP และ Competency</button>
+      </div>
+
+      <div class="stage on" id="s1" role="tabpanel" aria-labelledby="st1">
+        <div>
+          <h3>เห็นทั้งบริษัท<br>จาก JD ที่มีอยู่</h3>
+          <p>ระบบอ่าน "รายงานต่อ" จาก JD ทุกฉบับแล้ววาดผังให้ ตำแหน่งที่ยังไม่มี JD ก็ใส่ไว้ในผังได้ ส่วนประเมินค่างานใช้ข้อมูล 7 ด้านจาก Role Blueprint</p>
+          <ul class="docs">
+            <li><b>ผังองค์กร</b><span>แก้สายบังคับบัญชาและจำนวนคน ดาวน์โหลด PDF · PNG · Excel</span><em>ดูฟรี</em></li>
+            <li><b>ประเมินค่างาน</b><span>คะแนน 7 ด้าน พร้อมเหตุผลจาก JD ให้คณะกรรมการตัดสิน</span><em>1 เครดิต</em></li>
+            <li><b>รายงานระดับงานองค์กร</b><span>เรียงทุกตำแหน่งตามคะแนน ชี้จุดที่ลักลั่น</span><em>2 เครดิต</em></li>
+          </ul>
+        </div>
+        <div class="preview">
+          <h4>ผังองค์กร · บริษัทตัวอย่าง</h4>
+          <p class="sub">49 คน · 14 ตำแหน่ง</p>
+          <div class="tree">
+            <div class="tn"><div class="ob" style="--c:#FF4FA3"><b>ผู้จัดการทั่วไป</b><span>×1 คน</span></div>
+              <div class="kids">
+                <div class="tn"><div class="ob" style="--c:#1F9D55"><b>ผจก.ฝ่ายขาย</b><span>×1 · SAL-0003</span></div>
+                  <div class="kids">
+                    <div class="tn"><div class="ob" style="--c:#1F9D55"><b>หัวหน้าสาขา</b><span>×4 คน</span></div></div>
+                    <div class="tn"><div class="ob" style="--c:#1F9D55"><b>พนักงานขาย</b><span>×12 คน</span></div></div>
+                  </div>
+                </div>
+                <div class="tn"><div class="ob" style="--c:#E0A100"><b>ผจก.ฝ่ายจัดซื้อ</b><span>×1 · PUR-0001</span></div></div>
+                <div class="tn"><div class="ob plan" style="--c:#30388C"><b>ผจก.บัญชี</b><span>ยังไม่มี JD</span></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="stage" id="s2" role="tabpanel" aria-labelledby="st2">
+        <div>
+          <h3>สัมภาษณ์ทุกคน<br>ด้วยเกณฑ์เดียวกัน</h3>
+          <p>คำถามมาจากงานหลักและ Competency ใน JD กรรมการทุกคนให้คะแนนบนใบเดียวกัน ไม่ต้องคิดคำถามเองก่อนสัมภาษณ์</p>
+          <ul class="docs">
+            <li><b>ชุดสัมภาษณ์</b><span>ใบให้คะแนนพร้อมน้ำหนัก · คลังคำถามตาม Competency · เรื่องที่ไม่ควรถาม</span><em>1 เครดิต</em></li>
+          </ul>
+        </div>
+        <div class="preview">
+          <h4>ชุดสัมภาษณ์ · ผู้จัดการฝ่ายขาย</h4>
+          <p class="sub">อ่านจาก SAL-0003 Rev.03_TH</p>
+          <div class="score">
+            <div><span>วางแผนและปิดยอดขาย</span><i style="width:100%"></i><small>35%</small></div>
+            <div><span>บริหารทีมขาย</span><i style="width:72%"></i><small>25%</small></div>
+            <div><span>ความรู้สินค้าและตลาด</span><i style="width:58%"></i><small>20%</small></div>
+            <div><span>Competency: มุ่งผลลัพธ์</span><i style="width:58%"></i><small>20%</small></div>
+          </div>
+          <div class="qa"><b>เล่าถึงไตรมาสที่ยอดต่ำกว่าเป้า คุณปรับแผนอย่างไร</b><span>มุ่งผลลัพธ์ · ฟังหา: ตัวเลขจริง, สิ่งที่ลงมือเอง</span></div>
+          <div class="qa"><b>ถ้าลูกน้องคนเก่งยอดตกสองเดือนติด คุณทำอย่างไร</b><span>บริหารทีมขาย · ฟังหา: คุยตัวต่อตัว, แผนที่ติดตามได้</span></div>
+        </div>
+      </div>
+
+      <div class="stage" id="s3" role="tabpanel" aria-labelledby="st3">
+        <div>
+          <h3>ตั้ง KPI และประเมิน<br>จากงานที่ตกลงกันไว้</h3>
+          <p>JD ระดับ Role Profile ขึ้นไปมีผลงานที่ต้องได้และตัวชี้วัดอยู่แล้ว แบบประเมินดึง KPI และ Competency มาให้ ปรับน้ำหนักได้ตามนโยบายบริษัท</p>
+          <ul class="docs">
+            <li><b>ตัวชี้วัด (KPI) ใน JD</b><span>อยู่ใน Role Profile และ Role Blueprint ทุกฉบับ</span><em>ใน JD</em></li>
+            <li><b>แบบประเมินผลงาน</b><span>ส่วนผลงานตาม KPI · ส่วนพฤติกรรมตาม Competency · หัวข้อของบริษัท</span><em>1 เครดิต</em></li>
+          </ul>
+        </div>
+        <div class="preview">
+          <h4>แบบประเมินผลงาน · ผู้จัดการฝ่ายขาย</h4>
+          <p class="sub">KPI 70% · Competency 30%</p>
+          <table class="idp">
+            <tr><th>KPI</th><th>เป้า</th><th>น้ำหนัก</th></tr>
+            <tr><td>ยอดขายเทียบเป้ารายไตรมาส</td><td>≥ 100%</td><td>40%</td></tr>
+            <tr><td>ลูกค้าใหม่ต่อไตรมาส</td><td>≥ 15 ราย</td><td>30%</td></tr>
+            <tr><td>พนักงานขายลาออก</td><td>≤ 10% ต่อปี</td><td>30%</td></tr>
+          </table>
+        </div>
+      </div>
+
+      <div class="stage" id="s4" role="tabpanel" aria-labelledby="st4">
+        <div>
+          <h3>รู้ว่าแต่ละคน<br>ต้องพัฒนาเรื่องอะไร</h3>
+          <p>ระดับ Competency ที่ตำแหน่งต้องการอยู่ใน JD แล้ว แผนพัฒนาเสนอวิธีพัฒนาแต่ละเรื่อง ส่วน Dictionary และคลัง Competency ทำให้ทั้งบริษัทใช้คำเดียวกัน</p>
+          <ul class="docs">
+            <li><b>แผนพัฒนาตำแหน่ง (IDP)</b><span>วิธีพัฒนาตาม Competency และการติดตามผล</span><em>1 เครดิต</em></li>
+            <li><b>Competency Dictionary</b><span>ความหมาย ระดับ และพฤติกรรมของตำแหน่งนี้</span><em>1 เครดิต</em></li>
+            <li><b>คลัง Competency องค์กร</b><span>รวมทุกตำแหน่ง ชี้ชื่อที่ซ้ำกันและระดับที่ควรตรวจ</span><em>2 เครดิต</em></li>
+          </ul>
+        </div>
+        <div class="preview">
+          <h4>แผนพัฒนา · ผู้จัดการฝ่ายขาย</h4>
+          <p class="sub">ระดับที่ตำแหน่งต้องการ</p>
+          <table class="idp">
+            <tr><th>Competency</th><th>ระดับ</th><th>วิธีพัฒนา</th></tr>
+            <tr><td>มุ่งผลลัพธ์</td><td><span class="lv"><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i></i></span></td><td>ตั้งเป้ารายสัปดาห์กับทีม ทบทวนทุกวันศุกร์</td></tr>
+            <tr><td>พัฒนาทีม</td><td><span class="lv"><i class="f"></i><i class="f"></i><i class="f"></i><i></i><i></i></span></td><td>โค้ชพนักงานขายใหม่ 1 คนต่อไตรมาส</td></tr>
+            <tr><td>เข้าใจลูกค้า</td><td><span class="lv"><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i></i></span></td><td>ออกพบลูกค้ารายใหญ่ร่วมกับทีมเดือนละ 2 ครั้ง</td></tr>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 6. try it: four JDs written by the real engine ============ -->
   <section class="sec try" id="try">
     <div class="wrap">
       <div class="try-head">
@@ -140,67 +288,61 @@
     </div>
   </section>
 
-  <!-- ============ 5. what the company gets ============ -->
-  <section class="sec org" id="org">
-    <div class="wrap org-in">
-      <div>
-        <p class="kicker dark">ดีกับบริษัทอย่างไร</p>
-        <h2 class="sec-title">JD ที่เขียนดี<br>ช่วยงานคนทั้งบริษัท</h2>
-        <div class="chain" aria-label="จากตำแหน่งสู่ผลงาน">
-          <span>ตำแหน่ง</span><i>→</i><span>ผลงานที่ต้องได้</span><i>→</i><span>ตัวชี้วัด</span><i>→</i><span>ผลงานจริง</span>
-        </div>
-        <ul class="use-list">
-          <li><b>ตั้ง KPI ได้ง่ายขึ้น</b><span>ทุกฉบับระบุผลงานที่ต้องได้และตัวชี้วัดไว้แล้ว</span></li>
-          <li><b>รับคนได้ตรงงาน</b><span>คุณสมบัติชัด เขียนประกาศรับสมัครและตั้งคำถามสัมภาษณ์ได้เลย</span></li>
-          <li><b>รู้ว่าใครรับผิดชอบอะไร</b><span>อำนาจตัดสินใจและคนที่ต้องทำงานด้วยเขียนไว้ชัด เลิกโยนงานกัน</span></li>
-          <li><b>พร้อมเมื่อมีคนขอดู</b><span>จะเป็นผู้ตรวจ ISO ผู้บริหาร หรือพนักงานใหม่ ก็หยิบให้ได้ทันที</span></li>
-          <li><b>มีข้อมูลประเมินค่างานด้วย</b><span>Role Blueprint สรุปข้อมูลที่ใช้ประเมินค่างานไว้ให้ครบ 7 ด้าน</span></li>
-        </ul>
-      </div>
-      <figure class="uses-photo">
-        <img src="assets/img/org.webp" alt="วิศวกรสองคนสวมหมวกนิรภัยกำลังดูแบบงานร่วมกัน" loading="lazy">
-        <figcaption><b>ทุกคนเข้าใจตรงกัน</b><span>ว่าแต่ละตำแหน่งต้องทำอะไร</span></figcaption>
-      </figure>
-    </div>
-  </section>
-
-  <!-- ============ 6. before / after ============ -->
-  <section class="sec ba-sec">
+  <!-- ============ 6. the whole company in one place ============ -->
+  <section class="sec" id="org">
     <div class="wrap">
-      <p class="kicker dark">ก่อนและหลัง</p>
-      <h2 class="sec-title">จากไฟล์ที่กระจายอยู่ทุกแผนก<br>มารวมไว้ที่เดียว</h2>
-      <div class="ba">
-        <div class="before">
-          <p class="ba-label">ก่อน</p>
-          <div class="file"><b>W</b><span>JD_Sales_Manager_2563.docx</span><em>แก้ล่าสุด 2563</em></div>
-          <div class="file"><b>X</b><span>JD_ทั้งหมด_ฝ่ายบัญชี_final_v4.xlsx</span><em>คนละรูปแบบกับฝ่ายอื่น</em></div>
-          <div class="file"><b>W</b><span>JD_QA_ใหม่ล่าสุด(2).docx</span><em>ไม่รู้ฉบับไหนใช้จริง</em></div>
-          <div class="file"><b>@</b><span>“พี่ HR ครับ ขอเลื่อนส่งข้อมูลอีกอาทิตย์นะครับ”</span><em>อีเมลหัวหน้างาน</em></div>
-          <p class="ba-sum">ใกล้รอบตรวจทีไร ต้องไล่รวบรวมใหม่ทุกที</p>
-        </div>
-        <div class="arrow" aria-hidden="true">→</div>
-        <div class="after">
-          <p class="ba-label">หลัง</p>
-          <div class="doc-row head"><strong>JD ทั้งบริษัท</strong><span class="rev">214 ตำแหน่ง</span></div>
-          <div class="doc-row"><span><span class="code">SAL-0003</span> ผู้จัดการฝ่ายขาย</span><i>Rev.02_TH</i></div>
-          <div class="doc-row"><span><span class="code">FIN-0002</span> นักวิเคราะห์การเงิน</span><i>Rev.01_TH</i></div>
-          <div class="doc-row"><span><span class="code">PRD-0012</span> หัวหน้าไลน์ผลิต</span><i>Rev.03_TH</i></div>
-          <div class="doc-row"><span>หัวข้อครบเหมือนกัน · Competency ของบริษัท · ไฟล์ Word</span><i>ทุกฉบับ</i></div>
-          <p class="ba-sum">หาเจอทุกฉบับ รู้ว่าฉบับไหนใช้อยู่</p>
-        </div>
+      <p class="kicker dark">ทั้งบริษัทในที่เดียว</p>
+      <h2 class="sec-title">จากไฟล์ที่กระจายอยู่ทุกแผนก<br>เป็นระบบเดียวที่ผู้บริหารเปิดดูได้</h2>
+      <div class="company-grid">
+        <article class="cbox">
+          <h3>JD ทุกตำแหน่ง มาตรฐานเดียว</h3>
+          <p>รู้ว่าตำแหน่งไหนมี JD แล้ว ฉบับไหนใช้อยู่ ภาษาไหนพร้อม</p>
+          <div class="shot">
+            <div class="row-l"><span>ผู้จัดการฝ่ายขาย</span><code>Rev.03_TH · EN</code></div>
+            <div class="row-l"><span>นักวิเคราะห์การเงิน</span><code>Rev.01_TH</code></div>
+            <div class="row-l"><span>หัวหน้าไลน์ผลิต</span><code>Rev.02_EN · TH</code></div>
+            <div class="row-l"><span>การตลาดดิจิทัล</span><code>กำลังตอบคำถาม</code></div>
+          </div>
+        </article>
+        <article class="cbox">
+          <h3>ผังองค์กรที่อัปเดตตาม JD</h3>
+          <p>แก้ JD หรือเพิ่มตำแหน่ง ผังเปลี่ยนตาม ไม่ต้องวาดใน PowerPoint ใหม่ทุกครั้ง</p>
+          <div class="shot">
+            <div class="tree">
+              <div class="tn"><div class="ob" style="--c:#FF4FA3"><b>ผู้จัดการทั่วไป</b></div>
+                <div class="kids">
+                  <div class="tn"><div class="ob" style="--c:#1F9D55"><b>ฝ่ายขาย</b><span>23 คน</span></div></div>
+                  <div class="tn"><div class="ob" style="--c:#E0A100"><b>จัดซื้อ</b><span>9 คน</span></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+        <article class="cbox">
+          <h3>ส่งออกรายการ JD เป็น Excel</h3>
+          <p>เลือกคอลัมน์ได้ ไทยหรืออังกฤษ ใช้นำเข้า HRIS หรือส่งผู้ตรวจ ISO</p>
+          <div class="shot">
+            <table class="xl">
+              <tr><th>Code</th><th>Position</th><th>Rev.</th></tr>
+              <tr><td class="mono">SAL-0003</td><td>Sales Manager</td><td class="mono">03_EN</td></tr>
+              <tr><td class="mono">FIN-0002</td><td>Financial Analyst</td><td class="mono">01_EN</td></tr>
+              <tr><td class="mono">PRD-0012</td><td>Line Supervisor</td><td class="mono">02_EN</td></tr>
+            </table>
+          </div>
+        </article>
       </div>
     </div>
   </section>
 
-  <!-- ============ 7. how it works + responsible AI ============ -->
+  <!-- ============ 7. how it works + responsible AI (same as today) ============ -->
   <section class="sec how" id="how">
     <div class="wrap">
       <p class="kicker">ทำงานอย่างไร</p>
-      <h2 class="sec-title light">3 ขั้นตอน<br>ใช้เวลาไม่กี่นาที</h2>
+      <h2 class="sec-title light">3 ขั้นตอน<br>แล้วต่อยอดได้ทุกเมื่อ</h2>
       <ol class="steps">
-        <li><span class="step-no">01</span><h3>บอกเราเรื่องบริษัทสั้นๆ</h3><p>ทำธุรกิจอะไร เป้าหมายปีนี้คืออะไร และ Competency ที่อยากให้ทุกคนมี ทำครั้งเดียว</p></li>
-        <li><span class="step-no">02</span><h3>ตอบคำถามเรื่องงาน</h3><p>ทำเองก็ได้ หรือนั่งคุยกับหัวหน้างานแล้วตอบไปด้วยกันก็ได้</p></li>
-        <li><span class="step-no">03</span><h3>อ่าน แก้ แล้วนำไปใช้</h3><p>แก้ในหน้าจอได้ทุกหมวด แล้วดาวน์โหลดเป็นไฟล์ Word</p></li>
+        <li><span class="step-no">01</span><h3>บอกเราเรื่องบริษัทสั้น ๆ</h3><p>ทำธุรกิจอะไร เป้าหมายปีนี้ และ Competency ที่อยากให้ทุกคนมี ทำครั้งเดียว</p></li>
+        <li><span class="step-no">02</span><h3>ตอบคำถาม หรือนำเข้า JD เดิม</h3><p>ทำเองหรือนั่งคุยกับหัวหน้างานก็ได้ ไทยหรืออังกฤษก็ได้</p></li>
+        <li><span class="step-no">03</span><h3>ใช้ JD แล้วกดต่อยอด</h3><p>ดาวน์โหลด Word แล้วทำชุดสัมภาษณ์ แบบประเมิน แผนพัฒนา จาก JD ฉบับเดียวกัน</p></li>
       </ol>
       <button type="button" class="btn btn-pink btn-lg video-open js-video-open" data-yt="aD_j7jd-yoQ">
         <span class="video-open-play" aria-hidden="true">▶</span> ดูวิธีใช้งาน <small>2 นาที 45 วินาที</small>
@@ -208,8 +350,8 @@
       <div class="principle">
         <p class="big">AI ช่วยเขียน<br><span>คุณเป็นคนตัดสินใจ</span></p>
         <ul>
-          <li><div><b>AI แค่เสนอ คุณเป็นคนเลือก</b>ทุกอย่างที่อยู่ใน JD มาจากตัวเลือกที่คุณกดเลือก หรือคำที่คุณพิมพ์เอง</div></li>
-          <li><div><b>แก้ได้ทุกบรรทัด</b>ถ้าแก้แล้วไม่ชอบ ย้อนกลับไปฉบับก่อนหน้าได้ทุกครั้ง</div></li>
+          <li><div><b>AI แค่เสนอ คุณเป็นคนเลือก</b>ทุกอย่างใน JD และเอกสารต่อยอดมาจากตัวเลือกที่คุณกด หรือคำที่คุณพิมพ์เอง</div></li>
+          <li><div><b>แก้ได้ทุกบรรทัด</b>ย้อนกลับไปฉบับก่อนหน้าได้ทุกครั้ง</div></li>
           <li><div><b>ข้อมูลบริษัทไม่รั่วไปไหน</b>ชื่อบริษัทไม่ถูกส่งให้ AI และบริษัทอื่นมองไม่เห็นข้อมูลของคุณ</div></li>
         </ul>
       </div>
@@ -237,6 +379,28 @@
           <p class="fit">ฉบับเต็ม ใช้ได้กับทุกงาน HR ตั้งแต่วางโครงสร้างจนถึงประเมินค่างาน</p>
           <ul><li>ทุกอย่างใน Profile</li><li>ขอบเขตงานและอำนาจตัดสินใจ</li><li>ข้อมูลประเมินค่างาน</li><li>ครบ 19 หมวด</li></ul>
         </article>
+      </div>
+      <div class="addon">
+        <div>
+          <h3>ต่อยอดจาก JD</h3>
+          <ul>
+            <li><span>ฉบับภาษาอังกฤษ (หรือไทย) ของ JD</span><b>1 เครดิต</b></li>
+            <li><span>ชุดสัมภาษณ์ · แบบประเมิน · แผนพัฒนา · ประเมินค่างาน · Competency Dictionary (ต่อฉบับ)</span><b>1 เครดิต</b></li>
+            <li><span>คลัง Competency องค์กร · รายงานระดับงาน</span><b>2 เครดิต</b></li>
+            <li><span>ผังองค์กร · ส่งออกรายการ JD (ดาวน์โหลดผังได้เมื่อมี Role Profile ขึ้นไป 1 ตำแหน่ง)</span><b>ฟรี</b></li>
+          </ul>
+        </div>
+        <div class="set">
+          <h3>ตัวอย่าง: ครบชุด 1 ตำแหน่ง</h3>
+          <ul>
+            <li><span>Role Blueprint</span><b>4</b></li>
+            <li><span>ชุดสัมภาษณ์</span><b>1</b></li>
+            <li><span>แบบประเมินผลงาน</span><b>1</b></li>
+            <li><span>แผนพัฒนา (IDP)</span><b>1</b></li>
+            <li><span>ประเมินค่างาน</span><b>1</b></li>
+          </ul>
+          <p class="sum"><b>8</b><span>เครดิต · ราว 790 ฿ ต่อตำแหน่ง (แพ็ก 100 เครดิต)</span></p>
+        </div>
       </div>
       <div class="free-start">
         <p class="free-num"><b>6</b><span class="fn">เครดิต<br>ฟรี</span></p>
@@ -273,9 +437,11 @@
         </aside>
       </div>
       <div class="faq">
-        <details open><summary>HR ไม่ได้ทำงานตำแหน่งนั้นเอง จะตอบได้ไหม</summary><p>ได้ครับ ใช้คำถามในระบบไปคุยกับหัวหน้างาน แล้วให้เขากดเลือกตัวเลือกที่ตรงงานจริง ข้อไหนไม่แน่ใจ ข้ามไปก่อนแล้วกลับมาตอบทีหลังได้</p></details>
+        <details open><summary>มี JD เก่าอยู่แล้ว ต้องทำใหม่หมดไหม</summary><p>ไม่ต้องครับ วางข้อความหรืออัปโหลดไฟล์ Word ระบบเติมคำตอบจาก JD เดิมให้ คุณตรวจข้อที่ระบบไม่แน่ใจกับเติมข้อที่ JD เดิมไม่มี แล้วได้ JD รูปแบบใหม่ทั้งฉบับ</p></details>
+        <details><summary>ได้ JD ทั้งภาษาไทยและอังกฤษไหม</summary><p>ได้ครับ ทำต้นฉบับภาษาไหนก็ได้ แล้วเพิ่มอีกภาษาได้ 1 เครดิต เลข Rev. ของสองภาษาตรงกันเสมอ แก้ต้นฉบับแล้วอัปเดตฉบับแปลเฉพาะหมวดที่เปลี่ยน</p></details>
+        <details><summary>เอกสารต่อยอด เช่น ชุดสัมภาษณ์ ทำจากอะไร</summary><p>ทำจาก JD ฉบับล่าสุดของตำแหน่งนั้น AI ไม่ได้แต่งเรื่องงานขึ้นมาเอง แก้ได้ทุกบรรทัดและดาวน์โหลดเป็น Word ถ้า JD เปลี่ยน ระบบบอกว่าเอกสารไหนควรทำใหม่</p></details>
+        <details><summary>HR ไม่ได้ทำงานตำแหน่งนั้นเอง จะตอบได้ไหม</summary><p>ได้ครับ ใช้คำถามในระบบไปคุยกับหัวหน้างาน แล้วให้เขากดเลือกตัวเลือกที่ตรงงานจริง ข้อไหนไม่แน่ใจ ข้ามไปก่อนแล้วกลับมาตอบทีหลังได้</p></details>
         <details><summary>JD ที่ได้ ใช้ได้เลยไหม</summary><p>ได้ร่างที่หัวข้อครบและเขียนจากคำตอบจริง แต่ควรให้หัวหน้างานอ่านทวนก่อนใช้ทุกครั้ง แก้ในหน้าจอได้เลย และแก้เองไม่เสียเครดิต</p></details>
-        <details><summary>เขียนเป็นภาษาอังกฤษได้ไหม</summary><p>ได้ครับ เลือกได้ทั้งภาษาที่ใช้ตอบคำถามและภาษาของ JD เช่น ตอบเป็นไทยแต่ให้ JD ออกมาเป็นภาษาอังกฤษ</p></details>
         <details><summary>ต่างจากให้ Gen AI ช่วยเขียนอย่างไร</summary><p>Gen AI ทั่วไปเขียนตามที่คุณสั่ง คุณต้องรู้เองว่าจะสั่งอะไร ต้องเล่าเรื่องบริษัทใหม่ทุกครั้ง และได้หน้าตาไม่เหมือนกันในแต่ละรอบ ถ้าข้อมูลไม่พอ มันก็มักเติมให้เองจนดูครบ</p><p>ที่นี่ระบบเป็นคนถาม คุณแค่ตอบเรื่องงานจริง ทุกฉบับมีหัวข้อครบเหมือนกัน ใช้ข้อมูลบริษัทและ Competency ชุดเดียวกันทั้งบริษัท มีรหัสเอกสาร ประวัติการแก้ไข และ AI อ่านทวนให้ว่ามีตรงไหนเขียนเกินจากที่ตอบไว้ JD ทุกตำแหน่งเก็บไว้ที่เดียว ไม่ต้องไล่หาในแชตเก่า</p></details>
         <details><summary>ใช้ประเมินค่างานได้ไหม</summary><p>Role Blueprint มีข้อมูลที่ใช้ประเมินค่างานครบ 7 ด้าน ระบบไม่ได้ให้คะแนนแทน แต่คณะกรรมการใช้ข้อมูลนี้ประเมินต่อได้เลย</p></details>
         <details><summary>ใช้เป็นเอกสารตอนตรวจ ISO ได้ไหม</summary><p>JD มีหน้าที่ ความรับผิดชอบ สมรรถนะที่ต้องมี รหัสเอกสาร และประวัติการแก้ไข ซึ่งเป็นสิ่งที่ผู้ตรวจมักขอดู แต่จะใช้ได้แค่ไหนขึ้นกับระบบเอกสารของแต่ละบริษัท</p></details>
@@ -315,7 +481,7 @@
   <section class="final" id="contact">
     <img src="assets/img/final.webp" alt="" loading="lazy">
     <div class="wrap final-in">
-      <h2><span>ลงชื่อวันนี้ ได้ใช้ก่อน<i class="dot"></i></span><span class="sub">เลือกตำแหน่งที่ค้างไว้นานที่สุดก่อนก็ได้</span></h2>
+      <h2><span>ลงชื่อวันนี้ ได้ใช้ก่อน<i class="dot"></i></span><span class="sub">เลือกตำแหน่งที่ค้างไว้นานที่สุด หรือ JD เก่าที่ถึงเวลาอัปเดต</span></h2>
       <div class="final-cta">
         <a class="btn btn-pink btn-lg js-cta" href="#join">ลงชื่อขอใช้งาน <span aria-hidden="true">→</span></a>
         <p>ทยอยเปิดทุกวัน · ถึงคิวรับเครดิตฟรีสูงสุด 6 เครดิต</p>
@@ -358,7 +524,7 @@
 
 <script src="assets/thai-wrap.js?v=20261123n"></script>
 <script src="assets/sample-jds.js?v=20261123b"></script>
-<script src="assets/landing.js?v=20261123h"></script>
+<script src="assets/landing.js?v=20261207v2"></script>
 <script src="config.js?v=20261125a"></script>
 <script src="assets/launch.js?v=20261127a"></script>
 </body>

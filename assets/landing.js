@@ -117,9 +117,25 @@
   });
   render(document.querySelector('.roles [aria-selected="true"]').dataset.role);
 
+  // "ต่อยอดจาก JD": four stages of the employee journey as tabs (arrow keys move between them).
+  var stageTabs = [].slice.call(document.querySelectorAll('.stages [role=tab]'));
+  function stage(b, focus) {
+    stageTabs.forEach(function (x) { var on = x === b; x.setAttribute('aria-selected', String(on)); x.tabIndex = on ? 0 : -1; });
+    document.querySelectorAll('.stage').forEach(function (p) { p.classList.toggle('on', p.id === b.dataset.s); });
+    if (focus) b.focus();
+  }
+  stageTabs.forEach(function (b, i) {
+    b.addEventListener('click', function () { stage(b); });
+    b.addEventListener('keydown', function (e) {
+      var d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+      if (d) { e.preventDefault(); stage(stageTabs[(i + d + stageTabs.length) % stageTabs.length], true); }
+    });
+  });
+  if (stageTabs.length) stage(stageTabs[0]);
+
   // Sections slide in once as they come into view.
   if (!('IntersectionObserver' in window) || calm) return;
-  var els = document.querySelectorAll('.sec-title, .costs li, .g-card, .chain, .ba > div, .steps li, .principle, .use-list li, .tier, .pack, .ent, .faq details, .pain-photo, .uses-photo');
+  var els = document.querySelectorAll('.sec-title, .costs li, .g-card, .way, .get4 article, .cbox, .addon > div, .chain, .ba > div, .steps li, .principle, .use-list li, .tier, .pack, .ent, .faq details, .pain-photo, .uses-photo');
   els.forEach(function (e) { e.classList.add('reveal'); });
   var io = new IntersectionObserver(function (entries) {
     entries.forEach(function (en) { if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); } });
