@@ -504,7 +504,7 @@
         ui.pageHead((lang === 'en' ? o.name.replace(/^.*\((.*)\)$/, '$1') : o.name) + ' · ' + ui.rev(d.version, lang), o.title, actions),
         o.scope === 'org' ? h('p.muted.small', { text: 'รวมจาก ' + o.sourceCount + ' เอกสาร · เอกสารต้นทางไม่ถูกแก้ไขจากรายงานนี้' }) : null,
         o.scope === 'org' && o.sourcesNewer ? ui.note('info', 'เอกสารต้นทาง ' + o.sourcesNewer + ' ฉบับถูกแก้หลังจากสร้างรายงานนี้ ถ้าต้องการให้ตรงกัน สร้างรายงานใหม่ได้ที่หน้า "ต่อยอดจาก JD" (2 เครดิต) ฉบับนี้ยังอยู่') : null,
-        o.scope === 'org' ? null : h('p.muted.small', {}, 'ทำจาก ', h('a', { href: '#jd/' + src.positionId + '/' + src.version, text: 'JD ' + ui.rev(src.version, o.sourceLang || src.lang) }),
+        o.scope === 'org' ? null : h('p.muted.small', {}, 'ทำจาก ', h('a', { href: '#jd/' + src.positionId + '/' + (o.sourceTranslation ? src.lang : src.version), text: 'JD ' + ui.rev(src.version, o.sourceLang || src.lang) }),   // a translation: its page (the newest one in that language)
           ' · JD ไม่ถูกแก้ไขจากเอกสารนี้'),
         o.jdNewer ? ui.note('info', 'JD ของตำแหน่งนี้มี Rev. ใหม่กว่าที่ใช้ทำเอกสารนี้แล้ว ถ้าต้องการให้ตรงกับ JD ล่าสุด สร้างเอกสารใหม่ได้จากหน้า JD (1 เครดิต) ฉบับนี้ยังอยู่') : null,
         !d.latest ? ui.note('warn', 'กำลังดู ' + ui.rev(d.version, lang) + ' (ฉบับเก่า อ่านอย่างเดียว)') : null,

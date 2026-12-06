@@ -300,6 +300,7 @@
     var last = o.versions[o.versions.length - 1];
     return { output: { id: o.id, kind: o.kind, name: demoKindName(k), title: o.title, status: 'success', version: last.version, lang: last.lang, source: o.source,
         scope: k.scope || 'jd', sourceCount: o.count || 1, sourcesNewer: 0,
+        sourceTranslation: !!(o.source.positionId && o.source.lang && (vers(o.source.positionId).filter(function (v) { return v.version === o.source.version; })[0] || { jd: {} }).jd.lang !== o.source.lang),
         jdNewer: !!(latestJd && latestJd.version > o.source.version), created_at: o.created_at, updated_at: last.created_at },
       version: v.version, latest: v === last, content: v.content, sections: k.sections, freeAiEdits: Math.max(0, 3 - o.aiUsed),
       scale: k.scaleAfter ? { after: k.scaleAfter, rows: (window.RI_DEMO.outputScale || {})[v.content.lang === 'en' ? 'en' : 'th'] || [] } : null, hasForm: !!k.hasForm, formNote: k.formNote || '',
