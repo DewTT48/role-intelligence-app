@@ -19,9 +19,9 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Chakra+Petch:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Anuphan:wght@500;600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Symbols+2&text=%E2%9C%93%E2%9C%95%E2%96%B6%E2%96%B8%E2%97%8B%E2%97%8F%E2%86%92%E2%86%90%E2%86%97%E2%96%BE%E2%96%B4%E2%9A%A0%E2%9C%A6&display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&text=%E2%86%92%E2%86%90%E2%86%97%C2%B7%C3%97&display=swap"><!-- symbols Chakra Petch lacks: ✓ ✕ ▶ ○ ▾ ⚠ from Noto Sans Symbols 2, arrows · × from IBM Plex Sans (docs/UI-STANDARD.md 3) -->
-<link rel="stylesheet" href="../assets/styles.css?v=20261206exl">
+<link rel="stylesheet" href="../assets/styles.css?v=20261207org">
 <link rel="stylesheet" href="../assets/theme-poster.css?v=20261206font2">
-<link rel="stylesheet" href="../assets/standard.css?v=20261206spd">
+<link rel="stylesheet" href="../assets/standard.css?v=20261207tog">
 <script>/* look: the Persone style is the default; ?theme=classic shows the old look (remembered in this browser) */
 (function () { try { var m = /[?&]theme=(\w+)/.exec(location.search); var t = m ? m[1] : localStorage.getItem('ri.theme');
   if (m) localStorage.setItem('ri.theme', t); document.documentElement.classList.toggle('poster', t !== 'classic'); } catch (e) {} })();</script>
@@ -45,6 +45,7 @@
       <a href="#quest" data-route="quest">สร้าง JD</a>
       <a href="#jds" data-route="jds">JD ของฉัน</a>
       <a href="#org" data-route="org" id="nav-org" hidden>ต่อยอดจาก JD</a>
+      <a href="#chart" data-route="chart" id="nav-chart" hidden>ผังองค์กร</a>
       <a href="#company" data-route="company">ข้อมูลบริษัท</a>
       <span class="nav-sep" aria-hidden="true"></span>
       <a href="#credits" data-route="credits">เครดิต</a>
@@ -63,7 +64,7 @@
 </div>
 <script src="../config.js?v=20261123m"></script>
 <script src="../assets/demo-data.js?v=20261130s"></script>
-<script src="../assets/api.js?v=20261206lnk"></script>
+<script src="../assets/api.js?v=20261207org2"></script>
 <script src="../assets/ui.js?v=20261206rev"></script>
 <script src="../assets/pages-account.js?v=20261206tr"></script>
 <script src="../assets/pages-pay.js?v=20261205exp"></script>
@@ -75,8 +76,9 @@
 <script src="../assets/pages-jd.js?v=20261206out"></script>
 <script src="../assets/pages-doc.js?v=20261206lnk"></script>
 <script src="../assets/pages-org.js?v=20261206rev"></script>
+<script src="../assets/pages-chart.js?v=20261207tog"></script>
 <script src="../assets/pages-admin.js?v=20261206tr"></script>
-<script src="../assets/thai-wrap.js?v=20261123n"></script>
-<script src="../assets/app.js?v=20261206spd"></script>
+<script src="../assets/thai-wrap.js?v=20261207org"></script>
+<script src="../assets/app.js?v=20261207org"></script>
 </body>
 </html>

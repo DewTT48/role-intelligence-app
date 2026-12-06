@@ -78,6 +78,8 @@
       navOrg.classList.toggle('has-new', !!me.outputsNew);
       navOrg.title = 'ต่อยอดจาก JD';
     }
+    var navChart = document.getElementById('nav-chart');
+    if (navChart) navChart.hidden = !(me.features || {}).orgChart || app.financeOnly();
     var tb = document.getElementById('topbar');
     if (tb) {
       tb.hidden = false;

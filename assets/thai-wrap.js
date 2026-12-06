@@ -15,7 +15,7 @@
   var GLUE_NEXT = ['การ', 'ความ', 'ผู้', 'นัก', 'ไม่', 'ที่', 'ซึ่ง', 'และ', 'หรือ', 'เพื่อ', 'ของ', 'ใน', 'จาก', 'กับ', 'แต่', 'โดย', 'ให้',
     'ทุก', 'แต่ละ', 'จะ', 'ต้อง', 'ควร', 'ยัง', 'กำลัง', 'เป็น', 'มี', 'ตาม', 'ด้าน', 'เรื่อง', 'ระหว่าง', 'สำหรับ', 'ถ้า', 'หาก', 'ว่า', 'อย่าง', 'ได้รับ', 'ราย', 'ส่วน', 'ปรับ', 'เกี่ยว', 'แผน', 'ระบบ'];
   var MAX = 18; // a phrase longer than this may still break, so narrow columns never overflow
-  var SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, INPUT: 1, SELECT: 1, OPTION: 1, CODE: 1 };
+  var SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, INPUT: 1, SELECT: 1, OPTION: 1, CODE: 1, svg: 1, text: 1, tspan: 1 };   // SVG text is placed by the org chart itself
 
   // English words and numbers inside Thai sentences ("AI", "HR", "JD", "Rev. 2", "300") belong with the Thai next to them:
   // the space beside them is not a clause break. Words that start a new clause are where a line may still break.

@@ -189,6 +189,58 @@
     return max + 1;
   }
   function newIds(row) { var n = ('000' + nextNum()).slice(-4); row.refNo = 'JD-' + n; row.code = (db.org.code_prefix || 'JD-') + n; return row; }
+  // ---- org chart helpers (demo) ----
+  var ORG_COLORS = ['indigo', 'pink', 'green', 'amber', 'teal', 'violet', 'orange', 'slate'];
+  function orgKey(t) { return String(t || '').replace(/^(ฝ่าย|แผนก|หน่วยงาน|ส่วน)\s*/, '').replace(/\s+/g, '').toLowerCase(); }
+  function orgRows() {
+    if (!db.planned) db.planned = [{ id: 'pos_planned_md', title: 'กรรมการผู้จัดการ', parentStatus: 'top', parentId: '', headcount: 1, level: 'ผู้บริหาร', departmentId: '' }];
+    return db.positions.filter(function (x) { return x.title; }).concat(db.planned);
+  }
+  /** Departments from what customers typed; spellings that differ only by ฝ่าย/แผนก/spaces become one department to confirm. */
+  function orgDepts() {
+    db.departments = db.departments || [];
+    db.positions.forEach(function (x) {
+      var t = String(x.department || (x.answers || {}).department || '').trim();
+      if (!t || x.departmentId) return;
+      var d = db.departments.filter(function (y) { return orgKey(y.name) === orgKey(t) || y.aliases.some(function (a) { return orgKey(a) === orgKey(t); }); })[0];
+      if (!d) { d = { id: 'dep_' + db.departments.length + '_' + Date.now(), name: t, color: ORG_COLORS[db.departments.length % ORG_COLORS.length], aliases: [], confirmed: true }; db.departments.push(d); }
+      else if (d.name !== t && d.aliases.indexOf(t) < 0) { d.aliases.push(t); d.confirmed = false; }
+      x.departmentId = d.id;
+    });
+  }
+  function orgStructure() {
+    orgDepts();
+    var rows = orgRows();
+    var byTitle = {}; rows.forEach(function (x) { byTitle[String(x.title).trim()] = x; });
+    var out = rows.map(function (x) {
+      var planned = db.positions.indexOf(x) < 0;
+      var said = planned ? '' : String((x.answers || {}).reports_to || '').trim();
+      if (!planned && x.parentStatus === undefined) {   // first look: match "รายงานต่อ" to a title
+        var hit = byTitle[said] || rows.filter(function (y) { return y !== x && said && (said.indexOf(y.title) >= 0 || String(y.title).indexOf(said) >= 0); })[0];
+        x.parentId = hit && hit !== x ? hit.id : ''; x.parentStatus = x.parentId ? (byTitle[said] ? 'confirmed' : 'guess') : '';
+      }
+      var vs = planned ? [] : vers(x.id), last = vs[vs.length - 1];
+      return { id: x.id, title: x.title, titleEn: '', code: planned ? '' : x.code || '', status: planned ? 'planned' : x.status || 'draft', hasJd: !!last,
+        tier: last ? last.tier : '', version: last ? last.version : 0, lang: last ? (last.jd.lang || 'th') : (x.jdLang || 'th'), departmentId: x.departmentId || '',
+        departmentText: planned ? '' : String(x.department || ''), parentId: x.parentId || '', parentStatus: x.parentStatus || '', headcount: x.headcount === undefined ? '' : x.headcount,
+        level: x.level || '', reportsToText: said, directReports: 0 };
+    });
+    var ids = {}; out.forEach(function (x) { ids[x.id] = x; });
+    out.forEach(function (x) { if (x.parentId && !ids[x.parentId]) { x.parentId = ''; x.parentStatus = ''; } if (x.parentId) ids[x.parentId].directReports++; });
+    var checks = [];
+    out.forEach(function (x) {
+      var boss = ids[x.parentId];
+      if (boss && x.reportsToText && x.parentStatus !== 'guess' && x.reportsToText !== boss.title) checks.push({ id: x.id, kind: 'text', text: 'JD เขียนว่ารายงานต่อ "' + x.reportsToText + '" แต่ในผังเป็น ' + boss.title + ' · แก้ข้อความใน JD ได้ตอนทำฉบับถัดไป' });
+      if (x.directReports > 12) checks.push({ id: x.id, kind: 'wide', text: 'ลูกน้องโดยตรง ' + x.directReports + ' ตำแหน่ง มากกว่า 12' });
+      if (!x.parentId && x.parentStatus !== 'top' && out.length > 1) checks.push({ id: x.id, kind: 'noBoss', text: 'ยังไม่ได้ระบุว่ารายงานต่อใคร' });
+    });
+    var tops = out.filter(function (x) { return x.parentStatus === 'top'; });
+    var pl = out.filter(function (x) { return x.status === 'planned'; });
+    if (pl.length) checks.push({ id: '', kind: 'planned', text: pl.length + ' ตำแหน่งยังไม่มี JD: ' + pl.map(function (x) { return x.title; }).join(', ') });
+    if (tops.length > 1) checks.push({ id: '', kind: 'manyTops', text: 'มีตำแหน่งบนสุด ' + tops.length + ' ตำแหน่ง ปกติผังมีบนสุดตำแหน่งเดียว' });
+    return { org: { name: db.org.name || '' }, departments: JSON.parse(JSON.stringify(db.departments)), positions: out, checks: checks,
+      canDownload: out.some(function (x) { return x.tier === 'silver' || x.tier === 'gold'; }), spanWide: 12, colors: ORG_COLORS };
+  }
   function vers(id) { return db.versions.filter(function (v) { return v.positionId === id; }); }
   function addVersion(id, tier, jd, noBump) {
     var n = vers(id).reduce(function (m, v) { return Math.max(m, v.version); }, 0) + 1;   // max + 1, like nextJdVersion_
@@ -748,6 +800,72 @@
       });
       return { items: items, count: items.length, credits: Math.round(items.reduce(function (n, x) { return n + x.credits; }, 0) * 10) / 10, balance: balance() };
     },
+    // ---- org chart (demo copy of OrgStructure.structure/save; docs/DESIGN-org-structure.md 7) ----
+    'org.structure': function () { return orgStructure(); },
+    'org.structure.save': function (p) {
+      var real = {}; db.positions.forEach(function (x) { real[x.id] = x; });
+      var planned = {}; (db.planned || []).forEach(function (x) { planned[x.id] = x; });
+      var map = {};
+      (p.added || []).forEach(function (a, i) {
+        var t = String(a.title || '').trim();
+        if (!t) throw fail('BAD_VALUE', 'ใส่ชื่อตำแหน่งที่เพิ่มให้ครบ');
+        map[a.tempId] = 'pl_' + Date.now() + '_' + i;
+      });
+      var parentOf = {};
+      var all = (p.rows || []).concat((p.added || []).map(function (a) { return Object.assign({}, a, { id: map[a.tempId] }); }));
+      all.forEach(function (r) { parentOf[r.id] = r.top ? '' : (map[r.parentId] || r.parentId || ''); });
+      Object.keys(parentOf).forEach(function (id) {
+        var seen = {}, cur = id;
+        while (cur) { if (seen[cur]) throw fail('ORG_CYCLE', 'สายบังคับบัญชาวนกลับมาที่เดิม ตรวจช่อง "รายงานต่อ" อีกครั้ง'); seen[cur] = 1; cur = parentOf[cur]; }
+      });
+      db.planned = db.planned || [];
+      all.forEach(function (r) {
+        var row = real[r.id] || planned[r.id];
+        if (!row) { row = { id: r.id, title: String(r.title).trim() }; db.planned.push(row); }
+        row.parentId = parentOf[r.id]; row.parentStatus = r.top ? 'top' : row.parentId ? 'confirmed' : '';
+        row.headcount = r.headcount === '' || r.headcount == null ? '' : Math.max(0, Math.floor(Number(r.headcount) || 0));
+        row.level = String(r.level || '').trim().slice(0, 60); row.departmentId = r.departmentId || '';
+      });
+      return orgStructure();
+    },
+    'org.planned.delete': function (p) {
+      if (orgRows().some(function (x) { return x.parentId === p.id; })) throw fail('HAS_CHILDREN', 'มีตำแหน่งที่รายงานต่อกล่องนี้ ย้ายไปหาหัวหน้าคนอื่นก่อน');
+      db.planned = (db.planned || []).filter(function (x) { return x.id !== p.id; });
+      return orgStructure();
+    },
+    'org.planned.start': function (p) {
+      var pl = (db.planned || []).filter(function (x) { return x.id === p.id; })[0];
+      if (!pl) throw fail('NOT_FOUND', 'ไม่พบตำแหน่งนี้');
+      var d = (db.departments || []).filter(function (x) { return x.id === pl.departmentId; })[0];
+      var row = newIds({ id: 'pos_' + Date.now(), status: 'draft', paidTier: '', answers: { position_title: pl.title, department: d ? d.name : '' }, skipped: [],
+        title: pl.title, department: d ? d.name : '', updated_at: now(), answerLang: 'th', jdLang: db.org.jd_lang || 'th' });
+      ['parentId', 'parentStatus', 'headcount', 'level', 'departmentId'].forEach(function (k) { row[k] = pl[k]; });
+      db.positions.push(row);
+      db.planned = db.planned.filter(function (x) { return x !== pl; });
+      orgRows().forEach(function (x) { if (x.parentId === pl.id) x.parentId = row.id; });
+      return { id: row.id };
+    },
+    'org.departments.save': function (p) {
+      orgDepts();
+      var D = db.departments;
+      (p.items || []).forEach(function (it) {
+        var d = D.filter(function (x) { return x.id === it.id; })[0];
+        if (!d) return;
+        if (String(it.name || '').trim()) d.name = String(it.name).trim();
+        if (ORG_COLORS.indexOf(it.color) >= 0) d.color = it.color;
+      });
+      (p.confirm || []).forEach(function (id) { D.forEach(function (d) { if (d.id === id) d.confirmed = true; }); });
+      (p.split || []).forEach(function (s) {
+        var d = D.filter(function (x) { return x.id === s.id; })[0];
+        if (!d) return;
+        d.aliases = d.aliases.filter(function (a) { return a !== s.alias; });
+        var nd = { id: 'dep_' + Date.now() + D.length, name: s.alias, color: ORG_COLORS[D.length % ORG_COLORS.length], aliases: [], confirmed: true };
+        D.push(nd);
+        db.positions.forEach(function (x) { if (x.departmentId === d.id && String(x.department || '').trim() === s.alias) x.departmentId = nd.id; });
+      });
+      return orgStructure();
+    },
+    'org.structure.xlsx': function () { throw fail('DEMO', 'โหมดตัวอย่างสร้างไฟล์ Excel ไม่ได้ ลอง PDF หรือ PNG หรือเข้าสู่ระบบจริง'); },
     'org.options': function (p) {
       var names = [];
       db.positions.forEach(function (x) { var d = String(x.department || '').trim(); if (d && names.indexOf(d) < 0) names.push(d); });
