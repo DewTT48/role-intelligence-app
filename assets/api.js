@@ -564,7 +564,7 @@
         db.ledger.push({ action: 'jd_duplicate', amount: -1, note: src.code + ' → ' + row.code, at: now() });
         var jd = JSON.parse(JSON.stringify(last.jd));
         jd.title = title;
-        jd.meta = Object.assign({}, jd.meta, { copied_from: src.code + ' Rev. ' + last.version });
+        jd.meta = Object.assign({}, jd.meta, { copied_from: src.code + ' ' + ui.rev(last.version, last.jd.lang) });
         delete jd.meta.edit_note;
         addVersion(row.id, last.tier, jd);
         row.paidTier = last.tier === 'bronze' ? '' : last.tier;
@@ -574,9 +574,9 @@
     'jd.versions': function (p) {
       return vers(p.positionId).map(function (v, i) {
         var m = v.jd.meta || {};
-        var note = m.edit_note || (m.translated_from ? 'เปลี่ยนภาษาเป็น' + (v.jd.lang === 'en' ? 'อังกฤษ' : 'ไทย') : m.restored_from ? 'กลับไปใช้ Rev. ' + m.restored_from : m.copied_from ? 'คัดลอกจาก ' + m.copied_from
+        var note = m.edit_note || (m.translated_from ? 'เปลี่ยนภาษาเป็น' + (v.jd.lang === 'en' ? 'อังกฤษ' : 'ไทย') : m.restored_from ? 'กลับไปใช้ ' + ui.rev(m.restored_from, v.jd.lang) : m.copied_from ? 'คัดลอกจาก ' + m.copied_from
           : m.upgraded_from ? 'อัปเกรดเป็น ' + TNAME[v.tier] + ' (เพิ่มหมวดใหม่ หมวดเดิมไม่เปลี่ยน)' : (i ? 'สร้างใหม่ทั้งฉบับ ' : 'สร้าง ') + TNAME[v.tier]);
-        return { version: v.version, tier: v.tier, note: note, created_at: v.created_at, by: db.user ? db.user.email : '' };
+        return { version: v.version, tier: v.tier, lang: v.jd.lang || 'th', note: note, created_at: v.created_at, by: db.user ? db.user.email : '' };
       }).reverse();
     },
     'jd.restore': function (p) {
@@ -722,7 +722,7 @@
       var v = p.version ? vs.filter(function (x) { return x.version === Number(p.version); })[0] : vs[vs.length - 1];
       if (!v) throw fail('NOT_FOUND', 'ยังไม่มี JD');
       var used = (db.edits || []).filter(function (e) { return e.positionId === p.positionId; }).length;
-      return { version: v.version, tier: v.tier, jd: v.jd, created_at: v.created_at, versions: vs.length, latest: v === vs[vs.length - 1],
+      return { version: v.version, tier: v.tier, jd: v.jd, created_at: v.created_at, versions: vs.length, latest: v === vs[vs.length - 1], latestLang: vs[vs.length - 1].jd.lang || 'th',
         code: pos(p.positionId).code || '', refNo: pos(p.positionId).refNo || '', changedSections: [],
         freeAiEdits: Math.max(0, 3 - used), editCosts: { item: 0.2, section: 0.5 }, competencyStatus: competencyStatus(v.jd) };
     },
@@ -832,8 +832,8 @@
       if (balance() < k.credits) throw fail('NOT_ENOUGH_CREDITS', 'เครดิตไม่พอ', { needed: k.credits, balance: balance() });
       db.ledger.push({ action: 'out_' + k.key, amount: -k.credits, note: demoKindName(k) + ' · ' + row.title, at: now() });
       db.outputs = db.outputs || [];
-      var o = { id: 'out' + (db.outputs.length + 1), kind: k.key, title: [row.code, row.title].filter(Boolean).join(' · '), source: { positionId: row.id, version: v.version },
-        versions: [{ version: 1, lang: p.lang || 'th', note: 'สร้างจาก JD Rev. ' + v.version, created_at: now(),
+      var o = { id: 'out' + (db.outputs.length + 1), kind: k.key, title: [row.code, row.title].filter(Boolean).join(' · '), source: { positionId: row.id, version: v.version, lang: v.jd.lang || 'th' },
+        versions: [{ version: 1, lang: p.lang || 'th', note: 'สร้างจาก JD ' + ui.rev(v.version, v.jd.lang), created_at: now(),
           content: { lang: p.lang || 'th', order: k.sections.map(function (x) { return x.key; }), sections: JSON.parse(JSON.stringify(k.sample)), meta: {} } }],
         aiUsed: 0, created_at: now() };
       if (k.methodKind === 'job_weights') {
@@ -871,7 +871,7 @@
         }),
         org: org.kinds.map(function (k) { k.isNew = k.key === 'grade_report'; return k; }),
         methods: { comp_scale: { label: (demoResolve('', 'th').label || {}).th, own: false, version: 0 }, job_weights: { label: demoWeightsResolve('').label.th, own: false, version: 0 } },
-        positions: db.positions.filter(function (p) { return lastOf(p.id); }).map(function (p) { var v = lastOf(p.id); return { id: p.id, code: p.code, title: p.title, tier: v.tier, version: v.version, updated_at: p.updated_at }; }).reverse(),
+        positions: db.positions.filter(function (p) { return lastOf(p.id); }).map(function (p) { var v = lastOf(p.id); return { id: p.id, code: p.code, title: p.title, tier: v.tier, version: v.version, lang: v.jd.lang || 'th', updated_at: p.updated_at }; }).reverse(),
         documents: db.outputs.map(function (o) { return demoOutput(o).output; }).reverse() };
     },
     'output.orgKinds': function () {

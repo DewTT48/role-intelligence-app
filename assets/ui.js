@@ -210,11 +210,16 @@
   function price(n, unit) { return h('span.s-price', {}, h('b', { text: fmtCredits(n) }), unit || 'เครดิต'); }
   /** Status tag: done, todo, ai, warn, err, new or '' (grey). */
   function tag(kind, text) { return h('span.s-tag' + (kind ? '.' + kind : ''), { text: text }); }
+  /** A revision as written everywhere: Rev.03_TH (docs/DESIGN-jd-languages.md 2.9). Same as backend revLabel_ in JdCatalog.js. */
+  function rev(n, lang) {
+    var v = Math.max(1, Math.floor(Number(n) || 1));
+    return 'Rev.' + (v < 10 ? '0' : '') + v + '_' + (String(lang || '').toLowerCase() === 'en' ? 'EN' : 'TH');
+  }
 
   window.ui = {
     h: h, append: append, clear: clear, mount: mount, pageHead: pageHead, note: note, button: button, busy: busy,
     confirmBox: confirmBox, toast: toast, debounce: debounce, fmtCredits: fmtCredits, TIER: TIER, TIERS: TIERS,
     tierPill: tierPill, errorText: errorText, icon: icon, setLabel: setLabel, moreMenu: moreMenu,
-    stats: stats, secHead: secHead, section: section, stepBar: stepBar, price: price, tag: tag
+    stats: stats, secHead: secHead, section: section, stepBar: stepBar, price: price, tag: tag, rev: rev
   };
 })();

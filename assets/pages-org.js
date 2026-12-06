@@ -134,7 +134,7 @@
         var label = [p.code, p.title].filter(Boolean).join(' · ');
         return h('label.hub-pick' + (can ? '' : '.off'), {},
           h('input', { type: 'radio', name: 'hub-jd', value: p.id, disabled: can ? null : 'disabled', onchange: function () { chosen = p; } }),
-          h('span', {}, h('strong', { text: label }), h('small', { text: TIER_NAME[p.tier] + ' · Rev. ' + p.version + (can ? '' : ' · ต้องอัปเกรดก่อน') })),
+          h('span', {}, h('strong', { text: label }), h('small', { text: TIER_NAME[p.tier] + ' · ' + ui.rev(p.version, p.lang) + (can ? '' : ' · ต้องอัปเกรดก่อน') })),
           can ? h('span') : h('a.btn.ghost.small-btn', { href: '#quest/' + p.id, text: 'อัปเกรด', onclick: function () { document.querySelectorAll('.modal-back').forEach(function (m) { m.remove(); }); } }));
       }) : h('p.muted', {}, 'ยังไม่มี JD · ', h('a', { href: '#quest', text: 'สร้าง JD แรก →' })));
       var body = h('div.stack', {}, h('p.muted.small', { text: 'ต้องเป็น JD ระดับ ' + TIER_NAME[k.minTier] + (k.minTier === 'gold' ? '' : ' ขึ้นไป') + ' · ' + k.credits + ' เครดิต · ' + (ok.length ? 'เลือกได้ ' + ok.length + ' ตำแหน่ง' : 'ยังไม่มีตำแหน่งที่ใช้ได้') }), list);
@@ -169,7 +169,7 @@
               if (e.target.checked) picked.push(s.id); else picked = picked.filter(function (x) { return x !== s.id; });
               draw();
             } }),
-            h('span.pick-main', {}, h('strong', { text: s.title }), h('small', { text: (k.weights ? 'น้ำหนัก ' : 'สเกล ') + scaleLabel(s) + ' · ' + (s.lang === 'en' ? 'อังกฤษ' : 'ไทย') + ' · Rev. ' + s.version + ' · ' + when(s.updated_at) }),
+            h('span.pick-main', {}, h('strong', { text: s.title }), h('small', { text: (k.weights ? 'น้ำหนัก ' : 'สเกล ') + scaleLabel(s) + ' · ' + (s.lang === 'en' ? 'อังกฤษ' : 'ไทย') + ' · ' + ui.rev(s.version, s.lang) + ' · ' + when(s.updated_at) }),
               s.older ? h('small.muted', { text: 'ฉบับเก่า · ตำแหน่งนี้มีฉบับที่ใหม่กว่าด้านบน' }) : null),
             h('span.row-tight', {}, !fits ? h('span.small.muted', { text: k.weights ? 'เกณฑ์หรือภาษาไม่ตรงกับที่เลือก' : 'สเกลหรือภาษาไม่ตรงกับที่เลือก' }) : null, h('a.small', { href: '#doc/' + s.id, text: 'เปิด' })));
         }) : h('p.muted', { text: 'ยังไม่มี' + k.fromName + ' · สร้างได้จากหน้า JD แต่ละตำแหน่ง (กล่อง "ต่อยอดจาก JD นี้")' }));
@@ -196,7 +196,7 @@
       return h('section.s-card.lift.stack', { style: 'margin-top:16px' },
         h('div', {}, h('h2', { text: k.name }), h('p.muted.small', { text: k.desc })),
         k.reports.length ? h('div', {}, h('h3', { text: 'รายงานที่สร้างแล้ว' }), h('ul.plain-list', {}, k.reports.map(function (x) {
-          return h('li', {}, h('a', { href: '#doc/' + x.id, text: x.title + ' · Rev. ' + x.version }), h('span.small.muted', { text: ' · ' + when(x.updated_at) }));
+          return h('li', {}, h('a', { href: '#doc/' + x.id, text: x.title + ' · ' + ui.rev(x.version, x.lang) }), h('span.small.muted', { text: ' · ' + when(x.updated_at) }));
         }))) : null,
         h('h3', { text: 'เลือก' + k.fromName + 'ที่จะรวม' }), status, list, h('div.row.end', {}, btn));
     }

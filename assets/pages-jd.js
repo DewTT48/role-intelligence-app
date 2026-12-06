@@ -283,7 +283,7 @@
     };
     opts = h('div.options', { role: 'radiogroup', 'aria-label': 'แบบที่จะทำซ้ำ' },
       opt('answers', 'คัดลอกคำตอบ', 'ได้ตำแหน่งใหม่ที่มีคำตอบครบทุกข้อ ปรับคำตอบแล้วกดสร้าง JD ตามปกติ', 'ฟรี · สร้าง JD คิดเครดิตตามระดับ'),
-      opt('full', 'คัดลอกทั้งฉบับ', hasJd ? 'ได้ตำแหน่งใหม่พร้อม JD ฉบับล่าสุด (Rev. ' + p.latestVersion + ') รวมส่วนที่แก้ไว้ แก้ต่อได้ทันที' : 'ตำแหน่งนี้ยังไม่มี JD ให้คัดลอก',
+      opt('full', 'คัดลอกทั้งฉบับ', hasJd ? 'ได้ตำแหน่งใหม่พร้อม JD ฉบับล่าสุด (' + ui.rev(p.latestVersion, p.jdLang) + ') รวมส่วนที่แก้ไว้ แก้ต่อได้ทันที' : 'ตำแหน่งนี้ยังไม่มี JD ให้คัดลอก',
         cost + ' เครดิต', !hasJd));
     var msg = h('div');
     modal('ทำซ้ำเป็นตำแหน่งใหม่', h('div.stack', {},
@@ -366,7 +366,7 @@
         return h('div.card.pos-row', {},
           h('a.pos-main', { href: href },
             h('div.row-tight', {}, p.code ? h('span.code-tag', { text: p.code }) : null, refNote(p), h('strong', { text: p.title || 'ยังไม่ตั้งชื่อตำแหน่ง' })),
-            h('div.muted.small', { text: (p.department || '-') + (p.latestVersion ? ' · Rev. ' + p.latestVersion : '') + ' · แก้ล่าสุด ' + new Date(p.updated_at).toLocaleString('th-TH') })),
+            h('div.muted.small', { text: (p.department || '-') + (p.latestVersion ? ' · ' + ui.rev(p.latestVersion, p.jdLang) : '') + ' · แก้ล่าสุด ' + new Date(p.updated_at).toLocaleString('th-TH') })),
           h('div.pos-side', {},
             p.latestVersion ? ui.tierPill(p.latestTier) : ui.tag('todo', 'กำลังตอบคำถาม'),
             h('div.row.pos-actions', {},
@@ -441,7 +441,7 @@
         bar.hidden = !open;
         app.leaveGuard = n ? function () { return dirtyCount() > 0; } : null;
         if (!open) return;
-        var saveBtn = ui.button('primary', 'บันทึกเป็น Rev. ' + (v.versions + 1), function () { saveAll(saveBtn); }, n ? null : { disabled: true });
+        var saveBtn = ui.button('primary', 'บันทึกเป็น ' + ui.rev(v.versions + 1, jd.lang), function () { saveAll(saveBtn); }, n ? null : { disabled: true });
         ui.mount(bar, h('div.save-bar-in', {},
           h('span', {}, n ? h('strong', { text: 'แก้ไป ' + n + ' ช่อง' }) : 'ยังไม่ได้แก้อะไร', h('span.muted.small', { text: ' · ' + open + ' หมวดกำลังแก้' })),
           h('div.row', {}, ui.button('ghost', 'ยกเลิกทั้งหมด', function () {
@@ -456,7 +456,7 @@
         ui.busy(btn, 'กำลังบันทึก…', function () {
           return api.call('jd.edit.saveMany', { positionId: positionId, version: v.version, changes: changes }).then(function (r) {
             edits = {}; app.leaveGuard = null;
-            ui.toast('บันทึกแล้ว เป็น Rev. ' + r.version);
+            ui.toast('บันทึกแล้ว เป็น ' + ui.rev(r.version, jd.lang));
             return reload();
           });
         }).catch(function (e) { ui.toast(ui.errorText(e), 'err'); });
@@ -509,11 +509,11 @@
       }
 
       ui.mount(view, [
-        ui.pageHead([v.code, v.refNo && v.refNo !== v.code ? 'เลขระบบ ' + v.refNo : '', 'Rev. ' + v.version, new Date(v.created_at).toLocaleString('th-TH'), isEn ? 'JD ภาษาอังกฤษ' : ''].filter(Boolean).join(' · '), jd.title || 'JD', ui.tierPill(v.tier)),
+        ui.pageHead([v.code, v.refNo && v.refNo !== v.code ? 'เลขระบบ ' + v.refNo : '', ui.rev(v.version, jd.lang), new Date(v.created_at).toLocaleString('th-TH'), isEn ? 'JD ภาษาอังกฤษ' : ''].filter(Boolean).join(' · '), jd.title || 'JD', ui.tierPill(v.tier)),
         actions,
         v.latest ? null : h('div.note.info.core-nudge', { role: 'status' },
-          h('span', { text: 'กำลังดู Rev. ' + v.version + ' ซึ่งเป็นฉบับเก่า (ดูอย่างเดียว) · ฉบับล่าสุดคือ Rev. ' + v.versions }),
-          h('div.row', {}, ui.button('small-btn', 'ไปฉบับล่าสุด', function () { app.go('#jd/' + positionId); }), restoreBtn(v.version))),
+          h('span', { text: 'กำลังดู ' + ui.rev(v.version, jd.lang) + ' ซึ่งเป็นฉบับเก่า (ดูอย่างเดียว) · ฉบับล่าสุดคือ ' + ui.rev(v.versions, v.latestLang || jd.lang) }),
+          h('div.row', {}, ui.button('small-btn', 'ไปฉบับล่าสุด', function () { app.go('#jd/' + positionId); }), restoreBtn(v.version, jd.lang))),
         v.latest && changed.length ? h('div.note.info', { role: 'status' },
           'คำตอบที่ใช้เขียนหมวด ' + changed.map(function (k) { return '"' + (titleOf[k] || k) + '"'; }).join(', ') +
           ' เปลี่ยนไปหลังจากเขียนหมวดแล้ว หมวดเดิมยังไม่เปลี่ยน ถ้าอยากให้ตรงกับคำตอบใหม่ กด "เขียนใหม่จากคำตอบล่าสุด" ที่หมวดนั้น') : null,
@@ -757,13 +757,13 @@
         return panel;
       }
 
-      function restoreBtn(rev) {
+      function restoreBtn(rev, revLang) {
         var b = ui.button('small-btn', 'กลับไปใช้ฉบับนี้', function () {
-          ui.confirmBox('กลับไปใช้ Rev. ' + rev, 'ระบบจะสร้างฉบับใหม่ (Rev. ' + (v.versions + 1) + ') ที่เนื้อหาเหมือน Rev. ' + rev + ' ฉบับอื่นยังอยู่ในประวัติครบ', 'กลับไปใช้ฉบับนี้').then(function (yes) {
+          ui.confirmBox('กลับไปใช้ ' + ui.rev(rev, revLang), 'ระบบจะสร้างฉบับใหม่ (' + ui.rev(v.versions + 1, revLang) + ') ที่เนื้อหาเหมือน ' + ui.rev(rev, revLang) + ' ฉบับอื่นยังอยู่ในประวัติครบ', 'กลับไปใช้ฉบับนี้').then(function (yes) {
             if (!yes) return;
             ui.busy(b, 'กำลังสร้าง…', function () {
               return api.call('jd.restore', { positionId: positionId, version: rev }).then(function (r) {
-                ui.toast('กลับไปใช้ Rev. ' + rev + ' แล้ว (เป็น Rev. ' + r.version + ')'); app.go('#jd/' + positionId);
+                ui.toast('กลับไปใช้ ' + ui.rev(rev, revLang) + ' แล้ว (เป็น ' + ui.rev(r.version, revLang) + ')'); app.go('#jd/' + positionId);
               });
             }).catch(function (e) { ui.toast(ui.errorText(e), 'err'); });
           });
@@ -777,7 +777,7 @@
         api.call('jd.versions', { positionId: positionId }).then(function (rows) {
           ui.mount(list, rows.map(function (r, i) {
             return h('div.rev-row' + (r.version === v.version ? '.on' : ''), {},
-              h('div', {}, h('div.row-tight', {}, h('strong.mono', { text: 'Rev. ' + r.version }), ui.tierPill(r.tier, true), i === 0 ? h('span.pill', { text: 'ล่าสุด' }) : null),
+              h('div', {}, h('div.row-tight', {}, h('strong.mono', { text: ui.rev(r.version, r.lang) }), ui.tierPill(r.tier, true), i === 0 ? h('span.pill', { text: 'ล่าสุด' }) : null),
                 h('div.small', { text: r.note }),
                 h('div.muted.small', { text: new Date(r.created_at).toLocaleString('th-TH') + (r.by ? ' · ' + r.by : '') })),
               ui.button('small-btn', r.version === v.version ? 'กำลังดู' : 'ดู', function () { close(); app.go('#jd/' + positionId + (i === 0 ? '' : '/' + r.version)); },
@@ -811,7 +811,7 @@
         var cost = (app.me.credits.costs || {}).translateJd || 1;
         var body = h('div.stack', {},
           h('p', { text: 'AI เขียน JD ฉบับนี้ใหม่เป็น' + toName + ' ทุกหมวด รวมส่วนที่คุณแก้ไว้ โครงเดิมไม่เปลี่ยน: หมวด จำนวนข้อ และประเภท Competency เท่าเดิม' }),
-          h('p', { text: 'ได้เป็น Rev. ' + (v.versions + 1) + ' ฉบับ' + (isEn ? 'ภาษาอังกฤษ' : 'ภาษาไทย') + 'เดิมยังอยู่ในประวัติเวอร์ชัน คำตอบที่ใช้สร้าง JD ไม่เปลี่ยน' }),
+          h('p', { text: 'ได้เป็น ' + ui.rev(v.versions + 1, to) + ' ฉบับ' + (isEn ? 'ภาษาอังกฤษ' : 'ภาษาไทย') + 'เดิมยังอยู่ในประวัติเวอร์ชัน คำตอบที่ใช้สร้าง JD ไม่เปลี่ยน' }),
           h('p', {}, 'ใช้ ', h('strong', { text: cost + ' เครดิต' }), ' · เหลือ ' + ui.fmtCredits(app.me.credits.balance) + ' เครดิต'),
           h('p.muted.small', { text: 'ใช้เวลาราว 1 นาที ถ้าระบบขัดข้องจะคืนเครดิตอัตโนมัติ' }));
         ui.confirmBox('เปลี่ยน JD เป็น' + toName, body, 'เปลี่ยนภาษา · ' + cost + ' เครดิต').then(function (yes) {
@@ -823,7 +823,7 @@
           return api.call('jd.translate', { positionId: positionId, version: v.version, lang: to }).then(function (r) {
             back.remove();
             app.refreshMe();
-            ui.toast('เปลี่ยนเป็น' + toName + 'แล้ว เป็น Rev. ' + r.version + ' ใช้ ' + r.charged + ' เครดิต');
+            ui.toast('เปลี่ยนเป็น' + toName + 'แล้ว เป็น ' + ui.rev(r.version, to) + ' ใช้ ' + r.charged + ' เครดิต');
             return reload();
           }, function (e) { back.remove(); throw e; });
         }).catch(function (e) {

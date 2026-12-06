@@ -867,7 +867,7 @@
           h('p', { text: 'เลือก JD ที่จะแสดงเป็นตัวอย่างให้ผู้ใช้ทุกคน ระบบจะคัดลอกฉบับล่าสุดไปเก็บไว้ (ถ้าเจ้าของแก้ภายหลัง ตัวอย่างไม่เปลี่ยน) และเอาชื่อบริษัทออก' }),
           h('div.stack-tight', {}, list.map(function (x) {
             return h('label.provider', {}, h('span', {}, h('input', { type: 'radio', name: 'sample-pick', value: x.id, onchange: function () { chosen = x; } }),
-              ' ' + (x.code ? x.code + (x.refNo && x.refNo !== x.code ? ' (' + x.refNo + ')' : '') + ' · ' : '') + x.title), h('small', {}, ui.tierPill(x.tier), ' Rev. ' + x.version));
+              ' ' + (x.code ? x.code + (x.refNo && x.refNo !== x.code ? ' (' + x.refNo + ')' : '') + ' · ' : '') + x.title), h('small', {}, ui.tierPill(x.tier), ' ' + ui.rev(x.version, x.lang)));
           })),
           h('p.small.muted', { text: 'ควรขออนุญาตเจ้าของ JD ก่อน ถ้าไม่ใช่บัญชีของคุณเอง' }));
         ui.confirmBox('ใช้เป็น JD ตัวอย่าง · ' + (o.name || o.users[0].email), body, 'ใช้ JD นี้').then(function (yes) {
@@ -981,7 +981,7 @@
       d.sample && d.sample.builtIn ? h('p', {}, 'ตอนนี้ใช้ตัวอย่างมาตรฐานของระบบ: ', h('strong', { text: d.sample.title }), ' ', ui.tierPill(d.sample.tier),
         ' (บริษัทสมมติ เปลี่ยนเป็น JD ของลูกค้าได้จากแท็บลูกค้าและเครดิต ปุ่ม "ใช้เป็น JD ตัวอย่าง")') :
       d.sample ? h('p', {}, 'ตอนนี้ใช้ ', h('strong', { text: (d.sample.from.code ? d.sample.from.code + ' · ' : '') + d.sample.title }), ' ', ui.tierPill(d.sample.tier),
-        ' Rev. ' + d.sample.from.version + ' (ตั้งเมื่อ ' + when(d.sample.set_at) + ')') : h('p.muted', { text: 'ยังไม่ได้ตั้ง เลือกได้จากแท็บลูกค้าและเครดิต ปุ่ม "ใช้เป็น JD ตัวอย่าง"' }),
+        ' ' + ui.rev(d.sample.from.version, d.sample.from.lang) + ' (ตั้งเมื่อ ' + when(d.sample.set_at) + ')') : h('p.muted', { text: 'ยังไม่ได้ตั้ง เลือกได้จากแท็บลูกค้าและเครดิต ปุ่ม "ใช้เป็น JD ตัวอย่าง"' }),
       h('p.small.muted', { text: 'ผู้ใช้เห็นปุ่ม "ดูตัวอย่าง JD" ในหน้าต้อนรับ หน้าสร้าง JD และหน้า JD ของฉันตอนที่ยังไม่มี JD' }),
       d.sample ? h('div.row', {}, h('a.btn.small-btn', { href: '#sample', target: '_blank', text: 'เปิดดูตัวอย่าง' }),
         d.sample.builtIn ? null : ui.button('ghost.small-btn.danger', 'กลับไปใช้ตัวอย่างมาตรฐาน', function () {

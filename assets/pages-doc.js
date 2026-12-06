@@ -368,11 +368,11 @@
         if (editing === sec.key) {
           var ed = mode === 'pick' ? picker(sec, c.sections[sec.key], lang, warnFor(sec)) : editor(sec, c.sections[sec.key], lang);
           app.leaveGuard = function () { return true; };
-          var saveBtn = ui.button('primary', 'บันทึกเป็น Rev. ' + (d.version + 1), function () {
+          var saveBtn = ui.button('primary', 'บันทึกเป็น ' + ui.rev(d.version + 1, lang), function () {
             ui.busy(saveBtn, 'กำลังบันทึก…', function () {
               var ch = {}; ch[sec.key] = ed.value();
               return api.call('output.save', { id: id, version: d.version, sections: ch }).then(function (r) {
-                app.leaveGuard = null; editing = null; ui.toast('บันทึกแล้ว เป็น Rev. ' + r.version); render(r);
+                app.leaveGuard = null; editing = null; ui.toast('บันทึกแล้ว เป็น ' + ui.rev(r.version, lang)); render(r);
               });
             }).catch(function (e) { ui.toast(ui.errorText(e), 'err'); });
           });
@@ -441,7 +441,7 @@
                       function useIt() {
                       var ch = {}; ch[sec.key] = next;
                       api.call('output.save', { id: id, version: d.version, sections: ch, aiEditId: r.editId, note: 'AI: ' + instr.value.slice(0, 80) }).then(function (s) {
-                        close(); ui.toast('บันทึกแล้ว เป็น Rev. ' + s.version); render(s);
+                        close(); ui.toast('บันทึกแล้ว เป็น ' + ui.rev(s.version, lang)); render(s);
                       }, function (e) { ui.toast(ui.errorText(e), 'err'); });
                       }
                     }))));
@@ -464,7 +464,7 @@
       function history() {
         modal('ประวัติเวอร์ชัน · ' + o.name, h('div.rev-list', {}, d.versions.map(function (r, i) {
           return h('div.rev-row' + (r.version === d.version ? '.on' : ''), {},
-            h('div', {}, h('div.row-tight', {}, h('strong.mono', { text: 'Rev. ' + r.version }), h('span.pill', { text: r.lang === 'en' ? 'EN' : 'TH' }),
+            h('div', {}, h('div.row-tight', {}, h('strong.mono', { text: ui.rev(r.version, r.lang) }),
               i === 0 ? h('span.pill', { text: 'ล่าสุด' }) : null),
               h('div.small', { text: r.note || '' }), h('div.small.muted', { text: when(r.created_at) + (r.by ? ' · ' + r.by : '') })),
             r.version === d.version ? null : h('a.btn.small-btn', { href: i === 0 ? '#doc/' + id : '#doc/' + id + '/' + r.version, text: 'เปิดดู',
@@ -476,13 +476,13 @@
         var to = lang === 'en' ? 'th' : 'en', toName = to === 'en' ? 'ภาษาอังกฤษ' : 'ภาษาไทย';
         var body = h('div.stack', {},
           h('p', { text: 'AI เขียนเอกสารนี้ใหม่เป็น' + toName + 'ทุกหมวด รวมส่วนที่คุณแก้ไว้ โครงเดิมไม่เปลี่ยน' }),
-          h('p', { text: 'ได้เป็น Rev. ' + (d.version + 1) + ' ฉบับเดิมยังอยู่ในประวัติ · JD ไม่ถูกแตะ' }),
+          h('p', { text: 'ได้เป็น ' + ui.rev(d.version + 1, to) + ' ฉบับเดิมยังอยู่ในประวัติ · JD ไม่ถูกแตะ' }),
           h('p', {}, 'ใช้ ', h('strong', { text: d.editCosts.translate + ' เครดิต' }), ' · เหลือ ' + ui.fmtCredits(app.me.credits.balance) + ' เครดิต'));
         ui.confirmBox('เปลี่ยนเป็น' + toName, body, 'เปลี่ยนภาษา · ' + d.editCosts.translate + ' เครดิต').then(function (yes) {
           if (!yes) return;
           var done = waiting('กำลังเขียนเป็น' + toName);
           api.call('output.translate', { id: id, version: d.version, lang: to }).then(function (r) {
-            done(); app.refreshMe(); ui.toast('เปลี่ยนเป็น' + toName + 'แล้ว เป็น Rev. ' + r.version); render(r);
+            done(); app.refreshMe(); ui.toast('เปลี่ยนเป็น' + toName + 'แล้ว เป็น ' + ui.rev(r.version, to)); render(r);
           }, function (e) { done(); ui.toast(ui.errorText(e), 'err'); });
         });
       }
@@ -501,13 +501,13 @@
       }
       drawSections();
       ui.mount(view, [
-        ui.pageHead((lang === 'en' ? o.name.replace(/^.*\((.*)\)$/, '$1') : o.name) + ' · Rev. ' + d.version, o.title, actions),
+        ui.pageHead((lang === 'en' ? o.name.replace(/^.*\((.*)\)$/, '$1') : o.name) + ' · ' + ui.rev(d.version, lang), o.title, actions),
         o.scope === 'org' ? h('p.muted.small', { text: 'รวมจาก ' + o.sourceCount + ' เอกสาร · เอกสารต้นทางไม่ถูกแก้ไขจากรายงานนี้' }) : null,
         o.scope === 'org' && o.sourcesNewer ? ui.note('info', 'เอกสารต้นทาง ' + o.sourcesNewer + ' ฉบับถูกแก้หลังจากสร้างรายงานนี้ ถ้าต้องการให้ตรงกัน สร้างรายงานใหม่ได้ที่หน้า "ต่อยอดจาก JD" (2 เครดิต) ฉบับนี้ยังอยู่') : null,
-        o.scope === 'org' ? null : h('p.muted.small', {}, 'ทำจาก ', h('a', { href: '#jd/' + src.positionId + '/' + src.version, text: 'JD Rev. ' + src.version }),
+        o.scope === 'org' ? null : h('p.muted.small', {}, 'ทำจาก ', h('a', { href: '#jd/' + src.positionId + '/' + src.version, text: 'JD ' + ui.rev(src.version, o.sourceLang || src.lang) }),
           ' · JD ไม่ถูกแก้ไขจากเอกสารนี้'),
         o.jdNewer ? ui.note('info', 'JD ของตำแหน่งนี้มี Rev. ใหม่กว่าที่ใช้ทำเอกสารนี้แล้ว ถ้าต้องการให้ตรงกับ JD ล่าสุด สร้างเอกสารใหม่ได้จากหน้า JD (1 เครดิต) ฉบับนี้ยังอยู่') : null,
-        !d.latest ? ui.note('warn', 'กำลังดู Rev. ' + d.version + ' (ฉบับเก่า อ่านอย่างเดียว)') : null,
+        !d.latest ? ui.note('warn', 'กำลังดู ' + ui.rev(d.version, lang) + ' (ฉบับเก่า อ่านอย่างเดียว)') : null,
         d.hasForm ? ui.note('info', d.formNote || 'ไฟล์ Word มี 2 ส่วน: ส่วน ก คู่มือ (ทุกอย่างในหน้านี้) · ส่วน ข แบบฟอร์มพร้อมพิมพ์ สร้างจากข้อที่ "อยู่ในแบบฟอร์ม" และน้ำหนักในหน้านี้ ไม่ใช้เครดิตเพิ่ม') : null,
         editable ? h('div.edit-help', {}, h('strong', { text: 'แก้ได้ทุกหมวด' }),
           h('span', { text: 'กด "แก้" แล้วพิมพ์ได้เลย (ฟรี) · หรือ "AI ช่วยแก้" ฟรี เหลือ ' + d.freeAiEdits + ' ครั้งในเอกสารนี้ จากนั้นทีละข้อ ' + d.editCosts.item +
@@ -524,7 +524,7 @@
     api.call('output.kinds', { positionId: positionId, version: v.version }).then(function (k) {
       if (!k.kinds.length) return;
       ui.mount(slot, h('section.card.out-card', { 'aria-labelledby': 'out-h' },
-        h('div', {}, h('span.eyebrow', { text: 'ต่อยอดจาก JD นี้ · Rev. ' + k.jdVersion }), h('h2', { id: 'out-h', text: 'ใช้ JD นี้ทำเอกสาร HR ต่อ' }),
+        h('div', {}, h('span.eyebrow', { text: 'ต่อยอดจาก JD นี้ · ' + ui.rev(k.jdVersion, k.jdLang) }), h('h2', { id: 'out-h', text: 'ใช้ JD นี้ทำเอกสาร HR ต่อ' }),
           h('p.muted.small', {}, 'อ่านจาก JD อย่างเดียว ไม่แก้ JD · เอกสารละ 1 เครดิต แก้ต่อเองได้ฟรี · ', h('a', { href: '#org', text: 'ดูทั้งหมดที่ "ต่อยอดจาก JD" →' }))),
         h('div.out-tiles', {}, k.kinds.map(function (x) {
           var made = x.made && x.made.length;
@@ -562,7 +562,7 @@
     }
     var wp = x.key === 'job_eval' && k.weights ? window.jobWeightPicker(k.weights, 'ใช้คิดคะแนนของเอกสารนี้ · รายงานระดับงานองค์กรเลือกชุดน้ำหนักใหม่ได้ตอนรวม') : null;
     var body = h('div.stack', {},
-      h('p', { text: 'AI อ่าน JD Rev. ' + k.jdVersion + ' แล้วเขียน' + x.name + ' · JD ไม่ถูกแก้' }),
+      h('p', { text: 'AI อ่าน JD ' + ui.rev(k.jdVersion, k.jdLang) + ' แล้วเขียน' + x.name + ' · JD ไม่ถูกแก้' }),
       h('div', {}, h('span.small', { text: 'ภาษาของเอกสาร' }), h('div.row', {}, pick('th', 'ไทย'), pick('en', 'อังกฤษ'))),
       scaleBox, wp ? wp.el : null,
       h('p', {}, 'ใช้ ', h('strong', { text: x.credits + ' เครดิต' }), ' · เหลือ ' + ui.fmtCredits(app.me.credits.balance) + ' เครดิต'),
