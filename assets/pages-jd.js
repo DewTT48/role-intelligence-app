@@ -366,7 +366,9 @@
         return h('div.card.pos-row', {},
           h('a.pos-main', { href: href },
             h('div.row-tight', {}, p.code ? h('span.code-tag', { text: p.code }) : null, refNote(p), h('strong', { text: p.title || 'ยังไม่ตั้งชื่อตำแหน่ง' })),
-            h('div.muted.small', { text: (p.department || '-') + (p.latestVersion ? ' · ' + ui.rev(p.latestVersion, p.jdLang) : '') + ' · แก้ล่าสุด ' + new Date(p.updated_at).toLocaleString('th-TH') })),
+            h('div.muted.small', { text: (p.department || '-') + (p.latestVersion ? ' · ' + ui.rev(p.latestVersion, p.jdLang) : '') +
+              (p.languages || []).filter(function (l) { return !l.master; }).map(function (l) { return ' · มีฉบับ ' + l.lang.toUpperCase() + (l.stale ? ' (ล้าสมัย)' : ''); }).join('') +
+              ' · แก้ล่าสุด ' + new Date(p.updated_at).toLocaleString('th-TH') })),
           h('div.pos-side', {},
             p.latestVersion ? ui.tierPill(p.latestTier) : ui.tag('todo', 'กำลังตอบคำถาม'),
             h('div.row.pos-actions', {},
@@ -393,15 +395,22 @@
 
   window.pages.jd = function (view, arg) {
     if (!arg) { app.go('#jds'); return; }
-    // #jd/<position id> = latest; #jd/<position id>/<n> = Rev. n (read only)
-    var positionId = String(arg).split('/')[0];
-    var viewRev = Number(String(arg).split('/')[1]) || 0;
+    // #jd/<position id> = latest source; #jd/<position id>/<n> = Rev. n (read only);
+    // #jd/<position id>/en (or /th) = the translation in that language (read only; docs/DESIGN-jd-languages.md)
+    var parts = String(arg).split('/');
+    var positionId = parts[0];
+    var viewRev = 0, viewLang = '';
+    parts.slice(1).forEach(function (x) { if (x === 'th' || x === 'en') viewLang = x; else if (Number(x)) viewRev = Number(x); });
     var pos = null;
+    var getArgs = { positionId: positionId };
+    if (viewRev) getArgs.version = viewRev;
+    if (viewLang) getArgs.lang = viewLang;
     ui.mount(view, h('p.muted', { text: 'กำลังโหลด…' }));
-    Promise.all([api.call('jd.get', viewRev ? { positionId: positionId, version: viewRev } : { positionId: positionId }), app.loadQuestions(), api.call('positions.get', { id: positionId })]).then(function (r) {
+    Promise.all([api.call('jd.get', getArgs), app.loadQuestions(), api.call('positions.get', { id: positionId })]).then(function (r) {
       pos = r[2];
       render(r[0], r[1], r[2]);
     }, function (e) {
+      if (e.code === 'NOT_FOUND' && viewLang) { app.go('#jd/' + positionId); return; }   // no translation in that language (any more)
       if (e.code === 'NOT_FOUND') { app.go('#quest/' + positionId); return; }
       ui.mount(view, ui.note('err', ui.errorText(e)));
     });
@@ -413,17 +422,25 @@
     function render(v, meta) {
       var jd = v.jd;
       var isEn = jd.lang === 'en';
+      var tr = !!v.translation;                       // a translation: read only, edited through the source
+      var master = v.master || jd.lang || 'th';
+      var langs = v.languages || [];
+      var other = master === 'en' ? 'th' : 'en';
+      var hasOther = langs.some(function (l) { return l.lang === other; });
+      var latestRev = tr ? v.latestVersion : (v.latest ? v.version : v.versions);
       D = DOC[isEn ? 'en' : 'th'];
       var titleOf = {};
       meta.sections.forEach(function (s) { titleOf[s.key] = isEn ? (s.title_en || s.title) : s.title; });
       // one main action (Word, or the upgrade for a Role Brief), two common ones, the rest under "⋯ เพิ่มเติม" (delete last, in red)
-      var actions = h('div.row.actions', {},
+      var actions = tr ? h('div.row.actions', {},
+        v.tier === 'bronze' ? null : downloadBtn(),
+        ui.button('ghost', 'ประวัติ · ' + latestRev + ' Rev.', function () { history(); }, { icon: 'history' })) : h('div.row.actions', {},
         v.tier === 'bronze' ? null : downloadBtn(),
         v.latest && v.tier !== 'gold' ? ui.button(v.tier === 'bronze' ? 'primary' : 'gold-btn', v.tier === 'bronze' ? 'อัปเกรดเป็น Role Profile / Blueprint' : 'อัปเกรดเป็น Role Blueprint (+2)', function () { app.go('#quest/' + positionId); }) : null,
         v.latest ? ui.button('', 'แก้คำตอบ', function () { app.go('#quest/' + positionId); }, { icon: 'quest' }) : null,
         ui.button('ghost', 'ประวัติ · ' + v.versions + ' Rev.', function () { history(); }, { icon: 'history' }),
         v.latest ? ui.moreMenu([
-          { label: isEn ? 'เปลี่ยนเป็นภาษาไทย' : 'เปลี่ยนเป็นภาษาอังกฤษ', icon: 'globe', note: '1 เครดิต', onClick: changeLang },
+          hasOther ? null : { label: other === 'en' ? 'เพิ่มฉบับภาษาอังกฤษ' : 'เพิ่มฉบับภาษาไทย', icon: 'globe', note: '1 เครดิต', onClick: function () { translate(other); } },
           { label: 'ทำซ้ำเป็นตำแหน่งใหม่', icon: 'copy', onClick: function () { openDuplicate({ id: positionId, code: v.code, title: jd.title, latestVersion: v.version }); } },
           { label: 'แก้รหัส JD', icon: 'edit', onClick: editCode },
           'sep',
@@ -464,7 +481,7 @@
       app.leaveGuard = null;
 
       // Consistency check (AI reads the whole JD next to the answers; it never changes the JD).
-      var qualityBox = v.latest ? h('div.quality', { role: 'status', 'aria-live': 'polite' }) : null;
+      var qualityBox = v.latest && !tr ? h('div.quality', { role: 'status', 'aria-live': 'polite' }) : null;
       function sectionLabel(k) { var i = jd.order.indexOf(k); return '§' + ('0' + (i + 1)).slice(-2) + ' ' + (titleOf[k] || k); }
       function goSection(k) { var el = document.getElementById('sec-' + k); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
       function drawQuality(q) {
@@ -509,21 +526,24 @@
       }
 
       ui.mount(view, [
-        ui.pageHead([v.code, v.refNo && v.refNo !== v.code ? 'เลขระบบ ' + v.refNo : '', ui.rev(v.version, jd.lang), new Date(v.created_at).toLocaleString('th-TH'), isEn ? 'JD ภาษาอังกฤษ' : ''].filter(Boolean).join(' · '), jd.title || 'JD', ui.tierPill(v.tier)),
+        ui.pageHead([v.code, v.refNo && v.refNo !== v.code ? 'เลขระบบ ' + v.refNo : '', ui.rev(v.version, jd.lang), new Date(tr ? v.translatedAt : v.created_at).toLocaleString('th-TH'),
+          tr ? 'ฉบับแปล' : isEn ? 'JD ภาษาอังกฤษ' : ''].filter(Boolean).join(' · '), jd.title || 'JD', ui.tierPill(v.tier)),
         actions,
-        v.latest ? null : h('div.note.info.core-nudge', { role: 'status' },
+        langBar(),
+        tr ? translationNote() : null,
+        tr || v.latest ? null : h('div.note.info.core-nudge', { role: 'status' },
           h('span', { text: 'กำลังดู ' + ui.rev(v.version, jd.lang) + ' ซึ่งเป็นฉบับเก่า (ดูอย่างเดียว) · ฉบับล่าสุดคือ ' + ui.rev(v.versions, v.latestLang || jd.lang) }),
           h('div.row', {}, ui.button('small-btn', 'ไปฉบับล่าสุด', function () { app.go('#jd/' + positionId); }), restoreBtn(v.version, jd.lang))),
-        v.latest && changed.length ? h('div.note.info', { role: 'status' },
+        v.latest && !tr && changed.length ? h('div.note.info', { role: 'status' },
           'คำตอบที่ใช้เขียนหมวด ' + changed.map(function (k) { return '"' + (titleOf[k] || k) + '"'; }).join(', ') +
           ' เปลี่ยนไปหลังจากเขียนหมวดแล้ว หมวดเดิมยังไม่เปลี่ยน ถ้าอยากให้ตรงกับคำตอบใหม่ กด "เขียนใหม่จากคำตอบล่าสุด" ที่หมวดนั้น') : null,
-        v.latest ? nextPanel() : null,
-        feedbackSlot(),
-        window.outputsCard && v.tier !== 'bronze' ? window.outputsCard(positionId, v) : null,
+        v.latest && !tr ? nextPanel() : null,
+        tr ? null : feedbackSlot(),
+        window.outputsCard && v.tier !== 'bronze' && !tr ? window.outputsCard(positionId, v) : null,
         v.tier === 'bronze' ? ui.note('info', 'นี่คือ Role Brief สำหรับดูบนจอ ดาวน์โหลดไฟล์ Word ได้ตั้งแต่ Role Profile') : null,
-        coreNudge(),
+        tr ? null : coreNudge(),
         qualityBox,
-        !onboard.seen('jd-next') ? null : h('div.edit-help', {},
+        tr || !onboard.seen('jd-next') ? null : h('div.edit-help', {},
           h('strong', { text: 'แก้ JD ได้ทุกหมวด' }),
           h('span', { text: 'กด "แก้" แล้วพิมพ์ในตารางได้เลย (ฟรี) แก้หลายหมวดแล้วบันทึกครั้งเดียวได้ · หรือกด "AI ช่วยแก้" แล้วบอกว่าอยากให้แก้อย่างไร · AI แก้ฟรี เหลือ ' + v.freeAiEdits +
             ' ครั้งใน JD นี้ จากนั้นทีละข้อ ' + v.editCosts.item + ' / ทั้งหมวด ' + v.editCosts.section + ' เครดิต · ทุกการบันทึกเป็น Rev. ใหม่' })),
@@ -628,7 +648,7 @@
       function sectionBlock(key, i) {
         var box = h('section.jd-sec', { id: 'sec-' + key });
         var title = (i + 1) + '. ' + (titleOf[key] || key);
-        var editable = v.latest !== false && key !== 'disclaimer_text';
+        var editable = !tr && v.latest !== false && key !== 'disclaimer_text';
         function show() {
           box.classList.remove('editing');
           ui.mount(box, [
@@ -757,6 +777,92 @@
         return panel;
       }
 
+      // ---------------- languages (docs/DESIGN-jd-languages.md) ----------------
+      function langName(l) { return l === 'en' ? 'English' : 'ไทย'; }
+      function langTh(l) { return l === 'en' ? 'ภาษาอังกฤษ' : 'ภาษาไทย'; }   // inside a Thai sentence
+      /** Tabs: the source first, then each translation (stale ones say so); "+ ภาษาอังกฤษ" when there is none yet. */
+      function langBar() {
+        if (!langs.length) return null;
+        var current = tr ? jd.lang : master;
+        var seg = h('div.seg.lang-tabs', { role: 'group', 'aria-label': 'ภาษาของ JD' }, langs.map(function (l) {
+          var on = l.lang === current;
+          return h('button.seg-btn' + (on ? '.on' : '') + (l.stale ? '.stale' : ''), { type: 'button', 'aria-pressed': String(on),
+            onclick: function () { if (!on) app.go('#jd/' + positionId + (l.master ? '' : '/' + l.lang)); } },
+            langName(l.lang) + (l.master ? ' · ต้นฉบับ' : ''), l.stale ? h('span.lang-stale', { text: 'ล้าสมัย' }) : null);
+        }));
+        return h('div.lang-bar', {}, seg,
+          !hasOther && v.latest && !tr ? ui.button('ghost.small-btn', '+ ' + (other === 'en' ? 'ภาษาอังกฤษ' : 'ภาษาไทย') + ' · 1 เครดิต', function () { translate(other); }, { icon: 'globe' }) : null,
+          hasOther ? h('span.muted.small', { text: 'เลข Rev. ตรงกัน = เนื้อหาเดียวกัน' }) : null);
+      }
+
+      /** On a translation: which source Rev. it matches, and what can be done (update / make it the source). */
+      function translationNote() {
+        var src = ui.rev(v.version, master), now = ui.rev(v.latestVersion, master);
+        if (v.stale) {
+          var up = ui.button('primary.small-btn', 'อัปเดตฉบับแปล', function () { translate(jd.lang); });
+          api.call('jd.translation.quote', { positionId: positionId, lang: jd.lang }).then(function (q) {
+            up.textContent = q.credits ? 'อัปเดตฉบับแปล · ' + ui.fmtCredits(q.credits) + ' เครดิต' : 'อัปเดตฉบับแปล · ฟรี';
+          }, function () {});
+          return h('div.note.warn.core-nudge', { role: 'status' },
+            h('span', { text: 'ฉบับแปลนี้แปลจาก ' + src + ' แต่ต้นฉบับล่าสุดคือ ' + now + ' · อัปเดตแล้ว AI แปลเฉพาะหมวดที่เปลี่ยน หมวดอื่นคงคำแปลเดิม' }),
+            h('div.row', {}, up, ui.button('small-btn', 'ไปที่ต้นฉบับ', function () { app.go('#jd/' + positionId); })));
+        }
+        var sw = ui.button('small-btn', 'ตั้งเป็นต้นฉบับ', function () { switchMaster(sw); });
+        return h('div.note.info.core-nudge', { role: 'status' },
+          h('span', { text: 'ฉบับแปลของ ' + src + ' ตรงกับต้นฉบับล่าสุด · อ่านอย่างเดียว ถ้าจะแก้ ให้แก้ที่ต้นฉบับ' + langTh(master) + ' แล้วอัปเดตฉบับแปล' }),
+          h('div.row', {}, ui.button('small-btn', 'ไปที่ต้นฉบับ', function () { app.go('#jd/' + positionId); }), sw));
+      }
+
+      /** Makes or updates the translation in `to` (priced by jd.translation.quote). Never a new Rev. */
+      function translate(to) {
+        var toName = to === 'en' ? 'ภาษาอังกฤษ' : 'ภาษาไทย';
+        api.call('jd.translation.quote', { positionId: positionId, lang: to }).then(function (q) {
+          if (q.mode === 'current') { ui.toast(q.reason); return null; }
+          var srcLabel = ui.rev(q.version, master), toLabel = ui.rev(q.version, to);
+          var body = h('div.stack', {},
+            q.mode === 'new'
+              ? h('p', { text: 'AI แปล JD ' + srcLabel + ' เป็น' + toName + ' ทุกหมวด รวมส่วนที่คุณแก้ไว้ โครงเดิมไม่เปลี่ยน: หมวด จำนวนข้อ และประเภท Competency เท่าเดิม' })
+              : h('p', { text: q.reason + (q.mode === 'update' ? ' หมวดอื่นใช้คำแปลเดิม' : '') }),
+            h('p', { text: 'ได้ฉบับแปล ' + toLabel + ' คู่กับต้นฉบับ ' + srcLabel + ' (เลขเดียวกัน ไม่ใช่ Rev. ใหม่) · ฉบับแปลอ่านอย่างเดียว แก้ที่ต้นฉบับแล้วอัปเดตฉบับแปลได้' }),
+            q.credits ? h('p', {}, 'ใช้ ', h('strong', { text: ui.fmtCredits(q.credits) + ' เครดิต' }), ' · เหลือ ' + ui.fmtCredits(app.me.credits.balance) + ' เครดิต') : h('p', { text: 'ไม่ใช้เครดิต' }),
+            q.mode === 'bump' ? null : h('p.muted.small', { text: 'ใช้เวลาราว 1 นาที ถ้าระบบขัดข้องจะคืนเครดิตอัตโนมัติ' }));
+          var title = q.mode === 'new' ? 'เพิ่มฉบับ' + toName : 'อัปเดตฉบับ' + toName;
+          return ui.confirmBox(title, body, (q.mode === 'new' ? 'แปล' : 'อัปเดต') + (q.credits ? ' · ' + ui.fmtCredits(q.credits) + ' เครดิต' : '')).then(function (yes) {
+            if (!yes) return null;
+            var back = h('div.modal-back', { role: 'alertdialog', 'aria-label': 'กำลังแปล' },
+              h('div.modal.center', {}, h('div.spinner', { 'aria-hidden': 'true' }), h('h2', { text: 'กำลังแปลเป็น' + toName }),
+                h('p.muted.small', { text: 'ใช้เวลาราว 1 นาที อย่าเพิ่งปิดหน้านี้' })));
+            document.body.appendChild(back);
+            return api.call('jd.translation.make', { positionId: positionId, version: q.version, lang: to }).then(function (r) {
+              back.remove();
+              app.refreshMe();
+              ui.toast('ได้ฉบับแปล ' + ui.rev(r.version, to) + (r.charged ? ' ใช้ ' + ui.fmtCredits(r.charged) + ' เครดิต' : ''));
+              app.go('#jd/' + positionId + '/' + to);
+            }, function (e) { back.remove(); throw e; });
+          });
+        }).catch(function (e) {
+          if (e.code === 'NOT_ENOUGH_CREDITS') ui.confirmBox('เครดิตไม่พอ', ui.errorText(e), 'ไปหน้าเครดิต').then(function (y) { if (y) app.go('#credits'); });
+          else ui.toast(ui.errorText(e), 'err');
+        });
+      }
+
+      /** This translation (matching the newest Rev.) becomes the source as a new Rev.; the old source becomes its translation. */
+      function switchMaster(btn) {
+        var next = ui.rev(v.latestVersion + 1, jd.lang);
+        var body = h('div.stack', {},
+          h('p', { text: 'ระบบสร้าง ' + next + ' จากฉบับ' + langTh(jd.lang) + 'นี้ และฉบับ' + langTh(master) + 'เดิมกลายเป็นฉบับแปลของ ' + ui.rev(v.latestVersion + 1, master) + ' ข้อความทั้งสองภาษาอยู่ครบ' }),
+          h('p', { text: 'หลังจากนี้แก้ JD ที่ฉบับ' + langTh(jd.lang) + ' · ไม่ใช้เครดิต' }));
+        ui.confirmBox('ตั้ง' + langTh(jd.lang) + 'เป็นต้นฉบับ', body, 'ตั้งเป็นต้นฉบับ').then(function (yes) {
+          if (!yes) return;
+          ui.busy(btn, 'กำลังสลับ…', function () {
+            return api.call('jd.master.switch', { positionId: positionId, version: v.latestVersion, lang: jd.lang }).then(function (r) {
+              ui.toast(langTh(r.lang) + 'เป็นต้นฉบับแล้ว (' + ui.rev(r.version, r.lang) + ')');
+              app.go('#jd/' + positionId);
+            });
+          }).catch(function (e) { ui.toast(ui.errorText(e), 'err'); });
+        });
+      }
+
       function restoreBtn(rev, revLang) {
         var b = ui.button('small-btn', 'กลับไปใช้ฉบับนี้', function () {
           ui.confirmBox('กลับไปใช้ ' + ui.rev(rev, revLang), 'ระบบจะสร้างฉบับใหม่ (' + ui.rev(v.versions + 1, revLang) + ') ที่เนื้อหาเหมือน ' + ui.rev(rev, revLang) + ' ฉบับอื่นยังอยู่ในประวัติครบ', 'กลับไปใช้ฉบับนี้').then(function (yes) {
@@ -775,14 +881,18 @@
         var list = h('div.rev-list', {}, h('p.muted', { text: 'กำลังโหลด…' }));
         var close = modal('ประวัติเวอร์ชัน · ' + (v.code || jd.title), list);
         api.call('jd.versions', { positionId: positionId }).then(function (rows) {
-          ui.mount(list, rows.map(function (r, i) {
-            return h('div.rev-row' + (r.version === v.version ? '.on' : ''), {},
-              h('div', {}, h('div.row-tight', {}, h('strong.mono', { text: ui.rev(r.version, r.lang) }), ui.tierPill(r.tier, true), i === 0 ? h('span.pill', { text: 'ล่าสุด' }) : null),
+          var anyTr = rows.some(function (r) { return (r.translations || []).length; });
+          ui.mount(list, [anyTr ? h('p.muted.small', { text: 'เลข Rev. นับเฉพาะต้นฉบับ · ฉบับแปลใช้เลขเดียวกับ Rev. ที่แปลมา (มีฉบับ EN = Rev. นั้นมีฉบับแปลภาษาอังกฤษ)' }) : null].concat(rows.map(function (r, i) {
+            var on = r.version === v.version && !tr;
+            return h('div.rev-row' + (on ? '.on' : ''), {},
+              h('div', {}, h('div.row-tight', {}, h('strong.mono', { text: ui.rev(r.version, r.lang) }), ui.tierPill(r.tier, true), i === 0 ? h('span.pill', { text: 'ล่าสุด' }) : null,
+                  (r.translations || []).map(function (l) { return h('span.pill.lang-pill', { text: 'มีฉบับ ' + l.toUpperCase() }); })),
                 h('div.small', { text: r.note }),
+                r.oldVersion ? h('div.muted.small', { text: 'เดิมคือ Rev.' + (r.oldVersion < 10 ? '0' : '') + r.oldVersion + ' (จัดเลขใหม่เมื่อแยกฉบับแปล ธ.ค. 2569)' }) : null,
                 h('div.muted.small', { text: new Date(r.created_at).toLocaleString('th-TH') + (r.by ? ' · ' + r.by : '') })),
-              ui.button('small-btn', r.version === v.version ? 'กำลังดู' : 'ดู', function () { close(); app.go('#jd/' + positionId + (i === 0 ? '' : '/' + r.version)); },
-                r.version === v.version ? { disabled: true } : null));
-          }));
+              ui.button('small-btn', on ? 'กำลังดู' : 'ดู', function () { close(); app.go('#jd/' + positionId + (i === 0 ? '' : '/' + r.version)); },
+                on ? { disabled: true } : null));
+          })));
         }, function (e) { ui.mount(list, ui.note('err', ui.errorText(e))); });
       }
 
@@ -804,39 +914,10 @@
         input.select();
       }
 
-      /** Rewrites this JD in the other language as a new Rev. (1 credit). The answers stay as they are. */
-      function changeLang() {
-        var to = isEn ? 'th' : 'en';
-        var toName = to === 'en' ? 'ภาษาอังกฤษ' : 'ภาษาไทย';
-        var cost = (app.me.credits.costs || {}).translateJd || 1;
-        var body = h('div.stack', {},
-          h('p', { text: 'AI เขียน JD ฉบับนี้ใหม่เป็น' + toName + ' ทุกหมวด รวมส่วนที่คุณแก้ไว้ โครงเดิมไม่เปลี่ยน: หมวด จำนวนข้อ และประเภท Competency เท่าเดิม' }),
-          h('p', { text: 'ได้เป็น ' + ui.rev(v.versions + 1, to) + ' ฉบับ' + (isEn ? 'ภาษาอังกฤษ' : 'ภาษาไทย') + 'เดิมยังอยู่ในประวัติเวอร์ชัน คำตอบที่ใช้สร้าง JD ไม่เปลี่ยน' }),
-          h('p', {}, 'ใช้ ', h('strong', { text: cost + ' เครดิต' }), ' · เหลือ ' + ui.fmtCredits(app.me.credits.balance) + ' เครดิต'),
-          h('p.muted.small', { text: 'ใช้เวลาราว 1 นาที ถ้าระบบขัดข้องจะคืนเครดิตอัตโนมัติ' }));
-        ui.confirmBox('เปลี่ยน JD เป็น' + toName, body, 'เปลี่ยนภาษา · ' + cost + ' เครดิต').then(function (yes) {
-          if (!yes) return;
-          var back = h('div.modal-back', { role: 'alertdialog', 'aria-label': 'กำลังเปลี่ยนภาษา' },
-            h('div.modal.center', {}, h('div.spinner', { 'aria-hidden': 'true' }), h('h2', { text: 'กำลังเขียนเป็น' + toName }),
-              h('p.muted.small', { text: 'ใช้เวลาราว 1 นาที อย่าเพิ่งปิดหน้านี้' })));
-          document.body.appendChild(back);
-          return api.call('jd.translate', { positionId: positionId, version: v.version, lang: to }).then(function (r) {
-            back.remove();
-            app.refreshMe();
-            ui.toast('เปลี่ยนเป็น' + toName + 'แล้ว เป็น ' + ui.rev(r.version, to) + ' ใช้ ' + r.charged + ' เครดิต');
-            return reload();
-          }, function (e) { back.remove(); throw e; });
-        }).catch(function (e) {
-          if (e.code === 'NOT_ENOUGH_CREDITS') {
-            ui.confirmBox('เครดิตไม่พอ', ui.errorText(e), 'ไปหน้าเครดิต').then(function (y) { if (y) app.go('#credits'); });
-          } else ui.toast(ui.errorText(e), 'err');
-        });
-      }
-
       function downloadBtn() {
         var b = ui.button('primary', 'ดาวน์โหลด Word', function () {
           ui.busy(b, 'กำลังเตรียมไฟล์…', function () {
-            return api.call('jd.exportDocx', { positionId: positionId, version: v.version }).then(function (r) {
+            return api.call('jd.exportDocx', tr ? { positionId: positionId, version: v.version, lang: jd.lang } : { positionId: positionId, version: v.version }).then(function (r) {
               var bytes = Uint8Array.from(atob(r.docxBase64), function (c) { return c.charCodeAt(0); });
               var url = URL.createObjectURL(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }));
               var a = h('a', { href: url, download: r.fileName });

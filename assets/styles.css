@@ -1065,3 +1065,9 @@ html.poster .note.review-note.guess { border-left-color: #9A5B00; background: #F
 .exp-stats { grid-template-columns: repeat(4, 1fr); }
 .exp-grid td.exp-locked { color: #9AA0A6; font-style: italic; background: #F6F6F4; }
 @media (max-width: 900px) { .exp-stats { grid-template-columns: 1fr 1fr; } .exp-fields, .exp-groups { grid-template-columns: 1fr; } .exp-presets { grid-template-columns: 1fr 1fr; } .exp-side { position: static; } }
+
+/* JD languages: tabs above the JD (docs/DESIGN-jd-languages.md) */
+.lang-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 4px 0 12px; }
+.lang-tabs .seg-btn { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; font-size: 14px; }
+.lang-stale { font-size: 11px; padding: 1px 6px; border-radius: 4px; background: #fde68a; color: #111; }
+.lang-pill { font-size: 11px; }

@@ -180,7 +180,7 @@
     var last = vs[vs.length - 1];
     var imported = p.imported ? Object.assign({}, p.imported, { unconfirmed: unreviewed(p) }) : null;
     return Object.assign({}, p, { imported: imported, latestVersion: last ? last.version : 0, latestTier: last ? last.tier : '',
-      jdLang: last ? (last.jd.lang || 'th') : (p.jdLang || db.org.jd_lang || 'th'), answerLang: p.answerLang || 'th' });
+      jdLang: last ? (last.jd.lang || 'th') : (p.jdLang || db.org.jd_lang || 'th'), answerLang: p.answerLang || 'th', languages: trLanguages(p.id) });
   }
   // Demo mode copy of Positions.js: a fixed system number JD-#### per position (never reused) + the code the customer may change.
   function nextNum() {
@@ -190,10 +190,72 @@
   }
   function newIds(row) { var n = ('000' + nextNum()).slice(-4); row.refNo = 'JD-' + n; row.code = (db.org.code_prefix || 'JD-') + n; return row; }
   function vers(id) { return db.versions.filter(function (v) { return v.positionId === id; }); }
-  function addVersion(id, tier, jd) {
-    var n = vers(id).length + 1;
-    db.versions.push({ positionId: id, version: n, tier: tier, jd: jd, created_at: now() });
+  function addVersion(id, tier, jd, noBump) {
+    var n = vers(id).reduce(function (m, v) { return Math.max(m, v.version); }, 0) + 1;   // max + 1, like nextJdVersion_
+    var row = { positionId: id, version: n, tier: tier, jd: jd, created_at: now() };
+    db.versions.push(row);
+    if (!noBump) trBump(id, row);
     return n;
+  }
+
+  // ---- translations tied to a source Rev. (demo copy of backend/JdTranslations.js) ----
+  // The demo does not call AI: a translation keeps the source text and only changes the language labels.
+  function trAll() { return db.translations || (db.translations = []); }
+  function trRows(id, lang) { return trAll().filter(function (t) { return t.positionId === id && t.lang === lang; }); }
+  function trCur(id, lang) { var r = trRows(id, lang); return r[r.length - 1] || null; }
+  function masterLang(id) { var l = vers(id).slice(-1)[0]; return l ? (l.jd.lang || 'th') : 'th'; }
+  function units(jd) {
+    var o = {};
+    (jd.order || []).forEach(function (k) { if (k !== 'disclaimer_text' && jd.sections[k] !== undefined) o[k] = JSON.stringify(jd.sections[k]); });
+    o.header = JSON.stringify([jd.title || '', jd.department || '', jd.reports_to || '']);
+    return o;
+  }
+  function trChanged(from, to) { var a = units(from), b = units(to); return Object.keys(b).filter(function (k) { return a[k] !== b[k]; }); }
+  function trSource(t) { return vers(t.positionId).filter(function (v) { return v.version === t.version; })[0] || null; }
+  function trLanguages(id) {
+    var last = vers(id).slice(-1)[0];
+    if (!last) return [];
+    var m = last.jd.lang || 'th';
+    var out = [{ lang: m, master: true, version: last.version, stale: false }];
+    ['th', 'en'].forEach(function (l) { var t = l !== m && trCur(id, l); if (t) out.push({ lang: l, master: false, version: t.version, stale: t.version < last.version }); });
+    return out;
+  }
+  function trMake(id, lang, src, jd, keys, charged, note) {
+    var row = { positionId: id, lang: lang, version: src.version, jd: jd, sections: keys, charged: charged, note: note, created_at: now() };
+    trAll().push(row);
+    return row;
+  }
+  function trJd(src, lang) {
+    var jd = JSON.parse(JSON.stringify(src.jd));
+    jd.lang = lang;
+    jd.meta = Object.assign({}, jd.meta, { translation_of: src.version });
+    delete jd.meta.edit_note; delete jd.meta.restored_from;
+    return jd;
+  }
+  function trQuote(id, lang) {
+    var last = vers(id).slice(-1)[0];
+    if (!last) throw fail('NOT_FOUND', 'ยังไม่มี JD ของตำแหน่งนี้');
+    if (lang === (last.jd.lang || 'th')) throw fail('SAME_LANG', 'ภาษานี้เป็นต้นฉบับของ JD นี้อยู่แล้ว');
+    var label = ui.rev(last.version, lang);
+    var t = trCur(id, lang);
+    if (!t) return { lang: lang, version: last.version, mode: 'new', sections: Object.keys(units(last.jd)), credits: 1, reason: 'แปลทั้งฉบับเป็น ' + label };
+    if (t.version === last.version) return { lang: lang, version: last.version, mode: 'current', sections: [], credits: 0, reason: label + ' ตรงกับต้นฉบับแล้ว' };
+    var src = trSource(t);
+    var keys = src ? trChanged(src.jd, last.jd) : Object.keys(units(last.jd));
+    var n = keys.filter(function (k) { return k !== 'header'; }).length || (keys.length ? 1 : 0);
+    return { lang: lang, version: last.version, mode: keys.length ? 'update' : 'bump', from: t.version, sections: keys, credits: keys.length ? Math.min(1, Math.round(n * 2) / 10) : 0,
+      reason: keys.length ? 'แปลเฉพาะ ' + n + ' หมวดที่เปลี่ยน ' + ui.rev(t.version, lang) + ' → ' + label : 'ไม่มีหมวดที่ต้องแปลเปลี่ยน เลื่อนเป็น ' + label + ' ฟรี' };
+  }
+  function trBump(id, row) {
+    var m = row.jd.lang || 'th';
+    ['th', 'en'].forEach(function (l) {
+      var t = l !== m && trCur(id, l);
+      if (!t || t.version >= row.version) return;
+      var src = trSource(t);
+      if (!src || trChanged(src.jd, row.jd).length) return;
+      var jd = JSON.parse(JSON.stringify(t.jd)); jd.tier = row.jd.tier || row.tier;
+      trMake(id, l, row, jd, [], 0, 'เลื่อนตาม ' + ui.rev(row.version, m) + ' ไม่มีหมวดเปลี่ยน');
+    });
   }
   function filled(v) { return Array.isArray(v) ? v.length > 0 : v !== undefined && v !== null && String(v).trim() !== ''; }
   function price(p, tier) {
@@ -523,8 +585,7 @@
       if (Number(p.version) !== last.version) throw fail('STALE_VERSION', 'มีการแก้ JD นี้จากที่อื่นแล้ว กรุณาโหลดหน้าใหม่');
       var jd = JSON.parse(JSON.stringify(last.jd));
       jd.sections.required_competencies = withCompanySets(jd.sections.required_competencies);
-      db.versions.push({ positionId: p.positionId, version: last.version + 1, tier: last.tier, jd: jd, created_at: now() });
-      return { version: last.version + 1, jd: jd };
+      return { version: addVersion(p.positionId, last.tier, jd), jd: jd };
     },
     'quest.questions': function () { return D.questions; },
     'quest.suggest': function (p) { return { items: (D.chips || {})[p.question] || [], cached: true }; },
@@ -574,9 +635,11 @@
     'jd.versions': function (p) {
       return vers(p.positionId).map(function (v, i) {
         var m = v.jd.meta || {};
-        var note = m.edit_note || (m.translated_from ? 'เปลี่ยนภาษาเป็น' + (v.jd.lang === 'en' ? 'อังกฤษ' : 'ไทย') : m.restored_from ? 'กลับไปใช้ ' + ui.rev(m.restored_from, v.jd.lang) : m.copied_from ? 'คัดลอกจาก ' + m.copied_from
+        var note = m.edit_note || (m.master_from ? 'ตั้งภาษา' + (v.jd.lang === 'en' ? 'อังกฤษ' : 'ไทย') + 'เป็นต้นฉบับ (เดิม ' + ui.rev(m.master_from.version, m.master_from.lang) + ')' : m.translated_from ? 'เปลี่ยนภาษาเป็น' + (v.jd.lang === 'en' ? 'อังกฤษ' : 'ไทย') : m.restored_from ? 'กลับไปใช้ ' + ui.rev(m.restored_from, v.jd.lang) : m.copied_from ? 'คัดลอกจาก ' + m.copied_from
           : m.upgraded_from ? 'อัปเกรดเป็น ' + TNAME[v.tier] + ' (เพิ่มหมวดใหม่ หมวดเดิมไม่เปลี่ยน)' : (i ? 'สร้างใหม่ทั้งฉบับ ' : 'สร้าง ') + TNAME[v.tier]);
-        return { version: v.version, tier: v.tier, lang: v.jd.lang || 'th', note: note, created_at: v.created_at, by: db.user ? db.user.email : '' };
+        var langs = trAll().filter(function (t) { return t.positionId === p.positionId && t.version === v.version && t.lang !== (v.jd.lang || 'th'); })
+          .map(function (t) { return t.lang; }).filter(function (l, j, a) { return a.indexOf(l) === j; });
+        return { version: v.version, tier: v.tier, lang: v.jd.lang || 'th', note: note, created_at: v.created_at, by: db.user ? db.user.email : '', translations: langs, oldVersion: 0 };
       }).reverse();
     },
     'jd.restore': function (p) {
@@ -682,19 +745,38 @@
       if (left.length) return { tier: p.tier, credits: 0, blocked: true, code: 'IMPORT_UNCONFIRMED', unconfirmed: left, reason: 'ทบทวนคำตอบที่เติมจาก JD เดิมให้ครบก่อน เหลือ ' + left.length + ' ข้อ: ' + left.join(', ') };
       return price(pos(p.positionId), p.tier);
     },
-    'jd.translate': function (p) {
+    'jd.translate': function (p) { return Object.assign(handlers['jd.translation.make'](p), { translation: true }); },
+    'jd.translation.quote': function (p) { pos(p.positionId); return trQuote(p.positionId, p.lang === 'en' ? 'en' : 'th'); },
+    'jd.translation.make': function (p) {
       var row = pos(p.positionId);
+      var lang = p.lang === 'en' ? 'en' : 'th';
+      var last = vers(row.id).slice(-1)[0];
+      if (last && p.version && Number(p.version) !== last.version) throw fail('STALE_VERSION', 'มีการแก้ JD นี้จากที่อื่นแล้ว กรุณาโหลดหน้าใหม่');
+      var q = trQuote(row.id, lang);
+      if (q.mode === 'current') throw fail('ALREADY_CURRENT', q.reason);
+      if (q.credits > balance()) throw fail('NOT_ENOUGH_CREDITS', 'เครดิตไม่พอ', { needed: q.credits, balance: balance() });
+      if (q.credits) db.ledger.push({ action: q.mode === 'new' ? 'jd_translate' : 'jd_translate_update', amount: -q.credits, note: row.code + ' · ' + ui.rev(last.version, lang), at: now() });
+      var t = trMake(row.id, lang, last, trJd(last, lang), q.sections, q.credits, q.mode === 'new' ? 'แปลทั้งฉบับ' : q.mode === 'bump' ? 'เลื่อนตาม ' + ui.rev(last.version, last.jd.lang) : 'แปล ' + q.sections.length + ' หมวดที่เปลี่ยน');
+      return { version: last.version, lang: lang, jd: t.jd, charged: q.credits, credits: me().credits, quote: q };
+    },
+    'jd.master.switch': function (p) {
+      var row = pos(p.positionId);
+      var lang = p.lang === 'en' ? 'en' : 'th';
       var last = vers(row.id).slice(-1)[0];
       if (!last) throw fail('NOT_FOUND', 'ยังไม่มี JD ของตำแหน่งนี้');
-      if ((last.jd.lang || 'th') === p.lang) throw fail('SAME_LANG', 'JD นี้เป็นภาษานี้อยู่แล้ว');
-      if (balance() < 1) throw fail('NOT_ENOUGH_CREDITS', 'เครดิตไม่พอ', { needed: 1, balance: balance() });
-      db.ledger.push({ action: 'jd_translate', amount: -1, note: row.code + ' → ' + p.lang, at: now() });
-      var jd = JSON.parse(JSON.stringify(last.jd));
-      jd.lang = p.lang === 'en' ? 'en' : 'th';
-      jd.meta = Object.assign({}, jd.meta, { translated_from: last.jd.lang || 'th' });
-      delete jd.meta.edit_note;
-      row.jdLang = jd.lang;
-      return { version: addVersion(row.id, last.tier, jd), jd: jd, charged: 1, credits: me().credits };
+      var old = last.jd.lang || 'th';
+      if (lang === old) throw fail('SAME_LANG', 'ภาษานี้เป็นต้นฉบับอยู่แล้ว');
+      var t = trCur(row.id, lang);
+      if (!t) throw fail('NOT_FOUND', 'ยังไม่มีฉบับแปล');
+      if (t.version !== last.version) throw fail('TRANSLATION_STALE', ui.rev(t.version, lang) + ' ยังไม่ตรงกับ ' + ui.rev(last.version, old) + ' อัปเดตฉบับแปลก่อนแล้วจึงตั้งเป็นต้นฉบับได้');
+      var jd = JSON.parse(JSON.stringify(t.jd));
+      jd.meta = Object.assign({}, jd.meta, { master_from: { version: last.version, lang: old } });
+      delete jd.meta.translation_of;
+      var n = addVersion(row.id, last.tier, jd, true);
+      var nv = vers(row.id).slice(-1)[0];
+      trMake(row.id, old, nv, JSON.parse(JSON.stringify(last.jd)), [], 0, 'ต้นฉบับเดิม ' + ui.rev(last.version, old));
+      row.jdLang = lang;
+      return { version: n, lang: lang, jd: jd };
     },
     'jd.generate': function (p) {
       var row = pos(p.positionId);
@@ -726,8 +808,20 @@
       var vs = vers(p.positionId);
       var v = p.version ? vs.filter(function (x) { return x.version === Number(p.version); })[0] : vs[vs.length - 1];
       if (!v) throw fail('NOT_FOUND', 'ยังไม่มี JD');
+      var newest = vs[vs.length - 1];
+      var master = newest.jd.lang || 'th';
+      var languages = trLanguages(p.positionId);
+      if (p.lang && p.lang !== master) {
+        var rows = trRows(p.positionId, p.lang);
+        var t = p.version ? rows.filter(function (x) { return x.version === Number(p.version); }).pop() : rows[rows.length - 1];
+        if (!t) throw fail('NOT_FOUND', 'ยังไม่มีฉบับ' + (p.lang === 'en' ? 'ภาษาอังกฤษ' : 'ภาษาไทย'));
+        return { version: t.version, tier: t.jd.tier || v.tier, jd: t.jd, lang: p.lang, master: master, translation: true, stale: t.version < newest.version,
+          translatedAt: t.created_at, latestVersion: newest.version, latestLang: master, languages: languages,
+          code: pos(p.positionId).code || '', refNo: pos(p.positionId).refNo || '' };
+      }
       var used = (db.edits || []).filter(function (e) { return e.positionId === p.positionId; }).length;
-      return { version: v.version, tier: v.tier, jd: v.jd, created_at: v.created_at, versions: vs.length, latest: v === vs[vs.length - 1], latestLang: vs[vs.length - 1].jd.lang || 'th',
+      return { version: v.version, tier: v.tier, jd: v.jd, created_at: v.created_at, versions: vs.length, latest: v === vs[vs.length - 1], latestLang: master,
+        lang: v.jd.lang || 'th', master: master, translation: false, languages: languages,
         code: pos(p.positionId).code || '', refNo: pos(p.positionId).refNo || '', changedSections: [],
         freeAiEdits: Math.max(0, 3 - used), editCosts: { item: 0.2, section: 0.5 }, competencyStatus: competencyStatus(v.jd) };
     },
@@ -752,8 +846,7 @@
       jd.sections[p.sectionKey] = p.value;
       jd.meta = Object.assign({}, jd.meta, { edit_note: p.note || 'แก้ด้วยตัวเอง' });
       delete jd.meta.restored_from;
-      db.versions.push({ positionId: p.positionId, version: last.version + 1, tier: last.tier, jd: jd, created_at: now() });
-      return { version: last.version + 1, jd: jd };
+      return { version: addVersion(p.positionId, last.tier, jd), jd: jd };
     },
     // Demo of the soft-launch queue and company-wide requests (admin tabs).
     'admin.waitlist': function () { return demoQueue(); },

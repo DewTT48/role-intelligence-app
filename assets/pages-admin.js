@@ -155,7 +155,7 @@
   var ACTION_LABEL = { feedback_bonus: 'ขอบคุณที่ตอบแบบสอบถาม', signup_bonus: 'เครดิตฟรีเมื่อสมัคร', company_profile_bonus: 'โบนัสข้อมูลบริษัท', core_competency_bonus: 'โบนัส Core Competency',
     leadership_competency_bonus: 'โบนัส Leadership Competency', admin_grant: 'ผู้ดูแลเพิ่มให้', admin_deduct: 'ผู้ดูแลหักออก', purchase: 'ซื้อเครดิต',
     refund: 'คืนเครดิต', jd_silver: 'สร้าง Role Profile', jd_gold: 'สร้าง Role Blueprint', jd_bronze: 'สร้าง Role Brief', jd_duplicate: 'ทำซ้ำทั้งฉบับ',
-    ai_edit_item: 'AI แก้ทีละข้อ', ai_edit_section: 'AI แก้ทั้งหมวด', jd_translate: 'เปลี่ยนภาษา JD', out_translate: 'เปลี่ยนภาษาเอกสารต่อยอด', method_comp_scale: 'ตั้งสเกล Competency ของบริษัท', method_job_weights: 'ตั้งน้ำหนักประเมินค่างานของบริษัท', expire: 'เครดิตหมดอายุ', account_deleted: 'ลบบัญชี (ยกเลิกเครดิตที่เหลือ)' };
+    ai_edit_item: 'AI แก้ทีละข้อ', ai_edit_section: 'AI แก้ทั้งหมวด', jd_translate: 'เปลี่ยนภาษา JD', jd_translate_update: 'อัปเดตฉบับแปล JD', out_translate: 'เปลี่ยนภาษาเอกสารต่อยอด', method_comp_scale: 'ตั้งสเกล Competency ของบริษัท', method_job_weights: 'ตั้งน้ำหนักประเมินค่างานของบริษัท', expire: 'เครดิตหมดอายุ', account_deleted: 'ลบบัญชี (ยกเลิกเครดิตที่เหลือ)' };
   var period = 30;
 
   function baht(n) {
