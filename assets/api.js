@@ -913,7 +913,11 @@
       if (!v) throw fail('NO_JD', 'ตำแหน่งนี้ยังไม่มี JD');
       var rank = { bronze: 0, silver: 1, gold: 2 };
       db.outputs = db.outputs || [];
-      return { jdVersion: v.version, jdTier: v.tier, jdLang: v.jd.lang || 'th', credits: me().credits,
+      var jdLangs = trLanguages(row.id).map(function (l) {
+        if (l.master) return { lang: v.jd.lang || 'th', master: true, ready: true, version: v.version };
+        return { lang: l.lang, master: false, ready: trRows(row.id, l.lang).some(function (t) { return t.version === v.version; }), version: l.version };
+      });
+      return { jdVersion: v.version, jdTier: v.tier, jdLang: v.jd.lang || 'th', jdLangs: jdLangs, credits: me().credits,
         scale: demoMethodGet(v.jd.lang), weights: demoWeightsGet(),
         kinds: (window.RI_DEMO.outputs || []).filter(function (k) { return k.scope !== 'org'; }).map(function (k) {
           var can = rank[v.tier] >= rank[k.minTier];
@@ -930,8 +934,10 @@
       if (balance() < k.credits) throw fail('NOT_ENOUGH_CREDITS', 'เครดิตไม่พอ', { needed: k.credits, balance: balance() });
       db.ledger.push({ action: 'out_' + k.key, amount: -k.credits, note: demoKindName(k) + ' · ' + row.title, at: now() });
       db.outputs = db.outputs || [];
-      var o = { id: 'out' + (db.outputs.length + 1), kind: k.key, title: [row.code, row.title].filter(Boolean).join(' · '), source: { positionId: row.id, version: v.version, lang: v.jd.lang || 'th' },
-        versions: [{ version: 1, lang: p.lang || 'th', note: 'สร้างจาก JD ' + ui.rev(v.version, v.jd.lang), created_at: now(),
+      var srcLang = v.jd.lang || 'th';   // the translation of this very Rev. when the document is in its language
+      if (p.lang && p.lang !== srcLang && trRows(row.id, p.lang).some(function (t) { return t.version === v.version; })) srcLang = p.lang;
+      var o = { id: 'out' + (db.outputs.length + 1), kind: k.key, title: [row.code, row.title].filter(Boolean).join(' · '), source: { positionId: row.id, version: v.version, lang: srcLang },
+        versions: [{ version: 1, lang: p.lang || 'th', note: 'สร้างจาก JD ' + ui.rev(v.version, srcLang), created_at: now(),
           content: { lang: p.lang || 'th', order: k.sections.map(function (x) { return x.key; }), sections: JSON.parse(JSON.stringify(k.sample)), meta: {} } }],
         aiUsed: 0, created_at: now() };
       if (k.methodKind === 'job_weights') {

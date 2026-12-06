@@ -518,11 +518,13 @@
 
   // ---------------- the box on the JD page ----------------
   /** v = jd.get result; resolves to a card, or null when nothing is switched on for this user. */
-  window.outputsCard = function (positionId, v) {
+  /** lang: the language tab the JD page shows (a translation page starts the dialog in that language). */
+  window.outputsCard = function (positionId, v, lang) {
     var slot = h('div');
     if (!app.me.outputs) return slot;   // switched off: no extra call on every JD page
     api.call('output.kinds', { positionId: positionId, version: v.version }).then(function (k) {
       if (!k.kinds.length) return;
+      if (lang) k.defaultLang = lang;
       ui.mount(slot, h('section.card.out-card', { 'aria-labelledby': 'out-h' },
         h('div', {}, h('span.eyebrow', { text: 'ต่อยอดจาก JD นี้ · ' + ui.rev(k.jdVersion, k.jdLang) }), h('h2', { id: 'out-h', text: 'ใช้ JD นี้ทำเอกสาร HR ต่อ' }),
           h('p.muted.small', {}, 'อ่านจาก JD อย่างเดียว ไม่แก้ JD · เอกสารละ 1 เครดิต แก้ต่อเองได้ฟรี · ', h('a', { href: '#org', text: 'ดูทั้งหมดที่ "ต่อยอดจาก JD" →' }))),
@@ -542,11 +544,25 @@
 
   /** The create dialog for kind x of one JD (k = output.kinds of that JD). Used by the JD page box and the "ต่อยอดจาก JD" page. */
   window.outputCreate = function (x, k, positionId) {
-    var lang = k.jdLang === 'en' ? 'en' : 'th';
+    var lang = (k.defaultLang || k.jdLang) === 'en' ? 'en' : 'th';
+    var langTh = function (l) { return l === 'en' ? 'ภาษาอังกฤษ' : 'ภาษาไทย'; };
+    var reads = h('p');
+    /** Which JD the AI reads for a document in `lang`: the source, the translation of this Rev., or the source written in the other language. */
+    var drawReads = function () {
+      var all = k.jdLangs || [{ lang: k.jdLang, master: true, ready: true }];
+      var master = all[0].lang, mine = all.filter(function (l) { return l.lang === lang; })[0];
+      var doc = (/^[A-Za-z]/.test(x.name) ? ' ' : '') + x.name;
+      if (lang === master) ui.mount(reads, ['AI อ่าน JD ', h('strong.mono', { text: ui.rev(k.jdVersion, master) }), ' (ต้นฉบับ) แล้วเขียน' + doc + ' · JD ไม่ถูกแก้']);
+      else if (mine && mine.ready) ui.mount(reads, ['AI อ่าน JD ', h('strong.mono', { text: ui.rev(k.jdVersion, lang) }), ' (ฉบับแปล) แล้วเขียน' + doc + ' · คำและชื่อสมรรถนะตรงกับ JD ฉบับ' + langTh(lang) + ' · JD ไม่ถูกแก้']);
+      else ui.mount(reads, ['AI อ่านต้นฉบับ ', h('strong.mono', { text: ui.rev(k.jdVersion, master) }), ' แล้วเขียน' + doc + ' เป็น' + langTh(lang) + ' · ',
+        h('span.muted', { text: mine ? 'JD ฉบับ' + langTh(lang) + 'ยังเป็น ' + ui.rev(mine.version, lang) + ' · ถ้าอยากให้คำตรงกับ JD ฉบับ' + langTh(lang) + ' อัปเดตฉบับแปลที่หน้า JD ก่อน'
+          : 'ยังไม่มี JD ฉบับ' + langTh(lang) + ' · ถ้าอยากให้คำตรงกัน แปล JD ที่หน้า JD ก่อน' })]);
+    };
     var pick = function (val, text) {
       return h('label.option' + (val === lang ? '.on' : ''), {}, h('input', { type: 'radio', name: 'out-lang', value: val, checked: val === lang ? 'checked' : null,
-        onchange: function () { lang = val; document.querySelectorAll('[name=out-lang]').forEach(function (r) { r.parentNode.classList.toggle('on', r.checked); }); } }), ' ' + text);
+        onchange: function () { lang = val; drawReads(); document.querySelectorAll('[name=out-lang]').forEach(function (r) { r.parentNode.classList.toggle('on', r.checked); }); } }), ' ' + text);
     };
+    drawReads();
     var scale = null, scaleBox = null;
     if (x.key === 'comp_dictionary' && k.scale) {
       var cur = k.scale.current;
@@ -562,8 +578,8 @@
     }
     var wp = x.key === 'job_eval' && k.weights ? window.jobWeightPicker(k.weights, 'ใช้คิดคะแนนของเอกสารนี้ · รายงานระดับงานองค์กรเลือกชุดน้ำหนักใหม่ได้ตอนรวม') : null;
     var body = h('div.stack', {},
-      h('p', { text: 'AI อ่าน JD ' + ui.rev(k.jdVersion, k.jdLang) + ' แล้วเขียน' + x.name + ' · JD ไม่ถูกแก้' }),
       h('div', {}, h('span.small', { text: 'ภาษาของเอกสาร' }), h('div.row', {}, pick('th', 'ไทย'), pick('en', 'อังกฤษ'))),
+      reads,
       scaleBox, wp ? wp.el : null,
       h('p', {}, 'ใช้ ', h('strong', { text: x.credits + ' เครดิต' }), ' · เหลือ ' + ui.fmtCredits(app.me.credits.balance) + ' เครดิต'),
       h('p.muted.small', { text: 'ใช้เวลาราว 1–2 นาที ถ้าระบบขัดข้องจะคืนเครดิตอัตโนมัติ' }));

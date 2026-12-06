@@ -543,7 +543,7 @@
           ' เปลี่ยนไปหลังจากเขียนหมวดแล้ว หมวดเดิมยังไม่เปลี่ยน ถ้าอยากให้ตรงกับคำตอบใหม่ กด "เขียนใหม่จากคำตอบล่าสุด" ที่หมวดนั้น') : null,
         v.latest && !tr ? nextPanel() : null,
         tr ? null : feedbackSlot(),
-        window.outputsCard && v.tier !== 'bronze' && !tr ? window.outputsCard(positionId, v) : null,
+        window.outputsCard && v.tier !== 'bronze' && (!tr || !v.stale) ? window.outputsCard(positionId, tr ? { version: v.latestVersion } : v, tr ? jd.lang : null) : null,
         v.tier === 'bronze' ? ui.note('info', 'นี่คือ Role Brief สำหรับดูบนจอ ดาวน์โหลดไฟล์ Word ได้ตั้งแต่ Role Profile') : null,
         tr ? null : coreNudge(),
         qualityBox,
