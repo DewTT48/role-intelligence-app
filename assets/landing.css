@@ -670,8 +670,8 @@ dialog.pop-video { width: min(1100px, calc(100vw - 32px)); background: #080808; 
 /* hero row 2: chips under the text, watch-video link under the picture */
 .hero2-in { row-gap: 26px; }
 .hero2-in > .chips2 { margin: 0; align-self: center; }
-.hero-watch { justify-self: center; align-self: center; display: inline-flex; align-items: center; gap: 10px; background: none; border: 0; padding: 0 6px; font: inherit; font-weight: 700; font-size: 18px; color: var(--hot); cursor: pointer; }
-.hero-watch small { font-family: var(--mono); font-weight: 600; font-size: 14px; color: var(--hot); }
+.hero-watch { justify-self: center; align-self: center; display: inline-flex; align-items: center; gap: 10px; background: none; border: 0; padding: 0 6px; font: inherit; font-weight: 700; font-size: 18px; color: var(--indigo); cursor: pointer; }
+.hero-watch small { font-family: var(--mono); font-weight: 600; font-size: 14px; color: var(--indigo); }
 .hero-watch .hw-play { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: var(--hot); color: #080808; border: 1px solid #080808; box-shadow: 3px 3px 0 #080808; font-size: 13px; transition: transform .15s, box-shadow .15s; }
 .hero-watch:hover .hw-play { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 #080808; }
 .hero-watch:hover { text-decoration: underline; text-underline-offset: 4px; }
