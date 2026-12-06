@@ -137,7 +137,7 @@
       isFinance: ((db.paySet || {}).financeEmails || []).indexOf(db.user && db.user.email) >= 0 };
   }
   // [key, Thai header, English header, group, tier, JD section key] for the demo export
-  var DEMO_EXPORT = [['code', 'รหัส JD', 'JD Code', 'id', 'bronze'], ['title', 'ชื่อตำแหน่ง', 'Job Title', 'id', 'bronze'], ['department', 'หน่วยงาน', 'Department', 'id', 'bronze'],
+  var DEMO_EXPORT = [['code', 'รหัส JD', 'JD Code', 'id', 'bronze'], ['rev', 'Rev.', 'Revision', 'id', 'bronze'], ['title', 'ชื่อตำแหน่ง', 'Job Title', 'id', 'bronze'], ['department', 'หน่วยงาน', 'Department', 'id', 'bronze'],
     ['reports_to', 'รายงานต่อ', 'Reports To', 'id', 'bronze'], ['tier', 'ระดับ JD', 'JD Tier', 'id', 'bronze'],
     ['purpose', 'วัตถุประสงค์ของตำแหน่ง', 'Job Purpose', 'core', 'bronze', 'job_purpose'], ['responsibilities', 'หน้าที่หลัก', 'Key Responsibilities', 'core', 'bronze', 'key_responsibilities'],
     ['kpi', 'ตัวชี้วัดความสำเร็จ (KPI)', 'Key Performance Indicators', 'profile', 'silver', 'key_indicators'], ['qualifications', 'คุณสมบัติที่จำเป็น', 'Qualifications', 'profile', 'silver', 'qualifications'],
@@ -692,7 +692,8 @@
     'jd.export.options': function () {
       return { max: 300, jds: db.positions.filter(function (x) { return vers(x.id).length; }).map(function (x) {
         var v = vers(x.id).slice(-1)[0];
-        return { id: x.id, code: x.code || '', title: x.title, department: x.department || '', tier: v.tier, version: v.version, updated: String(v.created_at).slice(0, 10), lang: (v.jd && v.jd.lang) === 'en' ? 'en' : 'th' };
+        return { id: x.id, code: x.code || '', title: x.title, department: x.department || '', tier: v.tier, version: v.version, updated: String(v.created_at).slice(0, 10), lang: (v.jd && v.jd.lang) === 'en' ? 'en' : 'th',
+          languages: trLanguages(x.id) };
       }), groups: [{ id: 'id', name: 'ข้อมูลประจำตำแหน่ง' }, { id: 'core', name: 'เนื้อหาหลัก' }, { id: 'profile', name: 'ผลงานและคุณสมบัติ' }, { id: 'blueprint', name: 'ขอบเขตและการประเมินค่างาน' }],
       fields: DEMO_EXPORT.map(function (f) { return { key: f[0], label: f[1], label_en: f[2], group: f[3], tier: f[4] }; }),
       presets: [{ id: 'register', name: 'ทะเบียนตำแหน่ง', desc: 'รหัส ชื่อ หน่วยงาน รายงานต่อ', fields: ['code', 'title', 'department', 'reports_to', 'tier'] },
@@ -708,13 +709,17 @@
         if (v && typeof v === 'object') return Object.keys(v).map(function (k) { return k + ': ' + [].concat(v[k]).join(', '); }).join('\n');
         return v ? String(v) : '';
       };
-      var rows = p.positionIds.map(function (id) { var x = pos(id); return { p: x, v: vers(id).slice(-1)[0] }; });
+      var rows = p.positionIds.map(function (id) {   // the translation in the report language when it matches the newest Rev.
+        var x = pos(id), v = vers(id).slice(-1)[0], L = en ? 'en' : 'th', t = (v.jd.lang || 'th') !== L ? trCur(id, L) : null;
+        if (t && t.version === v.version) v = Object.assign({}, v, { jd: t.jd, translated: true });
+        return { p: x, v: v, stale: !!t && !v.translated };
+      });
       var main = { name: en ? 'JD List' : 'รายการ JD', header: p.fields.map(function (k) { return F[k][en ? 2 : 1]; }), rows: rows.map(function (r) {
         return p.fields.map(function (k) {
           var f = F[k];
           if (rank[r.v.tier] < rank[f[4]]) return null;
           if (f[5]) return text((r.v.jd.sections || {})[f[5]]);
-          return { code: r.p.code || '', title: r.p.title, department: r.p.department || '', reports_to: (r.p.answers || {}).reports_to || '', tier: { bronze: 'Role Brief', silver: 'Role Profile', gold: 'Role Blueprint' }[r.v.tier] }[k];
+          return { code: r.p.code || '', rev: ui.rev(r.v.version, r.v.jd.lang), title: r.v.translated ? r.v.jd.title || r.p.title : r.p.title, department: r.p.department || '', reports_to: (r.p.answers || {}).reports_to || '', tier: { bronze: 'Role Brief', silver: 'Role Profile', gold: 'Role Blueprint' }[r.v.tier] }[k];
         });
       }) };
       var sheets = [main];
@@ -727,11 +732,21 @@
         notes: rows.map(function (r, i) {   // same shape as JdExport.notes_
           var locked = [], empty = [], jl = (r.v.jd && r.v.jd.lang) === 'en' ? 'en' : 'th';
           p.fields.forEach(function (k, j) { var c = main.rows[i][j]; if (c === null) locked.push(F[k][1]); else if (!String(c || '').trim()) empty.push(F[k][1]); });
-          return { id: r.p.id, code: r.p.code || '', title: r.p.title, tier: r.v.tier, lang: jl, otherLang: jl !== (en ? 'en' : 'th'), locked: locked, empty: empty };
+          return { id: r.p.id, code: r.p.code || '', title: r.p.title, tier: r.v.tier, lang: jl, otherLang: jl !== (en ? 'en' : 'th'), stale: r.stale, locked: locked, empty: empty };
         }).filter(function (x) { return x.otherLang || x.locked.length || x.empty.length; }) };
     },
     'jd.export.xlsx': function () { throw fail('DEMO', 'โหมดตัวอย่างสร้างไฟล์ Excel ไม่ได้ ลองเลือก CSV หรือเข้าสู่ระบบจริง'); },
     'jd.export.log': function () { return { logged: true }; },
+    'jd.export.translateQuote': function (p) {
+      var L = p.lang === 'en' ? 'en' : 'th', items = [];
+      (p.positionIds || []).forEach(function (id) {
+        var v = vers(id).slice(-1)[0];
+        if (!v || (v.jd.lang || 'th') === L) return;
+        var q = trQuote(id, L);
+        if (q.mode !== 'current') items.push({ id: id, mode: q.mode, credits: q.credits, version: q.version });
+      });
+      return { items: items, count: items.length, credits: Math.round(items.reduce(function (n, x) { return n + x.credits; }, 0) * 10) / 10, balance: balance() };
+    },
     'org.options': function (p) {
       var names = [];
       db.positions.forEach(function (x) { var d = String(x.department || '').trim(); if (d && names.indexOf(d) < 0) names.push(d); });

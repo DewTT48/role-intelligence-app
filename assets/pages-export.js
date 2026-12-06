@@ -1,6 +1,8 @@
 /* pages-export.js – #export: the company's JD list as Excel or CSV (docs/DESIGN-org-structure.md 8, design/mock-jd-export.html).
  * Behind me.features.jdExport (setting 'jd_export'; admins always). Three steps on one page:
- *   1 choose JDs (filter by department)  2 choose fields (presets, groups, column order, header language, extra sheets)
+ *   1 report language and JDs (filter by department / ready in that language; JDs not ready: translate them all first,
+ *     use their source language, or leave them out — docs/DESIGN-jd-languages.md section 6)
+ *   2 choose fields (presets, groups, column order, extra sheets)
  *   3 preview and download: Excel is made by the backend (jd.export.xlsx); CSV is made here from jd.export.preview and counted with jd.export.log.
  * The last field choice is remembered in localStorage (ri.export).
  */
@@ -9,6 +11,7 @@
   var KEY = 'ri.export';
   var TIER_RANK = { bronze: 0, silver: 1, gold: 2 };
   var TIER = { bronze: 'Role Brief', silver: 'Role Profile', gold: 'Role Blueprint' };
+  var LANG_TH = { th: 'ภาษาไทย', en: 'ภาษาอังกฤษ' };
 
   function remembered() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } }
   function remember(st) {
@@ -53,7 +56,7 @@
     var mem = remembered() || {};
     var preset = o.presets.filter(function (p) { return p.id === 'recruit'; })[0] || o.presets[0];
     var st = {
-      step: 1, dept: '',
+      step: 1, dept: '', ready: '', missing: 'keep', quote: null, done: null,
       chosen: o.jds.slice(0, o.max).map(function (j) { return j.id; }),
       fields: (mem.fields || preset.fields).filter(function (k) { return FIELD[k]; }),
       preset: mem.fields ? (mem.preset || '') : preset.id,
@@ -80,18 +83,65 @@
       ({ 1: stepJds, 2: stepFields, 3: stepPreview })[st.step]();
     }
 
-    // ---------------- 1. JDs ----------------
+    // ---------------- 1. report language and JDs ----------------
+    /** One JD in language L: 'master' (its source), 'ready' (a translation of the newest Rev.), 'stale', or 'none'. */
+    function stateIn(j, L) {
+      var e = (j.languages || [{ lang: j.lang, master: true }]).filter(function (x) { return x.lang === L; })[0];
+      return !e ? 'none' : e.master ? 'master' : e.stale ? 'stale' : 'ready';
+    }
+    function isReady(j) { var x = stateIn(j, st.lang); return x === 'master' || x === 'ready'; }
+    function byId() { var m = {}; o.jds.forEach(function (j) { m[j.id] = j; }); return m; }
+    function notReady() { var m = byId(); return st.chosen.filter(function (id) { return m[id] && !isReady(m[id]); }); }
+    /** "TH ✓ · EN ล้าสมัย" for the table. */
+    function langCell(j) {
+      return h('span.row-tight', {}, ['th', 'en'].map(function (L) {
+        var x = stateIn(j, L);
+        if (x === 'none') return null;
+        return h('span.pill.lang-pill' + (x === 'stale' ? '.stale' : ''), { title: x === 'master' ? 'ต้นฉบับ' : x === 'stale' ? 'ฉบับแปลล้าสมัย' : 'ฉบับแปลตรงกับ Rev. ล่าสุด',
+          text: L.toUpperCase() + (x === 'stale' ? ' ล้าสมัย' : ' ✓') });
+      }));
+    }
+
     function stepJds() {
       var depts = [];
       o.jds.forEach(function (j) { if (j.department && depts.indexOf(j.department) < 0) depts.push(j.department); });
-      var shown = o.jds.filter(function (j) { return !st.dept || j.department === st.dept; });
+      var inDept = o.jds.filter(function (j) { return !st.dept || j.department === st.dept; });
+      var shown = inDept.filter(function (j) { return !st.ready || (st.ready === 'ready') === isReady(j); });
       var count = h('strong.exp-count');
-      var next = ui.button('primary', 'เลือกข้อมูล →', function () { go(2); });
+      var missingBox = h('div');
+      var next = ui.button('primary', 'เลือกข้อมูล →', function () { nextFromJds(next); });
       function paintCount() {
         count.textContent = st.chosen.length + ' JD ที่เลือก';
         next.disabled = !st.chosen.length;
+        paintMissing();
       }
-      var all = h('input', { type: 'checkbox', 'aria-label': 'เลือกทั้งหมดที่แสดง', checked: shown.every(function (j) { return st.chosen.indexOf(j.id) >= 0; }) ? 'checked' : null,
+      /** The choice for the chosen JDs that are not ready in the report language. */
+      function paintMissing() {
+        var ids = notReady();
+        if (!ids.length) { ui.mount(missingBox, []); return; }
+        var opt = function (val, title, sub) {
+          return h('label.option' + (st.missing === val ? '.on' : ''), {}, h('span', {}, h('input', { type: 'radio', name: 'exp-missing', value: val, checked: st.missing === val ? 'checked' : null,
+            onchange: function () { st.missing = val; if (val === 'translate') loadQuote(); paintMissing(); } }), ' ', h('strong', { text: title })), h('small', { text: sub }));
+        };
+        var q = st.quote && st.quote.lang === st.lang && st.quote.key === ids.join(',') ? st.quote : null;
+        var price = !q ? 'กดเลือกแล้วระบบคิดราคาให้' : q.count ? 'แปล ' + q.count + ' ฉบับ ใช้ ' + ui.fmtCredits(q.credits) + ' เครดิต (มี ' + ui.fmtCredits(q.balance) + ' เครดิต)' +
+          (q.free ? ' · ' + q.free + ' ฉบับเลื่อนเลขให้ฟรี' : '') : 'ไม่ต้องแปลเพิ่ม';
+        ui.mount(missingBox, h('section.note.warn.stack-tight', { role: 'group', 'aria-label': 'JD ที่ยังไม่มี' + LANG_TH[st.lang] },
+          h('strong', { text: ids.length + ' JD ที่เลือกยังไม่มีฉบับ' + LANG_TH[st.lang] + 'ที่ตรงกับ Rev. ล่าสุด' }),
+          h('div.stack-tight', {},
+            opt('translate', 'แปลให้ครบ', price + ' · แปลทีละฉบับ ฉบับไหนไม่สำเร็จคืนเครดิตแล้วแปลฉบับต่อไป'),
+            opt('keep', 'ใช้ภาษาเดิมไปก่อน', 'แถวของ JD นั้นเป็นภาษาต้นฉบับ ไฟล์จะมีสองภาษาปนกัน'),
+            opt('drop', 'ไม่ใส่ในรายงาน', 'เอา JD ' + ids.length + ' ฉบับนี้ออกจากรายการที่เลือก'))));
+      }
+      function loadQuote() {
+        var ids = notReady(), key = ids.join(','), lang = st.lang;
+        api.call('jd.export.translateQuote', { positionIds: ids, lang: lang }).then(function (q) {
+          q.free = q.items.filter(function (x) { return !x.credits; }).length;
+          st.quote = Object.assign(q, { lang: lang, key: key });
+          if (st.step === 1) paintMissing();
+        }, function (e) { ui.toast(ui.errorText(e), 'err'); });
+      }
+      var all = h('input', { type: 'checkbox', 'aria-label': 'เลือกทั้งหมดที่แสดง', checked: shown.length && shown.every(function (j) { return st.chosen.indexOf(j.id) >= 0; }) ? 'checked' : null,
         onchange: function (e) {
           shown.forEach(function (j) {
             var i = st.chosen.indexOf(j.id);
@@ -101,14 +151,26 @@
           if (st.chosen.length > o.max) { st.chosen = st.chosen.slice(0, o.max); ui.toast('ส่งออกได้ครั้งละไม่เกิน ' + o.max + ' JD', 'err'); }
           stepJds();
         } });
+      var readyN = inDept.filter(isReady).length;
       ui.mount(body, h('section.s-card.stack', {},
-        h('p.muted', { text: 'ใช้ฉบับล่าสุดของแต่ละ JD · ส่งออกได้ครั้งละไม่เกิน ' + o.max + ' JD · ฟรี ไม่ใช้เครดิต' }),
+        h('div.stack-tight', {},
+          h('span.small.muted', { text: 'ภาษาของรายงาน (หัวคอลัมน์และเนื้อหา)' }),
+          h('div.chips', { role: 'radiogroup', 'aria-label': 'ภาษาของรายงาน' }, [['th', 'ภาษาไทย'], ['en', 'English']].map(function (x) {
+            return h('button.chip' + (st.lang === x[0] ? '.on' : ''), { type: 'button', role: 'radio', 'aria-checked': String(st.lang === x[0]), text: x[1],
+              onclick: function () { st.lang = x[0]; st.quote = null; if (st.missing === 'translate') loadQuote(); remember(st); stepJds(); } });
+          }))),
+        st.done ? ui.note(st.done.failed ? 'warn' : 'ok', st.done.text) : null,
+        h('p.muted', { text: 'ใช้ฉบับล่าสุดของแต่ละ JD ในภาษาของรายงาน (ต้นฉบับ หรือฉบับแปลที่ตรงกับ Rev. ล่าสุด) · ส่งออกได้ครั้งละไม่เกิน ' + o.max + ' JD · ส่งออกฟรี' }),
+        h('div.row', {},
+          h('div.chips', { role: 'group', 'aria-label': 'กรองตามภาษา' }, [['', 'ทุก JD'], ['ready', 'พร้อมใน' + LANG_TH[st.lang] + ' (' + readyN + ')'], ['need', 'ต้องแปล (' + (inDept.length - readyN) + ')']].map(function (x) {
+            return h('button.chip' + (st.ready === x[0] ? '.on' : ''), { type: 'button', 'aria-pressed': String(st.ready === x[0]), text: x[1], onclick: function () { st.ready = x[0]; stepJds(); } });
+          }))),
         depts.length > 1 ? h('div.chips', { role: 'group', 'aria-label': 'กรองตามหน่วยงาน' }, [''].concat(depts).map(function (d) {
           return h('button.chip' + (st.dept === d ? '.on' : ''), { type: 'button', 'aria-pressed': String(st.dept === d), text: d || 'ทุกหน่วยงาน', onclick: function () { st.dept = d; stepJds(); } });
         })) : null,
         h('div.table-wrap', {}, h('table', {},
-          h('thead', {}, h('tr', {}, h('th', {}, all), h('th', { text: 'รหัส' }), h('th', { text: 'ตำแหน่ง' }), h('th', { text: 'หน่วยงาน' }), h('th', { text: 'ระดับ JD' }), h('th', { text: 'Rev.' }), h('th', { text: 'แก้ล่าสุด' }))),
-          h('tbody', {}, shown.map(function (j) {
+          h('thead', {}, h('tr', {}, h('th', {}, all), h('th', { text: 'รหัส' }), h('th', { text: 'ตำแหน่ง' }), h('th', { text: 'หน่วยงาน' }), h('th', { text: 'ระดับ JD' }), h('th', { text: 'Rev.' }), h('th', { text: 'ภาษาที่มี' }), h('th', { text: 'แก้ล่าสุด' }))),
+          h('tbody', {}, shown.length ? shown.map(function (j) {
             return h('tr', {},
               h('td', {}, h('input', { type: 'checkbox', 'aria-label': 'เลือก ' + j.title, checked: st.chosen.indexOf(j.id) >= 0 ? 'checked' : null, onchange: function (e) {
                 var i = st.chosen.indexOf(j.id);
@@ -117,13 +179,74 @@
                   st.chosen.push(j.id);
                 }
                 if (!e.target.checked && i >= 0) st.chosen.splice(i, 1);
+                if (st.missing === 'translate') loadQuote();
                 paintCount();
               } })),
               h('td.mono', { text: j.code || '-' }), h('td', { text: j.title }), h('td', { text: j.department || '-' }),
-              h('td', {}, ui.tierPill(j.tier, true)), h('td', { text: ui.rev(j.version, j.lang) }), h('td', { text: j.updated }));
-          })))),
+              h('td', {}, ui.tierPill(j.tier, true)), h('td', { text: ui.rev(j.version, isReady(j) ? st.lang : j.lang) }), h('td', {}, langCell(j)), h('td', { text: j.updated }));
+          }) : h('tr', {}, h('td', { colspan: '8', text: 'ไม่มี JD ในตัวกรองนี้' }))))),
+        missingBox,
         h('div.row-between', {}, count, next)));
       paintCount();
+      if (st.missing === 'translate' && notReady().length && !st.quote) loadQuote();
+    }
+
+    /** Next from step 1: drop or translate the JDs that are not ready, as chosen. */
+    function nextFromJds(btn) {
+      var ids = notReady();
+      st.done = null;
+      if (!ids.length || st.missing === 'keep') { go(2); return; }
+      if (st.missing === 'drop') {
+        st.chosen = st.chosen.filter(function (id) { return ids.indexOf(id) < 0; });
+        if (!st.chosen.length) { ui.toast('ไม่เหลือ JD ที่เลือก', 'err'); stepJds(); return; }
+        go(2); return;
+      }
+      var q = st.quote;
+      if (!q || q.key !== ids.join(',') || q.lang !== st.lang) { ui.toast('กำลังคิดราคา ลองกดอีกครั้ง'); return; }
+      if (!q.count) { go(2); return; }
+      if (q.credits > q.balance) { ui.toast('เครดิตไม่พอ: ต้องใช้ ' + ui.fmtCredits(q.credits) + ' มี ' + ui.fmtCredits(q.balance), 'err'); return; }
+      var m = byId();
+      var body2 = h('div.stack', {},
+        h('p', {}, 'แปล JD ', h('strong', { text: q.count + ' ฉบับ' }), ' เป็น' + LANG_TH[st.lang] + ' · ใช้ ', h('strong', { text: ui.fmtCredits(q.credits) + ' เครดิต' }), ' · เหลือ ' + ui.fmtCredits(q.balance) + ' เครดิต'),
+        h('ul.small', {}, q.items.map(function (x) {
+          var j = m[x.id] || {};
+          return h('li', { text: (j.code ? j.code + ' ' : '') + (j.title || '') + ' · ' + (x.mode === 'new' ? 'แปลทั้งฉบับ' : x.mode === 'update' ? 'อัปเดตหมวดที่เปลี่ยน' : 'เลื่อนเลข ฟรี') + ' · ' + ui.fmtCredits(x.credits) + ' เครดิต' });
+        })),
+        h('p.muted.small', { text: 'ฉบับละราว 1 นาที อย่าปิดหน้านี้ระหว่างแปล · ฉบับไหนไม่สำเร็จ ระบบคืนเครดิตแล้วแปลฉบับต่อไป · ฉบับแปลไม่สร้าง Rev. ใหม่' }));
+      ui.confirmBox('แปล JD ' + q.count + ' ฉบับ', body2, 'แปล · ' + ui.fmtCredits(q.credits) + ' เครดิต').then(function (yes) {
+        if (yes) runTranslations(q.items);
+      });
+    }
+
+    /** One request per JD (Apps Script allows 6 minutes per request), with a progress bar. */
+    function runTranslations(items) {
+      var m = byId(), i = 0, ok = 0, failed = [];
+      var bar = h('progress', { max: String(items.length), value: '0', style: 'width:100%' });
+      var line = h('p');
+      ui.mount(body, h('section.s-card.stack', { role: 'status', 'aria-live': 'polite' }, h('h2', { text: 'กำลังแปลเป็น' + LANG_TH[st.lang] }), bar, line,
+        h('p.muted.small', { text: 'อย่าปิดหน้านี้ระหว่างแปล' })));
+      function step() {
+        if (i >= items.length) return finish();
+        var x = items[i], j = m[x.id] || {};
+        line.textContent = (i + 1) + ' / ' + items.length + ' · ' + (j.code ? j.code + ' ' : '') + (j.title || '');
+        api.call('jd.translation.make', { positionId: x.id, lang: st.lang, version: x.version }).then(function () { ok++; next(); }, function (e) {
+          failed.push((j.title || x.id) + ': ' + ui.errorText(e));
+          if (e && e.code === 'NOT_ENOUGH_CREDITS') { i = items.length; finish(); return; }
+          next();
+        });
+      }
+      function next() { i++; bar.value = i; step(); }
+      function finish() {
+        app.refreshMe();
+        api.call('jd.export.options', {}).then(function (fresh) { o.jds = fresh.jds; }, function () { /* keep the old list */ }).then(function () {
+          st.quote = null;
+          st.done = { failed: failed.length, text: 'แปลแล้ว ' + ok + ' ฉบับ' + (failed.length ? ' · ไม่สำเร็จ ' + failed.length + ' ฉบับ (คืนเครดิตแล้ว): ' + failed.join(' · ') + ' · กด "เลือกข้อมูล" เพื่อใช้ภาษาเดิมไปก่อน หรือไม่ใส่' : '') };
+          if (failed.length) st.missing = 'keep';
+          if (failed.length) { go(1); return; }
+          go(2);
+        });
+      }
+      step();
     }
 
     // ---------------- 2. fields ----------------
@@ -170,19 +293,15 @@
       var next = ui.button('primary', 'ดูตัวอย่างไฟล์ →', function () { remember(st); st.preview = null; st.sheet = 0; go(3); });
       next.disabled = !st.fields.length;
       ui.mount(body, [
+        st.done && !st.done.failed ? ui.note('ok', st.done.text) : null,
         ui.section(1, 'เริ่มจากชุดสำเร็จรูป', 'แล้วติ๊กเพิ่มหรือเอาออกได้ · ระบบจำชุดที่เลือกล่าสุดไว้ให้', presets, { right: null }),
         ui.section(2, 'เลือกข้อมูลและเรียงคอลัมน์', 'ข้อมูลที่ติดป้ายระดับ จะว่างใน JD ที่ยังไม่ถึงระดับนั้น', h('div.exp-fields', {},
           h('section.s-card.stack', {}, h('h3', { text: 'ข้อมูลที่มี' }), groups),
           h('section.s-card.stack.exp-side', {},
             h('h3', { text: 'คอลัมน์ในไฟล์ (' + st.fields.length + ')' }),
             st.fields.length ? order : h('p.muted', { text: 'ยังไม่ได้เลือกข้อมูล' }),
-            h('div.stack-tight', {},
-              h('span.small.muted', { text: 'ภาษาหัวคอลัมน์' }),
-              h('div.chips', { role: 'radiogroup', 'aria-label': 'ภาษาหัวคอลัมน์' }, [['th', 'ภาษาไทย'], ['en', 'English']].map(function (x) {
-                return h('button.chip' + (st.lang === x[0] ? '.on' : ''), { type: 'button', role: 'radio', 'aria-checked': String(st.lang === x[0]), text: x[1], onclick: function () { st.lang = x[0]; stepFields(); } });
-              })),
-              h('p.muted.small', { text: 'เนื้อหาในช่องใช้ภาษาของ JD แต่ละฉบับ ไม่ได้แปลให้' }),
-              otherLangNote()),
+            h('p.small', {}, 'ภาษาของรายงาน: ', h('strong', { text: LANG_TH[st.lang] }), ' · ', h('a', { href: '#export', text: 'เปลี่ยนที่ขั้นที่ 1', onclick: function (e) { e.preventDefault(); go(1); } })),
+            otherLangNote(),
             h('label.exp-field', {}, h('input', { type: 'checkbox', checked: both ? 'checked' : null, onchange: function (e) { st.sheets.competencies = st.sheets.kpi = e.target.checked; } }),
               h('span', { text: 'ชีตสมรรถนะและ KPI แยก (หนึ่งแถวต่อหนึ่งรายการ ใช้ทำ pivot ได้)' })),
             h('label.exp-field', {}, h('input', { type: 'checkbox', checked: st.sheets.structure ? 'checked' : null, onchange: function (e) { st.sheets.structure = e.target.checked; } }),
@@ -192,14 +311,11 @@
       ]);
     }
 
-    /** The chosen JDs written in the other language than the headers: a line under the language chips (null when none). */
+    /** The chosen JDs that stay in their source language (the customer chose "use the source"): a line under the language (null when none). */
     function otherLangNote() {
-      var byId = {};
-      o.jds.forEach(function (j) { byId[j.id] = j; });
-      var n = st.chosen.filter(function (id) { return byId[id] && (byId[id].lang || 'th') !== st.lang; }).length;
+      var n = notReady().length;
       if (!n) return null;
-      return ui.note('warn', 'JD ที่เลือก ' + n + ' ฉบับเป็น' + (st.lang === 'th' ? 'ภาษาอังกฤษ' : 'ภาษาไทย') + ' เนื้อหาของฉบับนั้นจะเป็น' +
-        (st.lang === 'th' ? 'ภาษาอังกฤษ' : 'ภาษาไทย') + ' · ต้องการภาษาเดียวกันทั้งไฟล์ ให้เปลี่ยนภาษา JD ที่หน้า JD ก่อน (1 เครดิต/ฉบับ)');
+      return ui.note('warn', 'JD ที่เลือก ' + n + ' ฉบับยังไม่มีฉบับ' + LANG_TH[st.lang] + ' แถวของฉบับนั้นจะเป็นภาษาต้นฉบับ · แปลให้ครบได้ที่ขั้นที่ 1');
     }
 
     /** Before the download: which JDs are in the other language, have locked or empty columns. Links open the JD. */
@@ -208,11 +324,12 @@
       var notes = r.notes;
       if (!notes.length) return ui.note('info', 'ข้อมูลครบทุกช่องใน JD ที่เลือก');
       var other = notes.filter(function (x) { return x.otherLang; }).length;
+      var stale = notes.filter(function (x) { return x.stale; }).length;
       var locked = notes.filter(function (x) { return x.locked.length; }).length;
       var empty = notes.filter(function (x) { return x.empty.length; }).length;
       var langName = function (l) { return l === 'en' ? 'ภาษาอังกฤษ' : 'ภาษาไทย'; };
       var lines = [];
-      if (other) lines.push('เป็น' + langName(st.lang === 'th' ? 'en' : 'th') + ' ' + other + ' ฉบับ (ไม่ตรงกับภาษาหัวคอลัมน์)');
+      if (other) lines.push('เป็น' + langName(st.lang === 'th' ? 'en' : 'th') + ' ' + other + ' ฉบับ (ยังไม่มีฉบับ' + langName(st.lang) + 'ที่ตรงกับ Rev. ล่าสุด' + (stale ? ' · ' + stale + ' ฉบับมีแต่ฉบับแปลที่ล้าสมัย' : '') + ' · แปลได้ที่ขั้นที่ 1)');
       if (locked) lines.push('มีช่องที่ล็อกตามระดับ JD ' + locked + ' ฉบับ (อัปเกรด JD แล้วส่งออกใหม่ได้)');
       if (empty) lines.push('มีช่องว่าง ' + empty + ' ฉบับ (ยังไม่ได้ตอบคำถามนั้น หรือ JD ไม่มีหมวดนั้น · เพิ่มคำตอบแล้วสร้าง JD ใหม่ได้)');
       return h('section.note.warn.stack-tight', { role: 'status' },
@@ -221,7 +338,7 @@
         h('details', {}, h('summary', { text: 'ดูรายฉบับ' }),
           h('ul', {}, notes.map(function (x) {
             var bits = [];
-            if (x.otherLang) bits.push(langName(x.lang));
+            if (x.otherLang) bits.push(langName(x.lang) + (x.stale ? ' (ฉบับแปลล้าสมัย)' : ''));
             if (x.locked.length) bits.push('ล็อก: ' + x.locked.join(', '));
             if (x.empty.length) bits.push('ว่าง: ' + x.empty.join(', '));
             return h('li', {}, h('a', { href: '#jd/' + x.id, text: (x.code ? x.code + ' ' : '') + x.title }), h('span', { text: ' · ' + bits.join(' · ') }));
