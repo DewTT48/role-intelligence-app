@@ -37,8 +37,30 @@
   function videoLink(key) {
     var v = window.app && app.GUIDE_VIDEOS && app.GUIDE_VIDEOS[key];
     if (!v) return null;
-    return h('a.video-link', { href: v.url, target: '_blank', rel: 'noopener' }, h('span.video-link-play', { 'aria-hidden': 'true', text: '▶' }), 'ดูวิธีใช้ ' + v.len + ' นาที (YouTube)');
+    return h('a.video-link', { href: v.url, target: '_blank', rel: 'noopener' }, h('span.video-link-play', { 'aria-hidden': 'true', text: '▶' }), 'ดูวิธีใช้ ' + v.len + ' นาที');
   }
+
+  /** Plays a YouTube video in a window on our page (youtube-nocookie, allowed by the CSP frame-src). The player loads only now and stops on close. */
+  function playVideo(url, title) {
+    var m = String(url || '').match(/(?:youtu\.be\/|[?&]v=|\/embed\/)([\w-]{11})/);
+    if (!m) { window.open(url, '_blank', 'noopener'); return; }
+    var old = document.querySelector('dialog.vid-pop'); if (old) old.remove();
+    var f = h('iframe', { src: 'https://www.youtube-nocookie.com/embed/' + m[1] + '?autoplay=1&rel=0', title: title || 'วิดีโอวิธีใช้',
+      allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen', allowfullscreen: 'allowfullscreen' });
+    var d = h('dialog.vid-pop', { 'aria-label': title || 'วิดีโอวิธีใช้' },
+      h('button.vid-close', { type: 'button', 'aria-label': 'ปิดวิดีโอ', text: '×', onclick: function () { d.close(); } }),
+      h('div.vid-player', {}, f));
+    d.addEventListener('click', function (e) { if (e.target === d) d.close(); });   // click outside closes
+    d.addEventListener('close', function () { d.remove(); });
+    document.body.appendChild(d);
+    if (d.showModal) d.showModal(); else d.setAttribute('open', '');
+  }
+  // every "watch the video" link in the app (sidebar, welcome page, feature pages) opens the window; the href stays as a fallback
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a.video-link, a.video-side');
+    if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault(); playVideo(a.href, a.textContent.replace('▶', '').trim());
+  });
 
   function note(kind, text) {
     var rep = kind === 'err' ? reportButton() : null;
@@ -242,7 +264,7 @@
   }
 
   window.ui = {
-    h: h, append: append, clear: clear, mount: mount, pageHead: pageHead, videoLink: videoLink, note: note, button: button, busy: busy,
+    h: h, append: append, clear: clear, mount: mount, pageHead: pageHead, videoLink: videoLink, playVideo: playVideo, note: note, button: button, busy: busy,
     confirmBox: confirmBox, toast: toast, debounce: debounce, fmtCredits: fmtCredits, TIER: TIER, TIERS: TIERS,
     tierPill: tierPill, errorText: errorText, icon: icon, setLabel: setLabel, moreMenu: moreMenu,
     stats: stats, secHead: secHead, section: section, stepBar: stepBar, price: price, tag: tag, rev: rev

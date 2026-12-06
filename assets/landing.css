@@ -568,7 +568,8 @@ dialog.pop-video { width: min(1100px, calc(100vw - 32px)); background: #080808; 
 .pair > div > b { font-family: var(--mono); display: block; font-size: 13px; }
 .pair em { font-style: normal; font-family: var(--mono); color: #FFB3D7; }
 @media (max-width: 1000px) { .get4 { grid-template-columns: 1fr 1fr; } }
-@media (max-width: 560px) { .get4 { grid-template-columns: 1fr; } .get4 article.lang { grid-column: auto; } }
+.get4 article.span2 { grid-column: span 2; }
+@media (max-width: 560px) { .get4 { grid-template-columns: 1fr; } .get4 article.lang, .get4 article.span2 { grid-column: auto; } }
 
 /* ---------- 5. along the employee journey (tabs) ---------- */
 .journey { background: #080808; color: #fff; }
@@ -615,7 +616,7 @@ dialog.pop-video { width: min(1100px, calc(100vw - 32px)); background: #080808; 
 .idp th, .idp td { border: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; }
 .idp th { background: #F4F6F2; }
 .lv { display: inline-flex; gap: 3px; } .lv i { width: 12px; height: 8px; background: #E4E6E1; border-radius: 1px; } .lv i.f { background: var(--indigo); }
-@media (max-width: 900px) { .stages { grid-template-columns: 1fr 1fr; } .stage.on { grid-template-columns: 1fr; } }
+@media (max-width: 900px) { .stages { grid-template-columns: 1fr 1fr; } .stage.on { grid-template-columns: minmax(0, 1fr); } }
 
 /* ---------- 6. the whole company in one place ---------- */
 .company-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
@@ -646,3 +647,32 @@ dialog.pop-video { width: min(1100px, calc(100vw - 32px)); background: #080808; 
 .addon .set .sum b { font-family: var(--display); font-size: 48px; color: var(--hot); line-height: 1; }
 .addon .set .sum > span { color: #D5D8F7; }
 @media (max-width: 900px) { .addon { grid-template-columns: 1fr; } }
+
+/* ============ tutorial videos: a button in the hero, cards in "how"; all open in #video-dialog ============ */
+.vc-thumb { position: relative; display: block; flex: none; }
+.vc-thumb .video-open-play { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: var(--hot); color: #080808; border: 1px solid #080808; width: 40px; height: 40px; font-size: 15px; }
+.vids { margin: 36px 0 40px; }
+.vids-head { font-weight: 700; font-size: 20px; margin: 0 0 14px; }
+.vids-head small { display: block; font-weight: 500; font-size: 14px; color: #b9bcc4; }
+.vids-grid { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 16px; }
+.vid-card { display: flex; flex-direction: column; gap: 6px; padding: 0; background: none; border: 0; color: #fff; font-family: var(--font); text-align: left; cursor: pointer; }
+.vid-card .vc-thumb img { display: block; width: 100%; height: auto; border: 1px solid #3a3b40; border-radius: var(--r); }
+.vid-card:hover .vc-thumb img { border-color: var(--hot); box-shadow: 6px 6px 0 var(--hot); }
+.vid-card b { font-size: 16px; line-height: 1.35; }
+.vid-card small { color: #b9bcc4; font-size: 13px; }
+.vid-main { grid-row: span 2; }
+.vid-main .video-open-play { width: 64px; height: 64px; font-size: 24px; }
+.vid-main b { font-size: 20px; }
+@media (max-width: 760px) { .vids-grid { grid-template-columns: 1fr 1fr; } .vid-main { grid-column: 1 / -1; grid-row: auto; } }
+.vc-thumb .video-open-play { left: auto; top: auto; right: 12px; bottom: 12px; transform: none; }
+
+@media (max-width: 560px) { .kids > .tn { padding: 16px 2px 0; } .tree { justify-content: safe center; overflow-x: auto; } }
+/* hero row 2: chips under the text, watch-video link under the picture */
+.hero2-in { row-gap: 26px; }
+.hero2-in > .chips2 { margin: 0; align-self: center; }
+.hero-watch { justify-self: center; align-self: center; display: inline-flex; align-items: center; gap: 10px; background: none; border: 0; padding: 0 6px; font: inherit; font-weight: 700; font-size: 18px; color: var(--hot); cursor: pointer; }
+.hero-watch small { font-family: var(--mono); font-weight: 600; font-size: 14px; color: var(--hot); }
+.hero-watch .hw-play { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: var(--hot); color: #080808; border: 1px solid #080808; box-shadow: 3px 3px 0 #080808; font-size: 13px; transition: transform .15s, box-shadow .15s; }
+.hero-watch:hover .hw-play { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 #080808; }
+.hero-watch:hover { text-decoration: underline; text-underline-offset: 4px; }
+@media (max-width: 1060px) { .hero2-in > div:first-child { order: 1; } .hero2-in > .chips2 { order: 2; } .hero2-in > .hub { order: 3; } .hero-watch { order: 4; } }

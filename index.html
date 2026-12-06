@@ -27,7 +27,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Chakra+Petch:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Symbols+2&text=%E2%9C%93%E2%9C%95%E2%96%B6%E2%96%B8%E2%97%8B%E2%97%8F%E2%86%92%E2%86%90%E2%86%97%E2%96%BE%E2%96%B4%E2%9A%A0%E2%9C%A6&display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&text=%E2%86%92%E2%86%90%E2%86%97%C2%B7%C3%97&display=swap"><!-- symbols Chakra Petch lacks: ✓ ✕ ▶ ○ ▾ ⚠ from Noto Sans Symbols 2, arrows · × from IBM Plex Sans (docs/UI-STANDARD.md 3) -->
-<link rel="stylesheet" href="assets/landing.css?v=20261207v2b">
+<link rel="stylesheet" href="assets/landing.css?v=20261206vig">
 </head>
 <body>
 
@@ -55,9 +55,6 @@
           <a class="btn btn-pink btn-lg js-cta" href="#join">ลงชื่อขอใช้งาน <span aria-hidden="true">→</span></a>
           <a class="btn btn-ghost btn-lg btn-import" href="#start">มี JD อยู่แล้ว? <small>นำเข้าเลย</small></a>
         </div>
-        <ul class="chips2">
-          <li class="lang">ไทย / English</li><li>เครดิตฟรีสูงสุด 6 เครดิต</li><li>ไม่มีรายเดือน</li>
-        </ul>
       </div>
 
       <div class="hub" aria-label="JD หนึ่งฉบับ ต่อเป็นเอกสาร HR ได้หลายแบบ">
@@ -86,6 +83,11 @@
         </div>
         <p class="hub-cap">ทุกเอกสารอ่านจาก JD ฉบับล่าสุด แก้ JD แล้วระบบบอกว่าเอกสารไหนต้องทำใหม่</p>
       </div>
+
+      <ul class="chips2">
+        <li class="lang">ไทย / English</li><li>เครดิตฟรีสูงสุด 6 เครดิต</li><li>ไม่มีรายเดือน</li>
+      </ul>
+      <button type="button" class="hero-watch js-video-open" data-yt="aD_j7jd-yoQ"><span class="hw-play" aria-hidden="true">▶</span>ดูวิดีโอวิธีใช้ <small>2:45</small></button>
     </div>
   </section>
 
@@ -154,7 +156,7 @@
         </article>
         <article><span class="n">04</span><h3>AI อ่านทวนให้อีกรอบ</h3><p>บอกตรงไหนขัดกันเอง หรือเขียนเกินจากที่ตอบไว้ ก่อนส่งให้หัวหน้างานอ่าน</p></article>
         <article><span class="n">05</span><h3>ตำแหน่งคล้ายกัน ไม่ต้องทำใหม่</h3><p>คัดลอกจากตำแหน่งเดิมแล้วแก้เฉพาะที่ต่าง</p></article>
-        <article style="grid-column: span 2; background:#080808; color:#fff"><span class="n">06</span><h3>ได้ไฟล์ Word พร้อมใช้</h3><p style="color:#C9CAC6">ทุกครั้งที่แก้มีประวัติ ย้อนกลับไปฉบับก่อนได้ รู้เสมอว่าฉบับไหนใช้อยู่</p></article>
+        <article class="span2" style="background:#080808; color:#fff"><span class="n">06</span><h3>ได้ไฟล์ Word พร้อมใช้</h3><p style="color:#C9CAC6">ทุกครั้งที่แก้มีประวัติ ย้อนกลับไปฉบับก่อนได้ รู้เสมอว่าฉบับไหนใช้อยู่</p></article>
       </div>
     </div>
   </section>
@@ -344,9 +346,16 @@
         <li><span class="step-no">02</span><h3>ตอบคำถาม หรือนำเข้า JD เดิม</h3><p>ทำเองหรือนั่งคุยกับหัวหน้างานก็ได้ ไทยหรืออังกฤษก็ได้</p></li>
         <li><span class="step-no">03</span><h3>ใช้ JD แล้วกดต่อยอด</h3><p>ดาวน์โหลด Word แล้วทำชุดสัมภาษณ์ แบบประเมิน แผนพัฒนา จาก JD ฉบับเดียวกัน</p></li>
       </ol>
-      <button type="button" class="btn btn-pink btn-lg video-open js-video-open" data-yt="aD_j7jd-yoQ">
-        <span class="video-open-play" aria-hidden="true">▶</span> ดูวิธีใช้งาน <small>2 นาที 45 วินาที</small>
-      </button>
+      <div class="vids">
+        <p class="vids-head">ดูวิดีโอวิธีใช้ <small>คลิปสั้น ไม่มีเสียงพูด กดดูได้ในหน้านี้</small></p>
+        <div class="vids-grid">
+          <button type="button" class="vid-card vid-main js-video-open" data-yt="aD_j7jd-yoQ"><span class="vc-thumb"><img src="assets/video/howto.jpg" alt="" loading="lazy" width="640" height="360"><span class="video-open-play" aria-hidden="true">▶</span></span><b>ทำ JD ฉบับแรกทีละขั้น</b><small>2:45</small></button>
+          <button type="button" class="vid-card js-video-open" data-yt="shSnyUUfoZs"><span class="vc-thumb"><img src="assets/video/import.jpg" alt="" loading="lazy" width="640" height="360"><span class="video-open-play" aria-hidden="true">▶</span></span><b>นำเข้า JD เดิม</b><small>1:05</small></button>
+          <button type="button" class="vid-card js-video-open" data-yt="OtwmobYaCV0"><span class="vc-thumb"><img src="assets/video/docs.jpg" alt="" loading="lazy" width="640" height="360"><span class="video-open-play" aria-hidden="true">▶</span></span><b>ต่อยอดเอกสาร HR ครบ 7 แบบ</b><small>1:37</small></button>
+          <button type="button" class="vid-card js-video-open" data-yt="GfvQnDtsoVM"><span class="vc-thumb"><img src="assets/video/chart.jpg" alt="" loading="lazy" width="640" height="360"><span class="video-open-play" aria-hidden="true">▶</span></span><b>ผังองค์กรจาก JD</b><small>0:58</small></button>
+          <button type="button" class="vid-card js-video-open" data-yt="SZivxa9ur8w"><span class="vc-thumb"><img src="assets/video/export.jpg" alt="" loading="lazy" width="640" height="360"><span class="video-open-play" aria-hidden="true">▶</span></span><b>ส่งออกรายการ JD เป็น Excel</b><small>0:42</small></button>
+        </div>
+      </div>
       <div class="principle">
         <p class="big">AI ช่วยเขียน<br><span>คุณเป็นคนตัดสินใจ</span></p>
         <ul>
