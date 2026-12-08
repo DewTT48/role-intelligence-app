@@ -215,7 +215,7 @@
       wrap.appendChild(drawSvg(lay, S, { onPick: function (id) { S.sel = id; stepChart(); }, onToggle: function (id) { S.collapsed[id] = !S.collapsed[id]; stepChart(); } }));
       var depts = st.departments.filter(function (d) { return st.positions.some(function (p) { return p.departmentId === d.id; }); });
       var chip = function (on, text, fn) { return h('button.chip' + (on ? '.on' : ''), { type: 'button', 'aria-pressed': String(!!on), text: text, onclick: fn }); };
-      var dl = ui.button('primary', 'ดาวน์โหลด', function () { download(lay, tree); }, { icon: 'download' });
+      var dl = ui.button('primary', 'ดาวน์โหลด', function () { download(lay, tree, dl); }, { icon: 'download' });
       ui.mount(body, [
         h('section.stack', {},
           h('div.row-between.chart-bar', {},
@@ -276,7 +276,7 @@
     }
 
     // ---------------- downloads ----------------
-    function download(lay, tree) {
+    function download(lay, tree, btn) {
       if (!st.canDownload) {
         ui.confirmBox('ดาวน์โหลดผังองค์กร', h('div.stack', {}, h('p', { text: 'ดูผังได้ฟรี · ดาวน์โหลดได้เมื่อมี JD ระดับ Role Profile ขึ้นไปอย่างน้อย 1 ตำแหน่ง' }),
           h('p.muted.small', { text: 'อัปเกรด JD ตำแหน่งใดก็ได้เป็น Role Profile แล้วกลับมาดาวน์โหลด' })), 'ไปที่ JD ของฉัน').then(function (yes) { if (yes) app.go('#jds'); });
@@ -301,15 +301,20 @@
         fit.small ? ui.note('info', 'ผังกว้างมาก ถ้าพิมพ์หน้าเดียวตัวอักษรจะเล็กราว ' + fit.pt + ' pt · แนะนำแยกหน้าตามสาย') : null);
       ui.confirmBox('ดาวน์โหลดผังองค์กร', body2, 'ดาวน์โหลด').then(function (yes) {
         if (!yes) return;
+        // the server takes 10-15 s: show it on the button and block a second click (testing 2026-12-08 got two files)
         if (fmt === 'xlsx') {
-          api.call('org.structure.xlsx', {}).then(function (x) {
-            var bytes = Uint8Array.from(atob(x.base64), function (c) { return c.charCodeAt(0); });
-            save(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), x.fileName);
-            ui.toast('ดาวน์โหลดแล้ว');
-          }, function (e) { ui.toast(ui.errorText(e), 'err'); });
+          ui.busy(btn, 'กำลังเตรียมไฟล์ Excel…', function () {
+            return api.call('org.structure.xlsx', {}).then(function (x) {
+              var bytes = Uint8Array.from(atob(x.base64), function (c) { return c.charCodeAt(0); });
+              save(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), x.fileName);
+              ui.toast('ดาวน์โหลดแล้ว');
+            });
+          }).catch(function (e) { ui.toast(ui.errorText(e), 'err'); });
           return;
         }
-        api.call('jd.export.log', { kind: 'org_chart', format: fmt }).then(function () {
+        ui.busy(btn, fmt === 'png' ? 'กำลังเตรียมรูปภาพ…' : 'กำลังเตรียมหน้าพิมพ์…', function () {
+          return api.call('jd.export.log', { kind: 'org_chart', format: fmt });
+        }).then(function () {
           if (fmt === 'png') png(lay); else printPdf(lay, tree, split);
         }, function (e) { ui.toast(ui.errorText(e), 'err'); });
       });

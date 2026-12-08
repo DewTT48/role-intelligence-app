@@ -724,7 +724,7 @@
           stat('ตำแหน่งที่เริ่มทำ', num(o.positions), 'รวมที่ยังไม่ได้สร้าง JD'),
           o.mailLeft === null || o.mailLeft === undefined ? null : stat('อีเมลที่ส่งได้อีกวันนี้', num(o.mailLeft), 'รหัสเข้าสู่ระบบ แจ้งชำระเงิน และอีเมลเตือน ใช้โควตาเดียวกัน เริ่มนับใหม่ทุกวัน', o.mailLeft < 100 ? 'pink' : '')),
         h('div.stats', {},
-          stat('รายได้', baht(o.revenue), o.revenue ? 'จากการซื้อเครดิตที่ชำระแล้ว' : 'ยังไม่มีระบบชำระเงิน', 'green'),
+          stat('รายได้', baht(o.revenue), o.revenue ? 'จากการซื้อเครดิตที่ชำระแล้ว' : 'ยังไม่มีคำสั่งซื้อที่ยืนยันรับเงิน', 'green'),
           stat('ค่า AI', baht(o.aiCost), 'ค่าที่จ่ายให้ผู้ให้บริการ AI', 'pink'),
           stat('กำไรขั้นต้น', baht(o.margin), 'รายได้ − ค่า AI (ยังไม่รวมค่าอื่น)'),
           stat('เครดิตที่ลูกค้าถืออยู่', ui.fmtCredits(o.credits.outstanding), 'แจกฟรี ' + ui.fmtCredits(o.credits.given) + ' · ขาย ' + ui.fmtCredits(o.credits.bought) + ' · ใช้ไป ' + ui.fmtCredits(o.credits.used) +
