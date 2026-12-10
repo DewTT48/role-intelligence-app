@@ -81,7 +81,11 @@
       tierName: { bronze: 'ร่างดูบนจอ', silver: 'พร้อมสรรหา', gold: 'ฉบับเต็ม' },
       answerIn: 'ภาษาที่ใช้ตอบ', jdIn: 'ภาษาของ JD', th: 'ไทย', en: 'English',
       jdLocked: function (l) { return 'JD นี้เป็นภาษา' + l + ' เปลี่ยนภาษาได้ที่หน้า JD (1 เครดิต)'; },
-      langHint: 'ตอบภาษาไหนก็ได้ AI เขียน JD เป็นภาษาที่เลือกให้'
+      langHint: 'ตอบภาษาไหนก็ได้ AI เขียน JD เป็นภาษาที่เลือกให้',
+      checking: 'กำลังเช็กเครดิต…',
+      more: 'ขอตัวเลือกเพิ่ม', moreBusy: 'AI กำลังหาตัวเลือกเพิ่ม ราว 5–15 วินาที…', moreAdded: function (n) { return 'เพิ่ม ' + n + ' ตัวเลือกใหม่ต่อท้าย อันที่เลือกไว้ยังอยู่ครบ'; },
+      moreNone: 'AI ไม่มีตัวเลือกใหม่ให้แล้ว พิมพ์เองได้เลย', moreLimit: 'วันนี้ขอตัวเลือกจาก AI ครบโควตาแล้ว พิมพ์เองได้เลย', moreFail: 'ขอตัวเลือกเพิ่มไม่สำเร็จ ลองใหม่อีกครั้ง',
+      editChip: function (x) { return 'แก้ข้อความ: ' + x; }, editing: 'แก้ข้อความในช่องด้านล่าง แล้วกด "บันทึกที่แก้"', saveEdit: 'บันทึกที่แก้', cancelEdit: 'ยกเลิก'
     },
     en: {
       autosave: 'Saved automatically', newAutosave: 'New position · saved automatically', createJd: 'Create JD', loading: 'Loading…',
@@ -120,7 +124,11 @@
       tierName: { bronze: 'On-screen draft', silver: 'Ready for recruiting', gold: 'Full version' },
       answerIn: 'Answer in', jdIn: 'JD language', th: 'ไทย', en: 'English',
       jdLocked: function (l) { return 'This JD is in ' + l + '. Change its language on the JD page (1 credit).'; },
-      langHint: 'Answer in either language; AI writes the JD in the language you choose.'
+      langHint: 'Answer in either language; AI writes the JD in the language you choose.',
+      checking: 'Checking credits…',
+      more: 'More options', moreBusy: 'AI is finding more options, about 5–15 seconds…', moreAdded: function (n) { return n + ' new options added at the end; your picks stay as they are'; },
+      moreNone: 'AI has no new options; type your own', moreLimit: 'Today\'s AI options limit is reached; type your own', moreFail: 'Could not get more options, try again',
+      editChip: function (x) { return 'Edit: ' + x; }, editing: 'Edit the text below, then press "Save edit"', saveEdit: 'Save edit', cancelEdit: 'Cancel'
     }
   };
 
@@ -578,6 +586,7 @@
       };
       var wrap = h('div.chips');
       var status = h('span.ai-tag');
+      var stage = stageOf(q);
       function drawChips() {
         var sel = selected();
         // AI chips may use either prefix; show them with this screen's prefix so they match the selected ones.
@@ -585,11 +594,14 @@
         var all = ai.concat(sel).filter(function (x, i, a) { return x && a.indexOf(x) === i; });
         ui.mount(wrap, all.map(function (x) {
           var on = sel.indexOf(x) >= 0;
-          return h('button.chip' + (on ? '.on' : ''), { type: 'button', 'aria-pressed': String(on), text: x, onclick: function () {
-            var cur = selected();
-            setSelected(on ? cur.filter(function (y) { return y !== x; }) : cur.concat([x]));
-            change(); drawChips();
-          } });
+          // the chip toggles; the pencil copies its text into the box below to edit (owner 2026-12-10)
+          return h('span.chip-item' + (editing === x ? '.editing' : ''), {},
+            h('button.chip' + (on ? '.on' : ''), { type: 'button', 'aria-pressed': String(on), text: x, onclick: function () {
+              var cur = selected();
+              setSelected(on ? cur.filter(function (y) { return y !== x; }) : cur.concat([x]));
+              change(); drawChips();
+            } }),
+            h('button.chip-edit', { type: 'button', title: t().editChip(x), 'aria-label': t().editChip(x), onclick: function () { startEdit(x); } }, ui.icon('edit')));
         }));
         if (!all.length && !st.loadingChips) wrap.appendChild(h('span.muted.small', { text: A().position_title ? t().typeBelow : t().titleFirst }));
         if (!all.length && st.loadingChips) {
@@ -600,18 +612,61 @@
             h('div', {}, ui.button('ghost.small-btn', t().typeNow, function () { own.focus(); }, { icon: 'edit' }))));
         }
       }
+      var editing = '';   // the chip whose text is in the box being edited
       var own = h('input', { type: 'text', id: 'q-own', placeholder: decision ? t().ownDecision : t().ownPh,
-        onkeydown: function (e) { if (e.key === 'Enter') { e.preventDefault(); addOwn(); } } });
+        onkeydown: function (e) {
+          if (e.key === 'Enter') { e.preventDefault(); addOwn(); }
+          if (e.key === 'Escape' && editing) { e.preventDefault(); stopEdit(); }
+        } });
+      var addBtn = ui.button('', t().add, function () { addOwn(); });
+      var cancelBtn = ui.button('ghost', t().cancelEdit, function () { stopEdit(); });
+      cancelBtn.hidden = true;
+      var editNote = h('p.small.muted', { role: 'status', hidden: true, text: t().editing });
+      function startEdit(x) {
+        editing = x;
+        own.value = x;
+        ui.setLabel(addBtn, t().saveEdit);
+        cancelBtn.hidden = false; editNote.hidden = false;
+        drawChips();
+        own.focus();
+        try { own.setSelectionRange(x.length, x.length); } catch (e) { /* some inputs refuse */ }
+      }
+      function stopEdit() {
+        editing = '';
+        own.value = '';
+        ui.setLabel(addBtn, t().add);
+        cancelBtn.hidden = true; editNote.hidden = true;
+        drawChips();
+      }
+      /** Adds the typed answer; when editing a chip, the edited text takes the original's place among the picks. */
       function addOwn() {
         var v = own.value.trim();
         if (!v) return;
         if (decision && APPROVAL_RE.test(v)) v = PREFIX + v.replace(APPROVAL_RE, '');
-        setSelected(selected().concat([v]).filter(function (x, i, a) { return a.indexOf(x) === i; }));
-        own.value = '';
-        change(); drawChips();
+        var cur = selected();
+        var at = editing ? cur.indexOf(editing) : -1;
+        if (at >= 0) cur[at] = v; else cur.push(v);
+        setSelected(cur.filter(function (x, i, a) { return a.indexOf(x) === i; }));
+        change();
+        stopEdit();
       }
+      // "More options": new AI options for this question only; what is picked stays (owner 2026-12-10)
+      var moreNote = h('span.small.muted', { role: 'status' });
+      var moreBtn = ui.button('ghost.small-btn', t().more, function () {
+        var answers = {};
+        stageFields(stage).forEach(function (k) { if (A()[k] !== undefined) answers[k] = A()[k]; });
+        var shown = (st.chips[q.id] || []).concat(selected());
+        moreNote.textContent = t().moreBusy;
+        ui.busy(moreBtn, t().moreBusy, function () {
+          return api.call('quest.suggestMore', { question: q.id, answers: answers, shown: shown, lang: L() });
+        }).then(function (r) {
+          var fresh = (r.items || []).filter(function (x) { return (st.chips[q.id] || []).indexOf(x) < 0; });
+          st.chips[q.id] = (st.chips[q.id] || []).concat(fresh);
+          moreNote.textContent = r.limited ? t().moreLimit : fresh.length ? t().moreAdded(fresh.length) : t().moreNone;
+          if (qs[st.idx] === q) drawChips();
+        }, function () { moreNote.textContent = t().moreFail; });
+      }, { icon: 'ai' });
       drawChips();
-      var stage = stageOf(q);
       var label = stage === 1 ? t().fromTitle : t().fromAnswers;
       if (stage && A().position_title) {
         if (!(st.chips[q.id] || []).length || st.stageSig[stage] !== stageSig(stage)) {
@@ -625,8 +680,10 @@
           if (qs[st.idx] === q && !st.milestone) drawChips();
         });
       }
+      var canMore = stage && A().position_title;
       return h('div.stack', {}, status, wrap,
-        h('div.row', {}, h('label.sr-only', { for: 'q-own', text: t().ownLabel }), own, ui.button('', t().add, addOwn)),
+        canMore ? h('div.row-tight.chip-more', {}, moreBtn, moreNote) : null,
+        h('div.row', {}, h('label.sr-only', { for: 'q-own', text: t().ownLabel }), own, addBtn, cancelBtn), editNote,
         extra ? h('label.field', { for: 'q-extra' }, extra[1], h('input', { type: 'text', id: 'q-extra', placeholder: extra[2], value: [].concat(A()[extra[0]] || []).join(', '),
           oninput: function (e) { A()[extra[0]] = e.target.value; change(); } })) : null);
     }
@@ -646,20 +703,40 @@
           var again = paid && tierRank(paid) >= tierRank(tier);
           var cost = tier === 'bronze' ? ui.tag('done', t().free) : again ? ui.tag('', t().regenerate)
             : paid ? h('span.s-price', {}, h('b', { text: '+' + ui.fmtCredits(credits - paidCredits) }), t().credits.trim()) : ui.price(credits, t().credits.trim());
-          return h('button.s-card.band.q-gen', { type: 'button', disabled: !can, onclick: function (e) { generate(tier, e.currentTarget); } },
+          var mine = st.genBusy === tier;
+          return h('button.s-card.band.q-gen' + (mine ? '.busy' : ''), { type: 'button', disabled: !can || !!st.genBusy, 'aria-busy': String(mine),
+            onclick: function () { generate(tier); } },
             ui.tierPill(tier),
             h('small.muted', { text: tierName(tier) }),
-            h('span.q-gen-cost', {}, cost));
+            h('span.q-gen-cost', {}, mine ? h('span.q-gen-wait', {}, h('span.mini-spin', { 'aria-hidden': 'true' }), t().checking) : cost));
         }))
       ]);
     }
 
+    /** One create at a time: every level button stays locked from the click until the dialog is cancelled,
+     *  something fails, or the JD is done (owner 2026-12-10: no feedback made people click again and again). */
     function generate(tier, btn) {
+      if (st.genBusy) return;
       if (!st.pos.id) { ui.toast(t().savingWait, 'err'); save(); return; }
+      st.genBtn = btn && !btn.classList.contains('q-gen') ? { el: btn, html: btn.innerHTML } : null;   // a checkpoint-card button
+      setGenBusy(tier);
+      startGenerate(tier);
+    }
+    function setGenBusy(tier) {
+      st.genBusy = tier || '';
+      var b = st.genBtn;
+      if (b) {
+        b.el.disabled = !!tier;
+        if (tier) ui.mount(b.el, [h('span.mini-spin', { 'aria-hidden': 'true' }), h('span.btn-label', { text: t().checking })]);
+        else { b.el.innerHTML = b.html; st.genBtn = null; }
+      }
+      if (els.generate.isConnected) renderGenerate();
+    }
+    function startGenerate(tier) {
       // reviews not saved yet (the save waits 0.7 s): save now and try again, or the server still sees them as open
       if (Object.keys(st.pendingImport).length || saving) {
         saveNow();
-        setTimeout(function () { generate(tier, btn); }, 800);
+        setTimeout(function () { startGenerate(tier); }, 800);
         return;
       }
       api.call('jd.quote', { positionId: st.pos.id, tier: tier }).then(function (qt) {
@@ -674,10 +751,12 @@
           h('p.q-use', {}, t().use, qt.credits ? ui.price(qt.credits, t().credits.trim()) : ui.tag('done', t().noCredit), t().left(ui.fmtCredits(app.me.credits.balance))),
           h('p.muted.small', { text: t().about1min }));
         if (qt.blocked) { ui.toast(qt.reason, 'err'); return null; }
+        setGenBusy('');   // the dialog itself now stops a second click
         return ui.confirmBox(upgrade ? t().upgradeTo(ui.TIER[tier].label) : rewrite ? t().rewriteTitle(ui.TIER[tier].label) : t().create + ui.TIER[tier].label, body,
           upgrade ? t().upgradeNow : rewrite ? t().rewriteNow : t().createNow, t().cancel);
       }).then(function (yes) {
-        if (!yes) return;
+        if (!yes) { setGenBusy(''); return; }
+        setGenBusy(tier);
         var wait = waiting(tier);
         return api.call('jd.generate', { positionId: st.pos.id, tier: tier }).then(function (r) {
           wait.done();
@@ -686,6 +765,7 @@
           app.go('#jd/' + st.pos.id);
         }, function (e) { wait.done(); throw e; });
       }).catch(function (e) {
+        setGenBusy('');
         if (e.code === 'NOT_ENOUGH_CREDITS') {
           ui.confirmBox(t().noCredits, ui.errorText(e), t().toCredits, t().cancel).then(function (y) { if (y) app.go('#credits'); });
         } else ui.toast(ui.errorText(e), 'err');

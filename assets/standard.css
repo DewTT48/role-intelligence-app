@@ -313,3 +313,19 @@ html.poster .sec.skipped .sec-why { color: var(--s-muted); }
 .chart-tog:hover .tog-face { stroke-width: 2; }
 .chart-tog:not(.closed):hover .tog-face { fill: #F2F2EE; }
 .chart-tog:focus-visible .tog-face { stroke: #FF4FA3; stroke-width: 2.5; }
+
+/* JD Quest: a chip with its own pencil (edit its text below) · "more options" · create buttons locked while checking (2026-12-10) */
+.chip-item { display: inline-flex; align-items: stretch; max-width: 100%; }
+.chip-item > .chip { border-top-right-radius: 0; border-bottom-right-radius: 0; min-width: 0; }
+.chip-edit { flex: none; width: 36px; display: grid; place-items: center; padding: 0; cursor: pointer; background: #fff; color: var(--s-muted);
+  border: 1px solid var(--line-strong, var(--s-line)); border-left: 0; border-radius: 0 var(--s-r, 4px) var(--s-r, 4px) 0; }
+.chip-edit:hover { background: var(--s-quiet); color: var(--s-ink); }
+.chip-edit:focus-visible { outline: 2px solid #30388C; outline-offset: 1px; }
+.chip-edit .icon { width: 16px; height: 16px; }
+.chip-item > .chip.on + .chip-edit { background: var(--s-ink); border-color: var(--s-ink); color: #fff; }
+.chip-item.editing > .chip, .chip-item.editing > .chip-edit { outline: 2px dashed #FF4FA3; outline-offset: 1px; }
+.chip-more { margin-top: -2px; }
+.q-gen.busy[disabled] { opacity: 1; cursor: progress; }
+.q-gen-wait { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.mini-spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; border-top-color: transparent; animation: spin .8s linear infinite; flex: none; }
+@media (prefers-reduced-motion: reduce) { .mini-spin { animation: none; } }

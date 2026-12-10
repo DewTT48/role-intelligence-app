@@ -671,6 +671,13 @@
       (qsByStage[p.stage] || []).forEach(function (q) { out[q] = (D.chips || {})[q] || []; });
       return { stage: p.stage, chips: out, cached: true };
     },
+    'quest.suggestMore': function (p) {
+      var shown = p.shown || [];
+      var n = shown.length;
+      var items = ['มุมมองเพิ่มเติม ' + (n + 1), 'มุมมองเพิ่มเติม ' + (n + 2), 'ตัวเลือกแบบกว้างสำหรับงานนี้ ' + (n + 3), 'ตัวเลือกเฉพาะงานนี้ ' + (n + 4)]
+        .map(function (x) { return x + ' (โหมดตัวอย่าง)'; }).filter(function (x) { return shown.indexOf(x) < 0; });
+      return { question: p.question, items: items };
+    },
     'positions.list': function () {
       db.positions.forEach(function (x) { if (!x.code) newIds(x); else if (!x.refNo) x.refNo = /^JD-\d+$/i.test(x.code) ? x.code : 'JD-' + ('000' + nextNum()).slice(-4); });
       return db.positions.map(view).reverse();
@@ -1469,7 +1476,7 @@
   }
 
   function local(action, payload) {
-    var delay = action === 'jd.generate' ? 2500 : action === 'jd.import.read' ? 4000 : action === 'jd.quality' ? 1800 : action === 'quest.suggest' ? 600 : 250;
+    var delay = action === 'jd.generate' ? 2500 : action === 'jd.import.read' ? 4000 : action === 'jd.quality' ? 1800 : action === 'quest.suggest' || action === 'quest.suggestMore' ? 1200 : action === 'jd.quote' ? 1500 : 250;
     return new Promise(function (resolve, reject) {
       setTimeout(function () {
         try {
