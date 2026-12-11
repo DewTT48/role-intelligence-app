@@ -82,7 +82,7 @@
       answerIn: 'ภาษาที่ใช้ตอบ', jdIn: 'ภาษาของ JD', th: 'ไทย', en: 'English',
       jdLocked: function (l) { return 'JD นี้เป็นภาษา' + l + ' เปลี่ยนภาษาได้ที่หน้า JD (1 เครดิต)'; },
       langHint: 'ตอบภาษาไหนก็ได้ AI เขียน JD เป็นภาษาที่เลือกให้',
-      checking: 'กำลังเช็กเครดิต…',
+      checking: 'กำลังเช็กเครดิต…', savingFirst: 'กำลังบันทึกคำตอบ…', saveStuck: 'บันทึกคำตอบไม่สำเร็จ ยังไม่ได้สร้าง JD และไม่เสียเครดิต ลองกดอีกครั้ง',
       more: 'ขอตัวเลือกเพิ่ม', moreBusy: 'AI กำลังหาตัวเลือกเพิ่ม ราว 5–15 วินาที…', moreAdded: function (n) { return 'เพิ่ม ' + n + ' ตัวเลือกใหม่ต่อท้าย อันที่เลือกไว้ยังอยู่ครบ'; },
       moreNone: 'AI ไม่มีตัวเลือกใหม่ให้แล้ว พิมพ์เองได้เลย', moreLimit: 'วันนี้ขอตัวเลือกจาก AI ครบโควตาแล้ว พิมพ์เองได้เลย', moreFail: 'ขอตัวเลือกเพิ่มไม่สำเร็จ ลองใหม่อีกครั้ง',
       editChip: function (x) { return 'แก้ข้อความ: ' + x; }, editing: 'แก้ข้อความในช่องด้านล่าง แล้วกด "บันทึกที่แก้"', saveEdit: 'บันทึกที่แก้', cancelEdit: 'ยกเลิก'
@@ -125,7 +125,7 @@
       answerIn: 'Answer in', jdIn: 'JD language', th: 'ไทย', en: 'English',
       jdLocked: function (l) { return 'This JD is in ' + l + '. Change its language on the JD page (1 credit).'; },
       langHint: 'Answer in either language; AI writes the JD in the language you choose.',
-      checking: 'Checking credits…',
+      checking: 'Checking credits…', savingFirst: 'Saving your answers…', saveStuck: 'Your answers could not be saved. No JD was made and no credits were used. Please try again.',
       more: 'More options', moreBusy: 'AI is finding more options, about 5–15 seconds…', moreAdded: function (n) { return n + ' new options added at the end; your picks stay as they are'; },
       moreNone: 'AI has no new options; type your own', moreLimit: 'Today\'s AI options limit is reached; type your own', moreFail: 'Could not get more options, try again',
       editChip: function (x) { return 'Edit: ' + x; }, editing: 'Edit the text below, then press "Save edit"', saveEdit: 'Save edit', cancelEdit: 'Cancel'
@@ -253,8 +253,9 @@
 
     // One save at a time: a save requested while another is running waits for it, so the first save's
     // new position id is reused (otherwise a slow first save made a second, duplicate position).
-    var saving = false, saveAgain = false;
+    var saving = false, saveAgain = false, saveQueued = false, idle = [], lastSaveOk = true;
     function saveNow() {
+      saveQueued = false;
       if (saving) { saveAgain = true; return; }
       saving = true;
       st.saving = t().saving; renderStatus();
@@ -268,17 +269,35 @@
         st.pos.code = p.code;
         st.pos.paidTier = p.paidTier;
         st.saving = t().saved;
+        lastSaveOk = true;
         if (isNew) history.replaceState(null, '', '#quest/' + p.id);
         renderStatus();
       }, function (e) {
         Object.keys(sent).forEach(function (k) { st.pendingImport[k] = sent[k]; });   // try again with the next save
         st.saving = t().saveFailed + ui.errorText(e); renderStatus();
+        lastSaveOk = false;
       }).then(function () {
         saving = false;
-        if (saveAgain) { saveAgain = false; saveNow(); }
+        if (saveAgain) { saveAgain = false; saveNow(); return; }
+        var w = idle; idle = [];
+        w.forEach(function (f) { f(); });
       });
     }
-    var save = ui.debounce(saveNow, 700);
+    var saveSoon = ui.debounce(function () { if (saveQueued) saveNow(); }, 700);
+    function save() { saveQueued = true; saveSoon(); }
+    /**
+     * Resolves once every answer typed so far is on the server (true), or false when that failed or took over 25 s.
+     * Fix 2026-12-11: generate used to ask for a new save every 0.8 s while one was running, so a save always followed
+     * the last one and the create button never got past "checking credits" until the page was reloaded.
+     */
+    function flushSaves() {
+      if (!saving && !saveQueued && !Object.keys(st.pendingImport).length) return Promise.resolve(true);
+      saveNow();
+      return new Promise(function (res) {
+        var timer = setTimeout(function () { res(false); }, 25000);
+        idle.push(function () { clearTimeout(timer); res(lastSaveOk && !Object.keys(st.pendingImport).length); });
+      });
+    }
 
     function change() { save(); renderPreview(); renderMeter(); }
 
@@ -708,7 +727,7 @@
             onclick: function () { generate(tier); } },
             ui.tierPill(tier),
             h('small.muted', { text: tierName(tier) }),
-            h('span.q-gen-cost', {}, mine ? h('span.q-gen-wait', {}, h('span.mini-spin', { 'aria-hidden': 'true' }), t().checking) : cost));
+            h('span.q-gen-cost', {}, mine ? h('span.q-gen-wait', {}, h('span.mini-spin', { 'aria-hidden': 'true' }), st.genStage === 'saving' ? t().savingFirst : t().checking) : cost));
         }))
       ]);
     }
@@ -727,16 +746,21 @@
       var b = st.genBtn;
       if (b) {
         b.el.disabled = !!tier;
-        if (tier) ui.mount(b.el, [h('span.mini-spin', { 'aria-hidden': 'true' }), h('span.btn-label', { text: t().checking })]);
+        if (tier) ui.mount(b.el, [h('span.mini-spin', { 'aria-hidden': 'true' }), h('span.btn-label', { text: st.genStage === 'saving' ? t().savingFirst : t().checking })]);
         else { b.el.innerHTML = b.html; st.genBtn = null; }
       }
       if (els.generate.isConnected) renderGenerate();
     }
     function startGenerate(tier) {
-      // reviews not saved yet (the save waits 0.7 s): save now and try again, or the server still sees them as open
-      if (Object.keys(st.pendingImport).length || saving) {
-        saveNow();
-        setTimeout(function () { startGenerate(tier); }, 800);
+      // answers or reviews not on the server yet: save them once, wait for that save, then ask for the price
+      if (saving || saveQueued || Object.keys(st.pendingImport).length) {
+        st.genStage = 'saving'; setGenBusy(tier);
+        flushSaves().then(function (ok) {
+          st.genStage = '';
+          if (!ok) { setGenBusy(''); ui.toast(t().saveStuck, 'err'); return; }
+          setGenBusy(tier);
+          startGenerate(tier);
+        });
         return;
       }
       api.call('jd.quote', { positionId: st.pos.id, tier: tier }).then(function (qt) {
