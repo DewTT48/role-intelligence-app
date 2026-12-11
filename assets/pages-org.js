@@ -40,12 +40,18 @@
     ui.mount(view, h('p.muted', { text: 'กำลังโหลด…' }));
     // a line icon for each tool card (set before api.cached: it may draw the copy from the last visit at once)
     var ICON = { interview_kit: 'mic', appraisal: 'star', dev_plan: 'route', comp_dictionary: 'book', job_eval: 'scale', comp_library: 'layers', grade_report: 'chart' };
+    // The page is drawn twice: at once from the last visit, again when fresh data comes. A picker opened in between is
+    // drawn again from the fresh data with what was ticked (owner 2026-12-11: it closed and needed a second click).
+    var open = null;   // {key, st: {picked, doc, q}} of the report picker on screen
     api.cached('output.hub', {}, render, view).catch(function (e) { ui.mount(view, ui.note('err', ui.errorText(e))); });
 
     function render(d) {
       var head = ui.pageHead('เครื่องมือ HR', 'ต่อยอดจาก JD', ui.videoLink('docs'));
       if (!d.kinds.length && !d.org.length) { ui.mount(view, [head, ui.note('info', 'ฟีเจอร์นี้ยังไม่เปิดให้ใช้')]); return; }
       var reportBox = h('div');
+      var again = open && d.org.filter(function (k) { return k.key === open.key; })[0];
+      if (again) ui.mount(reportBox, kindCard(again, open.st));
+      else open = null;
       var ready = d.positions.filter(function (p) { return TIER_RANK[p.tier] >= 1; }).length;
       var reports = d.documents.filter(function (x) { return x.scope === 'org'; }).length;
       var top = [head,
@@ -81,7 +87,8 @@
             k.reports.length ? h('a.small', { href: '#doc/' + k.reports[0].id, text: 'สร้างแล้ว ' + k.reports.length + ' · เปิดล่าสุด' }) : null,
             ui.button((ok ? 'primary' : 'ghost') + '.small-btn', 'เลือกตำแหน่ง', function () {
               if (!ok) { var src = d.kinds.filter(function (x) { return x.key === k.from; })[0]; if (src) pickJd(src, d); return; }
-              ui.mount(reportBox, kindCard(k)); reportBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              open = { key: k.key, st: {} };
+              ui.mount(reportBox, kindCard(k, open.st)); reportBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
             })));
       }
       function setCard(href, ico, title, now) {
@@ -96,7 +103,8 @@
       var parts = [], no = 0;
       function add(title, sub, body) { no++; parts.push(ui.section(no, title, sub, body, { alt: no % 2 === 0 })); }
       if (d.kinds.length) add('สร้างจาก JD ฉบับเดียว', 'เอกสารของตำแหน่งนั้น', h('div.s-grid.g3', {}, d.kinds.map(toolCard)));
-      if (d.org.length) add('รวมหลายตำแหน่ง', 'ภาพรวมของทั้งบริษัท · 2–20 ตำแหน่ง', [h('div.s-grid.g2', {}, d.org.map(reportCard)), reportBox]);
+      var maxCap = Math.max.apply(null, d.org.map(function (k) { return k.cap || 20; }));
+      if (d.org.length) add('รวมหลายตำแหน่ง', 'ภาพรวมของทั้งบริษัท · 2–' + maxCap + ' ตำแหน่ง', [h('div.s-grid.g2', {}, d.org.map(reportCard)), reportBox]);
       if (settings.length) add('ตั้งค่าของบริษัท', 'ไม่บังคับ · ใช้ค่ามาตรฐานได้เลย', h('div.s-grid.g2', {}, settings));
       var docs = docsSection(d.documents);
       add('เอกสารที่สร้างแล้ว', d.documents.length + ' ฉบับ', docs);
@@ -151,7 +159,8 @@
       });
     }
 
-    function kindCard(k) {
+    function kindCard(k, st) {
+      st = st || {};
       // One row per position (docs/DESIGN-grade-report-v2.md, 7): its newest document, another revision can be chosen.
       // picked = position keys; doc[key] = the document used for that position. The backend refuses two of one position.
       var posKey = function (s) { return s.positionId || ('t:' + s.title); };
@@ -161,12 +170,15 @@
         if (!groups[key]) { groups[key] = []; order.push(key); }
         groups[key].push(s);
       });
-      var doc = {}; order.forEach(function (key) { doc[key] = groups[key][0].id; });
+      var doc = {}; order.forEach(function (key) {   // newest, or the revision chosen before the page was drawn again
+        var was = (st.doc || {})[key];
+        doc[key] = was && groups[key].some(function (s) { return s.id === was; }) ? was : groups[key][0].id;
+      });
       var src = function (key) { return groups[key].filter(function (s) { return s.id === doc[key]; })[0]; };
       var name = function (key) { var s = groups[key][0]; return s.positionTitle || s.title; };
       order.sort(function (a, b) { return String(src(a).department || '~').localeCompare(String(src(b).department || '~'), 'th') || name(a).localeCompare(name(b), 'th', { numeric: true }); });
       var deps = []; order.forEach(function (key) { var d = src(key).department; if (d && deps.indexOf(d) < 0) deps.push(d); });
-      var picked = [], q = '';
+      var picked = (st.picked || []).filter(function (key) { return groups[key]; }), q = st.q || '';
       var ids = function () { return picked.map(function (key) { return doc[key]; }); };
       var status = h('div'), list = h('div.pick-list.pick-scroll');
       var btn = ui.button('primary', 'สร้าง' + k.name + ' · ' + k.credits + ' เครดิต', function () { create(); }, { disabled: true });
@@ -195,6 +207,7 @@
         return order.filter(function (key) { var s = src(key); return !t || (name(key) + ' ' + (s.code || '') + ' ' + (s.department || '')).toLowerCase().indexOf(t) >= 0; });
       }
       function draw() {
+        st.picked = picked; st.doc = doc; st.q = q;
         var rows = shown(), lastDep = null;
         ui.mount(list, !order.length ? h('p.muted', { text: 'ยังไม่มี' + k.fromName + ' · สร้างได้จากหน้า JD แต่ละตำแหน่ง (กล่อง "ต่อยอดจาก JD นี้")' })
           : !rows.length ? h('p.muted.small', { text: 'ไม่พบตำแหน่งที่ตรงกับที่ค้น' })
@@ -238,7 +251,7 @@
           }, function (e) { done(); ui.toast(ui.errorText(e), 'err'); });
         });
       }
-      var search = h('input', { type: 'search', placeholder: 'ค้นชื่อตำแหน่ง รหัส หรือหน่วยงาน', 'aria-label': 'ค้นตำแหน่ง', oninput: function (e) { q = e.target.value; draw(); } });
+      var search = h('input', { type: 'search', placeholder: 'ค้นชื่อตำแหน่ง รหัส หรือหน่วยงาน', 'aria-label': 'ค้นตำแหน่ง', value: q, oninput: function (e) { q = e.target.value; draw(); } });
       var depSel = deps.length ? h('select', { 'aria-label': 'เลือกทั้งหน่วยงาน', onchange: function (e) {
         var d = e.target.value; e.target.value = '';
         if (d) addMany(order.filter(function (key) { return src(key).department === d; }));
