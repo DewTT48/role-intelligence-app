@@ -857,6 +857,24 @@ details.crit[open] summary::before { transform: rotate(90deg); }
 .je-tile { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border: 1px solid var(--line-strong, #080808); border-radius: 4px; }
 .je-tile.main { background: #30388C; color: #fff; }
 .je-tile.grade { background: #FF4FA3; color: #000; box-shadow: 4px 4px 0 #080808; }
+/* Job evaluation level editor */
+fieldset.je-factor { border: 1px solid var(--line-strong, #080808); border-radius: 4px; padding: 10px 14px 14px; display: grid; gap: 10px; }
+fieldset.je-factor legend { padding: 0 6px; }
+.je-levels { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.je-lv { display: flex; flex-direction: column; align-items: center; gap: 0; padding: 6px 4px; border: 1px solid var(--line-strong, #080808); border-radius: 4px; background: #fff; cursor: pointer; font: inherit; color: #000; }
+.je-lv strong { font-size: 18px; line-height: 1.2; }
+.je-lv small { font-size: 11.5px; }
+.je-lv:hover { background: #FFE3F1; }
+@media (max-width: 560px) { .je-unit { display: none; } .je-levels { gap: 4px; } }
+.je-lv.on { background: #FF4FA3; box-shadow: 3px 3px 0 #080808; font-weight: 700; }
+.je-lv.was { border-style: dashed; }
+.je-lv:focus-visible { outline: 3px solid #30388C; outline-offset: 2px; }
+.je-meaning { background: #F4F4F0; border-radius: 4px; padding: 8px 10px; }
+.je-meaning p { margin: 2px 0 0; }
+.je-live { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; padding: 10px 14px; background: #30388C; color: #fff; border-radius: 4px; box-shadow: 4px 4px 0 #080808; }
+.je-live .muted { color: #D8DBF2; }
+.je-live-num { font-family: Anton, 'Chakra Petch', sans-serif; font-weight: 400; font-size: 24px; letter-spacing: .5px; margin-right: 10px; }
+.je-live-num.up { color: #FF4FA3; }
 .je-big { font-family: Anton, 'Chakra Petch', sans-serif; font-size: 40px; line-height: 1.1; font-weight: 400; letter-spacing: .5px; }
 .weight-row { display: grid; grid-template-columns: minmax(0, 1fr) 90px minmax(0, 150px) 36px; gap: 8px; align-items: center; }
 .weight-row input { width: 100%; box-sizing: border-box; }

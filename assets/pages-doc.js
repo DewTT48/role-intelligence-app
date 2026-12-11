@@ -369,6 +369,58 @@
               })));
           })));
       }
+      /** Job evaluation, editing the levels: the 8 factors are fixed, a level is picked from 1–6 (with its points), its meaning follows,
+          the reason stays editable, and the total and grade update as you pick. The backend rewrites the meaning and the result on save too. */
+      function jobFactorsEditor(list) {
+        var en = lang === 'en', cr = d.criteria;
+        list = list || [];
+        var items = cr.factors.map(function (f, i) {
+          var it = list[i] || {}, lv = Math.max(1, Math.min(6, Number(it.level) || f.level || 1));
+          return { level: lv, was: lv, reason: String(it.reason || ''), reason0: String(it.reason || '') };
+        });
+        function pts(i, lv) { return (cr.factors[i].levels[lv - 1] || {}).points || 0; }
+        function total(key) { return items.reduce(function (s, it, i) { return s + pts(i, it[key]); }, 0); }
+        function gradeOf(t) { return (cr.grades.filter(function (g) { return t >= g.min && t <= g.max; })[0] || { grade: '-' }).grade; }
+        var sum = h('div.je-live', { role: 'status', 'aria-live': 'polite' });
+        function drawSum() {
+          var t0 = total('was'), t1 = total('level'), g0 = gradeOf(t0), g1 = gradeOf(t1), changed = items.filter(function (it) { return it.level !== it.was; }).length;
+          ui.mount(sum, [
+            h('span.small', { text: en ? 'Total points' : 'คะแนนรวม' }),
+            h('strong.je-live-num', { text: t1 === t0 ? String(t1) : t0 + ' → ' + t1 }),
+            h('span.small', { text: en ? 'Job grade' : 'ระดับงาน' }),
+            h('strong.je-live-num' + (g1 !== g0 ? '.up' : ''), { text: g1 === g0 ? g1 : g0 + ' → ' + g1 }),
+            h('span.small.muted', { text: changed ? (en ? changed + ' factor(s) changed · not saved yet' : 'เปลี่ยน ' + changed + ' ปัจจัย · ยังไม่ได้บันทึก') : (en ? 'No change yet' : 'ยังไม่ได้เปลี่ยน') })]);
+        }
+        var blocks = items.map(function (it, i) {
+          var f = cr.factors[i], btns = h('div.je-levels', { role: 'radiogroup', 'aria-label': f.name }), meaning = h('div.je-meaning'), warn = h('div');
+          var reason = area(it.reason, (en ? 'Reason · ' : 'เหตุผล · ') + f.name, function () { it.reason = reason.value; drawWarn(); });
+          function drawWarn() {
+            ui.mount(warn, it.level !== it.was && it.reason === it.reason0 ? h('p.small.wt-warn', { text: en ? 'The reason was written for level ' + it.was + ' · update it for level ' + it.level
+              : 'เหตุผลยังเขียนไว้สำหรับระดับ ' + it.was + ' · ควรแก้ให้ตรงกับระดับ ' + it.level }) : null);
+          }
+          function draw() {
+            ui.mount(btns, [1, 2, 3, 4, 5, 6].map(function (n) {
+              return h('button.je-lv' + (n === it.level ? '.on' : '') + (n === it.was && n !== it.level ? '.was' : ''), { type: 'button', role: 'radio', 'aria-checked': n === it.level ? 'true' : 'false',
+                title: (f.levels[n - 1] || {}).text, onclick: function () { it.level = n; draw(); drawSum(); } },
+                h('strong', { text: String(n) }), h('small', {}, String(pts(i, n)), h('span.je-unit', { text: en ? ' pts' : ' คะแนน' })));
+            }));
+            ui.mount(meaning, [h('span.small.muted', { text: (en ? 'Level ' : 'ระดับ ') + it.level + (en ? ' means' : ' หมายถึง') + (it.level !== it.was ? (en ? ' (was ' + it.was + ')' : ' (เดิม ' + it.was + ')') : '') }),
+              h('p', { text: (f.levels[it.level - 1] || {}).text })]);
+            drawWarn();
+          }
+          draw();
+          return h('fieldset.je-factor', {}, h('legend', {}, h('strong', { text: (i + 1) + '. ' + f.name }), h('span.small.muted', { text: (en ? ' · weight ' : ' · น้ำหนัก ') + f.weight + '%' })),
+            btns, meaning, h('label.field', {}, h('span', { text: en ? 'Reason (from the JD)' : 'เหตุผล (จาก JD)' }), reason), warn);
+        });
+        drawSum();
+        return {
+          el: h('div.stack', {}, h('p.small.muted', { text: en ? 'The 8 factors are fixed. Pick a level; its meaning and the points follow. Edit the reason to explain the level.'
+            : 'ปัจจัยทั้ง 8 ข้อคงที่ · กดเลือกระดับ ความหมายและคะแนนเปลี่ยนตามให้เอง · แก้ "เหตุผล" ให้ตรงกับระดับที่เลือก' }), blocks, sum),
+          value: function () {
+            return items.map(function (it, i) { var f = cr.factors[i]; return { factor: f.name, level: it.level, level_meaning: (f.levels[it.level - 1] || {}).text, reason: it.reason }; });
+          }
+        };
+      }
       /** Job evaluation result: total and grade up front, then one row per factor (level × weight → points). */
       function jobResult(v) {
         var en = lang === 'en', cr = d.criteria;
@@ -405,7 +457,8 @@
         var title = sec.title[lang] || sec.title.th;
         var card = h('section.card.doc-sec', { id: 'sec-' + sec.key });
         if (editing === sec.key) {
-          var ed = mode === 'pick' ? picker(sec, c.sections[sec.key], lang, warnFor(sec)) : editor(sec, c.sections[sec.key], lang);
+          var ed = mode === 'pick' ? picker(sec, c.sections[sec.key], lang, warnFor(sec))
+            : o.kind === 'job_eval' && sec.key === 'factors' && d.criteria ? jobFactorsEditor(c.sections[sec.key]) : editor(sec, c.sections[sec.key], lang);
           app.leaveGuard = function () { return true; };
           var saveBtn = ui.button('primary', 'บันทึกเป็น ' + ui.rev(d.version + 1, lang), function () {
             ui.busy(saveBtn, 'กำลังบันทึก…', function () {
