@@ -1196,3 +1196,13 @@ details.gr-alone summary { cursor: pointer; font-weight: 600; }
 .table-wrap table.gr-table th.num, .table-wrap table.gr-table td.gr-lv { width: 38px; }
 .gr-tools input { width: 280px; max-width: 100%; flex: 0 1 280px; }
 .gr-tools select { width: auto; flex: 0 0 auto; }
+/* Picking many positions for a report: tools, a scrolling list grouped by department */
+.pick-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pick-tools input, .pick-tools select, select.pick-ver { font: inherit; font-size: 14px; padding: 6px 10px; border: 1px solid #080808; border-radius: 4px; background: #fff; }
+.pick-tools input { flex: 1 1 240px; min-width: 0; max-width: 360px; }
+select.pick-ver { font-size: 12.5px; padding: 3px 6px; max-width: 260px; }
+.pick-list.pick-scroll { max-height: 460px; overflow: auto; border: 1px solid var(--line); border-radius: 4px; padding: 0 8px; }
+.pick-dep { position: sticky; top: 0; z-index: 1; background: #F4F4F0; font-weight: 700; font-size: 13px; padding: 6px 4px; margin: 0 -8px; padding-left: 12px; border-bottom: 1px solid var(--line); }
+.pick-verline { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; margin-top: 4px; }
+.pick-verline small { display: inline; }
+.pick-tools select { width: auto; flex: 0 0 auto; max-width: 100%; }

@@ -408,6 +408,7 @@
     });
     return { factors: short, weights: F.map(function (f) { return m.weights[f.key] || 0; }), method: m.label.th, near: 10, bands: bands, rows: rows };
   }
+  function demoPos(o) { var pid = (o.source || {}).positionId; return pid ? (db.positions || []).filter(function (x) { return x.id === pid; })[0] : null; }
   function demoJobLevels(factors) { var o = {}; window.RI_DEMO.jobFactors.forEach(function (f, i) { o[f.key] = Number((factors[i] || {}).level) || 1; }); return o; }
   function demoJobResult(factors, m) {
     var F = window.RI_DEMO.jobFactors, lv = demoJobLevels(factors), r = demoJobScore(lv, m), i = Number(r.grade.slice(1)) - 1;
@@ -1170,11 +1171,12 @@
       db.outputs = db.outputs || [];
       return { credits: me().credits, kinds: (window.RI_DEMO.outputs || []).filter(function (k) { return k.scope === 'org'; }).map(function (k) {
         var from = demoKind(k.from);
-        return { key: k.key, name: demoKindName(k), desc: k.desc, credits: k.credits, from: k.from, fromName: demoKindName(from), cap: 20,
+        return { key: k.key, name: demoKindName(k), desc: k.desc, credits: k.credits, from: k.from, fromName: demoKindName(from), cap: k.key === 'grade_report' ? 100 : 20,
           sources: db.outputs.filter(function (o) { return o.kind === k.from; }).map(function (o) {
             var last = o.versions[o.versions.length - 1];
             return { id: o.id, title: o.title, lang: last.lang, version: last.version, updated_at: last.created_at,
               positionId: (o.source || {}).positionId || '',
+              positionTitle: (demoPos(o) || {}).title || '', code: (demoPos(o) || {}).code || '', department: ((demoPos(o) || {}).answers || {}).department || (demoPos(o) || {}).department || '',
               method: o.method ? { key: o.method.key, version: o.method.version || 0, label: o.method.label, levels: (o.method.levels || []).length } : null,
               group: o.method && o.method.factorVersion ? last.lang + '|' + o.method.factorVersion : null };
           }),

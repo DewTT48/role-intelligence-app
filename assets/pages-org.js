@@ -152,63 +152,109 @@
     }
 
     function kindCard(k) {
-      var picked = [];
-      var status = h('div');
-      // newest first; an older document of the same position is marked, so the latest one is the obvious pick
-      k.sources.sort(function (a, b) { return String(b.updated_at).localeCompare(String(a.updated_at)); });
-      // one document per position (the backend refuses two): same position = same positionId (older data: same title)
+      // One row per position (docs/DESIGN-grade-report-v2.md, 7): its newest document, another revision can be chosen.
+      // picked = position keys; doc[key] = the document used for that position. The backend refuses two of one position.
       var posKey = function (s) { return s.positionId || ('t:' + s.title); };
-      var seenPos = {};
-      k.sources.forEach(function (s) { s.older = !!seenPos[posKey(s)]; seenPos[posKey(s)] = true; });
+      var groups = {}, order = [];
+      k.sources.slice().sort(function (a, b) { return String(b.updated_at).localeCompare(String(a.updated_at)); }).forEach(function (s) {
+        var key = posKey(s);
+        if (!groups[key]) { groups[key] = []; order.push(key); }
+        groups[key].push(s);
+      });
+      var doc = {}; order.forEach(function (key) { doc[key] = groups[key][0].id; });
+      var src = function (key) { return groups[key].filter(function (s) { return s.id === doc[key]; })[0]; };
+      var name = function (key) { var s = groups[key][0]; return s.positionTitle || s.title; };
+      order.sort(function (a, b) { return String(src(a).department || '~').localeCompare(String(src(b).department || '~'), 'th') || name(a).localeCompare(name(b), 'th', { numeric: true }); });
+      var deps = []; order.forEach(function (key) { var d = src(key).department; if (d && deps.indexOf(d) < 0) deps.push(d); });
+      var picked = [], q = '';
+      var ids = function () { return picked.map(function (key) { return doc[key]; }); };
+      var status = h('div'), list = h('div.pick-list.pick-scroll');
       var btn = ui.button('primary', 'สร้าง' + k.name + ' · ' + k.credits + ' เครดิต', function () { create(); }, { disabled: true });
-      var list = h('div.pick-list');
+      var baseKey = function () { return picked.length ? groupKey(src(picked[0])) : null; };
+      var fits = function (key) { var b = baseKey(); return !b || groupKey(src(key)) === b; };
+      // add many at once: only rows that fit what is picked (or the largest group when nothing is), up to the cap
+      function addMany(keys) {
+        var before = picked.length, skipped = 0, over = 0;
+        if (!picked.length && keys.length) {
+          var count = {}; keys.forEach(function (key) { var g = groupKey(src(key)); count[g] = (count[g] || 0) + 1; });
+          var best = Object.keys(count).sort(function (a, b) { return count[b] - count[a]; })[0];
+          var first = keys.filter(function (key) { return groupKey(src(key)) === best; })[0];
+          picked.push(first);
+        }
+        keys.forEach(function (key) {
+          if (picked.indexOf(key) >= 0) return;
+          if (!fits(key)) { skipped++; return; }
+          if (picked.length >= k.cap) { over++; return; }
+          picked.push(key);
+        });
+        ui.toast('เลือกเพิ่ม ' + (picked.length - before) + ' ตำแหน่ง' + (skipped ? ' · ข้าม ' + skipped + ' ตำแหน่งที่เกณฑ์หรือภาษาไม่ตรง' : '') + (over ? ' · เกินสูงสุด ' + k.cap + ' ข้าม ' + over : ''));
+        draw();
+      }
+      function shown() {
+        var t = q.trim().toLowerCase();
+        return order.filter(function (key) { var s = src(key); return !t || (name(key) + ' ' + (s.code || '') + ' ' + (s.department || '')).toLowerCase().indexOf(t) >= 0; });
+      }
       function draw() {
-        var key = picked.length ? groupKey(k.sources.filter(function (s) { return s.id === picked[0]; })[0]) : null;
-        ui.mount(list, k.sources.length ? k.sources.map(function (s) {
-          var on = picked.indexOf(s.id) >= 0;
-          var fits = !key || groupKey(s) === key;
-          var full = !on && picked.length >= k.cap;
-          return h('label.pick-row' + (fits && !full ? '' : '.off'), {},
-            h('input', { type: 'checkbox', checked: on ? 'checked' : null, disabled: (!fits || full) && !on ? 'disabled' : null, onchange: function (e) {
-              if (e.target.checked) {
-                // another revision of the same position replaces the one picked
-                var swap = k.sources.filter(function (o) { return o.id !== s.id && picked.indexOf(o.id) >= 0 && posKey(o) === posKey(s); });
-                picked = picked.filter(function (x) { return !swap.some(function (o) { return o.id === x; }); });
-                picked.push(s.id);
-                if (swap.length) ui.toast('เลือกได้ตำแหน่งละ 1 ฉบับ · ใช้ฉบับวันที่ ' + when(s.updated_at) + ' แทน');
-              } else picked = picked.filter(function (x) { return x !== s.id; });
+        var rows = shown(), lastDep = null;
+        ui.mount(list, !order.length ? h('p.muted', { text: 'ยังไม่มี' + k.fromName + ' · สร้างได้จากหน้า JD แต่ละตำแหน่ง (กล่อง "ต่อยอดจาก JD นี้")' })
+          : !rows.length ? h('p.muted.small', { text: 'ไม่พบตำแหน่งที่ตรงกับที่ค้น' })
+          : rows.map(function (key) {
+            var s = src(key), on = picked.indexOf(key) >= 0, ok = fits(key), full = !on && picked.length >= k.cap, vs = groups[key];
+            var head = deps.length && (s.department || 'ไม่ระบุหน่วยงาน') !== lastDep ? h('div.pick-dep', { text: (lastDep = s.department || 'ไม่ระบุหน่วยงาน') }) : null;
+            var other = vs.length > 1 ? h('select.pick-ver', { 'aria-label': 'ฉบับที่ใช้ของ ' + name(key), onchange: function (e) {
+              doc[key] = e.target.value;
+              if (on && !fits(key) && picked[0] !== key) { picked = picked.filter(function (x) { return x !== key; }); ui.toast('ฉบับนี้เกณฑ์หรือภาษาไม่ตรงกับที่เลือก · เอาตำแหน่งนี้ออกแล้ว'); }
               draw();
-            } }),
-            h('span.pick-main', {}, h('strong', { text: s.title }), h('small', { text: (k.weights ? 'น้ำหนัก ' : 'สเกล ') + scaleLabel(s) + ' · ' + (s.lang === 'en' ? 'อังกฤษ' : 'ไทย') + ' · ' + ui.rev(s.version, s.lang) + ' · ' + when(s.updated_at) }),
-              s.older ? h('small.muted', { text: 'ฉบับเก่า · ตำแหน่งนี้มีฉบับที่ใหม่กว่าด้านบน · เลือกได้ตำแหน่งละ 1 ฉบับ' }) : null),
-            h('span.row-tight', {}, !fits ? h('span.small.muted', { text: k.weights ? 'เกณฑ์หรือภาษาไม่ตรงกับที่เลือก' : 'สเกลหรือภาษาไม่ตรงกับที่เลือก' }) : null, h('a.small', { href: '#doc/' + s.id, text: 'เปิด' })));
-        }) : h('p.muted', { text: 'ยังไม่มี' + k.fromName + ' · สร้างได้จากหน้า JD แต่ละตำแหน่ง (กล่อง "ต่อยอดจาก JD นี้")' }));
+            } }, vs.map(function (v, n) {
+              var op = h('option', { value: v.id, text: (n ? 'ฉบับเก่า ' : 'ล่าสุด ') + when(v.updated_at) + ' · ' + scaleLabel(v) + ' · ' + ui.rev(v.version, v.lang) });
+              if (v.id === doc[key]) op.selected = true; return op;
+            })) : null;
+            return [head, h('label.pick-row' + (ok && !full ? '' : '.off'), {},
+              h('input', { type: 'checkbox', checked: on ? 'checked' : null, disabled: (!ok || full) && !on ? 'disabled' : null, onchange: function (e) {
+                if (e.target.checked) picked.push(key); else picked = picked.filter(function (x) { return x !== key; });
+                draw();
+              } }),
+              h('span.pick-main', {}, h('strong', { text: name(key) }),
+                h('small', { text: [s.code, s.department].filter(Boolean).join(' · ') + ([s.code, s.department].filter(Boolean).length ? ' · ' : '') + (k.weights ? 'น้ำหนัก ' : 'สเกล ') + scaleLabel(s) + ' · ' + (s.lang === 'en' ? 'อังกฤษ' : 'ไทย') + ' · ' + ui.rev(s.version, s.lang) + ' · ' + when(s.updated_at) }),
+                vs.length > 1 ? h('span.pick-verline', {}, h('small.muted', { text: 'มี ' + vs.length + ' ฉบับ · ใช้ตำแหน่งละ 1 ฉบับ:' }), other) : null),
+              h('span.row-tight', {}, !ok ? h('span.small.muted', { text: k.weights ? 'เกณฑ์หรือภาษาไม่ตรงกับที่เลือก' : 'สเกลหรือภาษาไม่ตรงกับที่เลือก' }) : null))];
+          }));
         var n = picked.length;
-        ui.mount(status, h('div.pick-status' + (n >= 2 ? '.ok' : '.bad'), {}, h('span', { text: 'เลือกแล้ว ' + n + ' / สูงสุด ' + k.cap + ' ฉบับ' + (n < 2 ? ' · เลือกอย่างน้อย 2 ฉบับ' : '') })));
+        ui.mount(status, h('div.pick-status' + (n >= 2 ? '.ok' : '.bad'), {}, h('span', { text: 'เลือกแล้ว ' + n + ' / สูงสุด ' + k.cap + ' ตำแหน่ง' + (n < 2 ? ' · เลือกอย่างน้อย 2 ตำแหน่ง' : '') })));
         btn.disabled = n < 2;
       }
       function create() {
         var wp = k.weights ? window.jobWeightPicker(k.weights, 'ระบบคิดคะแนนทุกตำแหน่งใหม่ด้วยชุดนี้ จากระดับในเอกสารประเมินแต่ละฉบับ') : null;
-        var body = h('div.stack', {}, h('p', { text: 'รวม ' + picked.length + ' ' + k.fromName + ' เป็น' + k.name + ' · เอกสารต้นทางไม่ถูกแก้' }), wp ? wp.el : null,
+        var body = h('div.stack', {}, h('p', { text: 'รวม ' + picked.length + ' ตำแหน่ง (' + k.fromName + ')' + ' เป็น' + k.name + ' · เอกสารต้นทางไม่ถูกแก้' }), wp ? wp.el : null,
           h('p', {}, 'ใช้ ', h('strong', { text: k.credits + ' เครดิต' }), ' · เหลือ ' + ui.fmtCredits(app.me.credits.balance) + ' เครดิต'),
           h('p.muted.small', { text: 'ถ้าระบบขัดข้องจะคืนเครดิตอัตโนมัติ' }));
         ui.confirmBox('สร้าง' + k.name, body, 'สร้าง · ' + k.credits + ' เครดิต').then(function (yes) {
           if (!yes) return;
           var done = waiting('กำลังรวม' + k.name);
-          api.call('output.generate', { kind: k.key, outputIds: picked, weights: wp ? wp.value() : undefined }).then(function (r) {
+          api.call('output.generate', { kind: k.key, outputIds: ids(), weights: wp ? wp.value() : undefined }).then(function (r) {
             done();
             if (r.running) { ui.toast('รายงานนี้กำลังสร้างอยู่ รอสักครู่แล้วเปิดใหม่'); return; }
             app.refreshMe(); ui.toast('สร้างแล้ว · ใช้ ' + r.charged + ' เครดิต'); app.go('#doc/' + r.output.id);
           }, function (e) { done(); ui.toast(ui.errorText(e), 'err'); });
         });
       }
+      var search = h('input', { type: 'search', placeholder: 'ค้นชื่อตำแหน่ง รหัส หรือหน่วยงาน', 'aria-label': 'ค้นตำแหน่ง', oninput: function (e) { q = e.target.value; draw(); } });
+      var depSel = deps.length ? h('select', { 'aria-label': 'เลือกทั้งหน่วยงาน', onchange: function (e) {
+        var d = e.target.value; e.target.value = '';
+        if (d) addMany(order.filter(function (key) { return src(key).department === d; }));
+      } }, [h('option', { value: '', text: 'เลือกทั้งหน่วยงาน ▾' })].concat(deps.map(function (d) {
+        return h('option', { value: d, text: d + ' (' + order.filter(function (key) { return src(key).department === d; }).length + ')' });
+      }))) : null;
+      var tools = order.length > 1 ? h('div.pick-tools', {}, search,
+        ui.button('small-btn', 'เลือกทั้งหมด' + (q ? 'ที่ค้นเจอ' : ''), function () { addMany(shown()); }),
+        depSel, ui.button('ghost.small-btn', 'ล้างที่เลือก', function () { picked = []; draw(); })) : null;
       draw();
       return h('section.s-card.lift.stack', { style: 'margin-top:16px' },
         h('div', {}, h('h2', { text: k.name }), h('p.muted.small', { text: k.desc })),
         k.reports.length ? h('div', {}, h('h3', { text: 'รายงานที่สร้างแล้ว' }), h('ul.plain-list', {}, k.reports.map(function (x) {
           return h('li', {}, h('a', { href: '#doc/' + x.id, text: x.title + ' · ' + ui.rev(x.version, x.lang) }), h('span.small.muted', { text: ' · ' + when(x.updated_at) }));
         }))) : null,
-        h('h3', { text: 'เลือก' + k.fromName + 'ที่จะรวม' }), status, list, h('div.row.end', {}, btn));
+        h('h3', { text: 'เลือกตำแหน่งที่จะรวม (' + order.length + ' ตำแหน่งที่มี' + k.fromName + ')' }), tools, status, list, h('div.row.end', {}, btn));
     }
   };
 
