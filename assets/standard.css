@@ -177,6 +177,8 @@ html a.s-card > .small { color: var(--s-indigo); font-weight: 600; }
 .s-big .s-form label.field small { font-weight: 400; font-size: 13px; }
 html .s-big .s-form input, html .s-big .s-form select, html .s-big .s-form textarea { font-size: 16px; padding: 12px 14px; min-height: 50px; width: 100%; border: 1.5px solid #6E706B; border-radius: var(--s-r); background: #fff; font-family: inherit; line-height: 1.5; }
 html .s-big .s-form textarea { min-height: 76px; resize: vertical; }
+/* the label is bold; what the customer types is not (owner 2026-12-11) */
+html .s-big .s-form input, html .s-big .s-form select, html .s-big .s-form textarea { font-weight: 400; }
 
 /* the "why fill this page" box: indigo, one per page */
 .s-why { padding: 22px 26px; gap: 14px; margin-top: 18px; }

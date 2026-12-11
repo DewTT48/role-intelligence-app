@@ -77,8 +77,10 @@
   window.pages.company = function (view) {
     var org = app.me.org;
     var name = h('input', { type: 'text', id: 'org-name', value: org.name || '', placeholder: 'เช่น บริษัท ตัวอย่าง จำกัด' });
-    var type = h('textarea', { id: 'org-type', rows: '2', value: org.business_type || '', placeholder: 'เช่น ค้าปลีกสินค้าอุปโภคบริโภค 25 สาขา ลูกค้าหลักเป็นครอบครัวในต่างจังหวัด' });
-    var goal = h('textarea', { id: 'org-goal', rows: '2', value: org.main_goal || '', placeholder: 'เช่น ขยายเป็น 40 สาขา และลดสินค้าขาดชั้น' });
+    // up to ORG_TEXT_MAX characters each (backend Accounts.updateOrg keeps the same cap; it was 300 until 2026-12-11)
+    var ORG_TEXT_MAX = 2000;
+    var type = h('textarea', { id: 'org-type', rows: '5', maxlength: ORG_TEXT_MAX, value: org.business_type || '', placeholder: 'เช่น ค้าปลีกสินค้าอุปโภคบริโภค 25 สาขา ลูกค้าหลักเป็นครอบครัวในต่างจังหวัด' });
+    var goal = h('textarea', { id: 'org-goal', rows: '5', maxlength: ORG_TEXT_MAX, value: org.main_goal || '', placeholder: 'เช่น ขยายเป็น 40 สาขา และลดสินค้าขาดชั้น' });
     var jdLang = h('select', { id: 'org-lang' },
       h('option', { value: 'th', text: 'ภาษาไทย', selected: org.jd_lang !== 'en' }),
       h('option', { value: 'en', text: 'ภาษาอังกฤษ (English)', selected: org.jd_lang === 'en' }));
@@ -130,7 +132,10 @@
     function saveCompany() {
       var payload = { name: name.value, business_type: type.value, main_goal: goal.value, jd_lang: jdLang.value };
       if (billFilled()) payload.billing = bill.value();
+      var before = { b: String(app.me.org.business_type || '').trim(), g: String(app.me.org.main_goal || '').trim() };
       return api.call('org.update', payload).then(function (r) {
+        var o2 = r.me.org;
+        var changed = String(o2.business_type || '').trim() !== before.b || String(o2.main_goal || '').trim() !== before.g;
         app.setMe(r.me);
         dirty = false; unsaved.hidden = true;
         if (r.bonus) ui.toast('ได้ +' + r.bonus + ' เครดิต ขอบคุณที่กรอกข้อมูลบริษัท');
@@ -144,12 +149,33 @@
           topNote.scrollIntoView({ behavior: 'smooth', block: 'center' }); return false;
         }
         B = r.me.org.bonus || B; if (!B.duplicate) ui.mount(topNote, bonusNote());
+        if (changed && askReviewComps()) return false;   // the question takes over; stay on this page
         return true;
       }, function (e) {
         ui.mount(msg, ui.note('err', ui.errorText(e)));
         companyCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
         throw e;
       });
+    }
+    /**
+     * The business or goal just changed and the company already has competencies set from the old text: ask whether to
+     * review them. Yes opens the editor of each saved set with AI options from the new text (kept items stay until
+     * unlocked). → true when the question was shown.
+     */
+    function askReviewComps() {
+      var o = app.me.org;
+      var kinds = ['core', 'leadership'].filter(function (k) { return (o[k] || []).length; });
+      if (!kinds.length) return false;
+      var names = kinds.map(function (k) { return (k === 'core' ? 'Core' : 'Leadership') + ' Competency (' + o[k].length + ' ข้อ)'; });
+      ui.confirmBox('ข้อมูลบริษัทเปลี่ยนแล้ว ปรับ Competency ด้วยไหม?', h('div.stack', {},
+        h('p', { text: names.join(' และ ') + ' ตั้งไว้จากข้อมูลบริษัทชุดเดิม อาจไม่ตรงกับธุรกิจหรือเป้าหมายใหม่' }),
+        h('p.small.muted', { text: 'ถ้าปรับ: AI เสนอข้อใหม่จากข้อมูลล่าสุด ข้อเดิมยังอยู่จนกว่าคุณจะเลือกเอาออก แล้วกดบันทึก · ฟรี' })),
+        'ให้ AI เสนอใหม่', 'ใช้ชุดเดิม').then(function (yes) {
+        if (!yes) { goNext('company'); return; }
+        kinds.forEach(function (k) { openEditor(k, o[k], true); });
+        sets[kinds[0]].box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+      return true;
     }
     var save = ui.button('primary', 'บันทึก', function () {
       ui.busy(save, 'กำลังบันทึก…', function () {
@@ -542,6 +568,26 @@
     var name = h('input', { type: 'text', id: 'acc-name', maxlength: '60', value: u.display_name || '', autocomplete: 'name' });
     var job = h('input', { type: 'text', id: 'acc-job', maxlength: '80', value: u.job_title || '', placeholder: 'เช่น HR Manager, เจ้าของกิจการ' });
     var phone = h('input', { type: 'tel', id: 'acc-phone', maxlength: '20', value: u.phone || '', placeholder: 'เช่น 081-234-5678', autocomplete: 'tel', inputmode: 'tel' });
+    /**
+     * The business or goal just changed and the company already has competencies set from the old text: ask whether to
+     * review them. Yes opens the editor of each saved set with AI options from the new text (kept items stay until
+     * unlocked). → true when the question was shown.
+     */
+    function askReviewComps() {
+      var o = app.me.org;
+      var kinds = ['core', 'leadership'].filter(function (k) { return (o[k] || []).length; });
+      if (!kinds.length) return false;
+      var names = kinds.map(function (k) { return (k === 'core' ? 'Core' : 'Leadership') + ' Competency (' + o[k].length + ' ข้อ)'; });
+      ui.confirmBox('ข้อมูลบริษัทเปลี่ยนแล้ว ปรับ Competency ด้วยไหม?', h('div.stack', {},
+        h('p', { text: names.join(' และ ') + ' ตั้งไว้จากข้อมูลบริษัทชุดเดิม อาจไม่ตรงกับธุรกิจหรือเป้าหมายใหม่' }),
+        h('p.small.muted', { text: 'ถ้าปรับ: AI เสนอข้อใหม่จากข้อมูลล่าสุด ข้อเดิมยังอยู่จนกว่าคุณจะเลือกเอาออก แล้วกดบันทึก · ฟรี' })),
+        'ให้ AI เสนอใหม่', 'ใช้ชุดเดิม').then(function (yes) {
+        if (!yes) { goNext('company'); return; }
+        kinds.forEach(function (k) { openEditor(k, o[k], true); });
+        sets[kinds[0]].box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+      return true;
+    }
     var save = ui.button('primary', 'บันทึก', function () {
       ui.busy(save, 'กำลังบันทึก…', function () {
         return api.call('user.profile', { display_name: name.value, job_title: job.value, phone: phone.value }).then(function (me) {
