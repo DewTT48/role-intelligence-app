@@ -26,18 +26,37 @@
   function start(view, st, arg) {
     currentSt = st;
     var S = { step: 0, sel: '', collapsed: {}, showCount: true, showCode: true, dept: '', zoom: 1, edit: null };
-    var steps = h('div'), body = h('div', { style: 'margin-top:22px' });
+    var steps = h('div'), body = h('div.chart-host', { style: 'margin-top:22px' });
     ui.mount(view, [ui.pageHead('ผังองค์กร', 'ผังองค์กร', ui.videoLink('chart')),
       h('p.s-lead', { text: 'ผังจากตำแหน่งที่มี JD · แก้สายบังคับบัญชาและจำนวนคนได้ฟรี ไม่สร้าง JD ใหม่ ไม่ใช้เครดิต' }), steps, body]);
     // first visit or something to look at: the table; otherwise straight to the chart
     S.step = arg === 'edit' || needsReview() ? 1 : 2;
     render();
+    // full screen (the chart area only): fit the chart to the new space; stop listening once the page is gone
+    var onFull = function () {
+      if (!document.body.contains(body)) { document.removeEventListener('fullscreenchange', onFull); return; }
+      if (S.step === 2) { S.fitted = false; stepChart(); }
+    };
+    document.addEventListener('fullscreenchange', onFull);
 
+    // The table first only when there is something the system guessed, or nothing is set up yet. A position without a boss
+    // no longer keeps the chart closed (owner 2026-12-11): it shows on its own, and the checks say so.
     function needsReview() {
-      return st.positions.some(function (p) { return p.parentStatus === 'guess' || (!p.parentId && p.parentStatus !== 'top' && st.positions.length > 1); }) ||
+      var ps = chartPos();
+      return ps.some(function (p) { return p.parentStatus === 'guess'; }) ||
+        (ps.length > 1 && !ps.some(function (p) { return p.parentId || p.parentStatus === 'top'; })) ||
         st.departments.some(function (d) { return !d.confirmed && d.aliases.length; });
     }
-    function go(n) { S.step = n; S.edit = null; render(); window.scrollTo(0, 0); }
+    /** The boxes in the chart: positions not left out by the customer; a box whose boss was left out has no boss here. */
+    function chartPos() {
+      var shown = {};
+      st.positions.forEach(function (p) { if (!p.hidden) shown[p.id] = true; });
+      return st.positions.filter(function (p) { return !p.hidden; }).map(function (p) { return p.parentId && !shown[p.parentId] ? Object.assign({}, p, { parentId: '' }) : p; });
+    }
+    function go(n) {
+      if (n === 1 && document.fullscreenElement) document.exitFullscreen();
+      S.step = n; S.edit = null; render(); window.scrollTo(0, 0);
+    }
     function render() {
       var nPlanned = st.positions.filter(function (p) { return p.status === 'planned'; }).length;
       ui.mount(steps, ui.stepBar([
@@ -61,10 +80,10 @@
     function stepTable() {
       var m = byId();
       var E = S.edit || (S.edit = {
-        rows: st.positions.map(function (p) { return { id: p.id, parentId: p.parentId, top: p.parentStatus === 'top', headcount: p.headcount, level: p.level, departmentId: p.departmentId, guess: p.parentStatus === 'guess' }; }),
+        rows: st.positions.map(function (p) { return { id: p.id, parentId: p.parentId, top: p.parentStatus === 'top', headcount: p.headcount, level: p.level, departmentId: p.departmentId, guess: p.parentStatus === 'guess', hidden: !!p.hidden }; }),
         added: [], n: 0, dirty: false
       });
-      var all = E.rows.map(function (r) { return { id: r.id, title: (m[r.id] || {}).title }; }).concat(E.added.map(function (a) { return { id: a.tempId, title: a.title || '(ตำแหน่งใหม่)' }; }));
+      var all = E.rows.map(function (r) { return { id: r.id, title: (m[r.id] || {}).title, hidden: r.hidden }; }).concat(E.added.map(function (a) { return { id: a.tempId, title: a.title || '(ตำแหน่งใหม่)' }; }));
       var mark = function () { E.dirty = true; app.leaveGuard = function () { return !!(S.edit && S.edit.dirty); }; };
       function bossSelect(r, selfId) {
         var cls = r.top ? '' : r.parentId ? (r.guess ? '.guess' : '') : '.missing';
@@ -75,7 +94,7 @@
         } },
           h('option', { value: '', text: '— เลือกหัวหน้า —' }),
           h('option', { value: '__top', text: '★ บนสุดของผัง', selected: r.top ? 'selected' : null }),
-          all.filter(function (x) { return x.id !== selfId; }).sort(function (a, b) { return String(a.title).localeCompare(String(b.title), 'th'); }).map(function (x) {
+          all.filter(function (x) { return x.id !== selfId && (!x.hidden || (!r.top && r.parentId === x.id)); }).sort(function (a, b) { return String(a.title).localeCompare(String(b.title), 'th'); }).map(function (x) {
             return h('option', { value: x.id, text: x.title, selected: !r.top && r.parentId === x.id ? 'selected' : null });
           }));
         return sel;
@@ -92,6 +111,7 @@
       function status(p, r) {
         if (p && p.status === 'planned') return ui.tag('', 'ยังไม่มี JD');
         var c = p ? checksOf(p.id).filter(function (x) { return x.kind !== 'wide'; }) : [];
+        if (r.hidden) return ui.tag('', 'ไม่แสดงในผัง');
         if (r.top) return ui.tag('done', 'บนสุด');
         if (!r.parentId) return ui.tag('err', 'หาหัวหน้าไม่เจอ');
         if (r.guess) return ui.tag('ai', 'ระบบเดา · ตรวจด้วย');
@@ -100,7 +120,9 @@
       }
       var rows = E.rows.map(function (r) {
         var p = m[r.id];
-        return h('tr', {},
+        return h('tr' + (r.hidden ? '.chart-off' : ''), {},
+          h('td.chart-in', {}, h('input', { type: 'checkbox', checked: r.hidden ? null : 'checked', 'aria-label': 'แสดง ' + (p.title || '') + ' ในผัง',
+            onchange: function (e) { r.hidden = !e.target.checked; mark(); stepTable(); } })),
           h('td', {}, h('strong', { text: p.title || '-' }), h('br'), p.status === 'planned' ? h('small.muted', { text: 'ยังไม่มี JD' })
             : h('small.mono.muted', { text: (p.code || '') + (p.hasJd ? ' · ' + (TIER_SHORT[p.tier] || '') : ' · ยังไม่เสร็จ') })),
           h('td', {}, deptSelect(r)),
@@ -114,6 +136,7 @@
               ui.button('ghost.small-btn', 'ลบ', function (e) { removePlanned(p, e.currentTarget); })) : null));
       }).concat(E.added.map(function (a, i) {
         return h('tr.chart-new', {},
+          h('td.chart-in', {}, h('input', { type: 'checkbox', checked: 'checked', disabled: 'disabled', 'aria-label': 'อยู่ในผัง' })),
           h('td', {}, h('input', { type: 'text', value: a.title, placeholder: 'ชื่อตำแหน่ง', 'aria-label': 'ชื่อตำแหน่งใหม่', maxlength: '200',
             oninput: function (e) { a.title = e.target.value; mark(); }, onchange: function () { stepTable(); } }), h('br'), h('small.muted', { text: 'ยังไม่มี JD · กล่องเส้นประในผัง' })),
           h('td', {}, deptSelect(a)), h('td.small', { text: '—' }), h('td', {}, bossSelect(a, a.tempId)),
@@ -122,17 +145,17 @@
       }));
       var planned = st.positions.filter(function (p) { return p.status === 'planned'; }).length;
       var people = st.positions.reduce(function (n, p) { return n + (Number(p.headcount) || 0); }, 0);
-      var toCheck = E.rows.filter(function (r) { return !r.top && (!r.parentId || r.guess); }).length;
+      var toCheck = E.rows.filter(function (r) { return !r.hidden && !r.top && (!r.parentId || r.guess); }).length;
       var save = ui.button('ghost', 'บันทึกไว้ก่อน', function () { doSave(save, false); });
       var next = ui.button('primary', 'บันทึกแล้วดูผัง →', function () { doSave(next, true); });
       ui.mount(body, [
         aliasBox(),
         h('section.s-card.stack', {},
           h('div', {}, h('h2', { text: 'ตรวจสายบังคับบัญชาและจำนวนคน' }),
-            h('p.muted', { text: 'ระบบจับคู่ "รายงานต่อ" ใน JD ให้แล้ว ช่องสีม่วงคือที่ระบบเดา ช่องสีชมพูคือหาไม่เจอ แก้ได้ทุกช่อง แล้วใส่จำนวนคนจริงในแต่ละตำแหน่ง · ข้อความใน JD ไม่เปลี่ยน' })),
+            h('p.muted', { text: 'ระบบจับคู่ "รายงานต่อ" ใน JD ให้แล้ว ช่องสีม่วงคือที่ระบบเดา ช่องสีชมพูคือหาไม่เจอ แก้ได้ทุกช่อง แล้วใส่จำนวนคนจริงในแต่ละตำแหน่ง · เอาติ๊ก "ในผัง" ออกเพื่อไม่แสดงตำแหน่งนั้นในผัง เช่น JD ที่ทำซ้ำ (JD ยังอยู่) · ข้อความใน JD ไม่เปลี่ยน' })),
           ui.stats([{ n: st.positions.length - planned, label: 'ตำแหน่งที่มีในระบบ' }, { n: planned + E.added.length, label: 'ยังไม่มี JD' }, { n: people, label: 'จำนวนคนรวม' }, { n: toCheck, label: 'ต้องตรวจ' }]),
           h('div.table-wrap', {}, h('table.chart-table', {},
-            h('thead', {}, h('tr', {}, ['ตำแหน่ง', 'หน่วยงาน', 'รายงานต่อ (ใน JD)', 'รายงานต่อ (ในผัง)', 'จำนวนคน', 'ระดับ', 'สถานะ'].map(function (t) { return h('th', { text: t }); }))),
+            h('thead', {}, h('tr', {}, ['ในผัง', 'ตำแหน่ง', 'หน่วยงาน', 'รายงานต่อ (ใน JD)', 'รายงานต่อ (ในผัง)', 'จำนวนคน', 'ระดับ', 'สถานะ'].map(function (t) { return h('th', { text: t }); }))),
             h('tbody', {}, rows))),
           h('div', {}, ui.button('ghost', '+ เพิ่มตำแหน่งที่ยังไม่มี JD', function () {
             E.added.push({ tempId: 'new' + (++E.n), title: '', parentId: '', top: false, headcount: '', level: '', departmentId: '' }); mark(); stepTable();
@@ -144,7 +167,7 @@
 
       function doSave(btn, toChart) {
         if (E.added.some(function (a) { return !String(a.title || '').trim(); })) { ui.toast('ใส่ชื่อตำแหน่งที่เพิ่มให้ครบ', 'err'); return; }
-        var payload = { rows: E.rows.map(function (r) { return { id: r.id, parentId: r.parentId, top: r.top, headcount: r.headcount, level: r.level, departmentId: r.departmentId }; }),
+        var payload = { rows: E.rows.map(function (r) { return { id: r.id, parentId: r.parentId, top: r.top, headcount: r.headcount, level: r.level, departmentId: r.departmentId, hidden: r.hidden }; }),
           added: E.added.map(function (a) { return { tempId: a.tempId, title: a.title, parentId: a.parentId, headcount: a.headcount, level: a.level, departmentId: a.departmentId }; }) };
         ui.busy(btn, 'กำลังบันทึก…', function () {
           return api.call('org.structure.save', payload).then(function (r) {
@@ -206,73 +229,124 @@
 
     // ---------------- 2. the chart ----------------
     function stepChart() {
-      var tree = buildTree(st.positions, S);
+      var tree = buildTree(chartPos(), S);
       var lay = layout(tree, S);
       var old = body.querySelector('.chart-canvas');
       var keep = old ? { left: old.scrollLeft, top: old.scrollTop, y: window.scrollY } : null;
-      var wrap = h('div.chart-canvas', { tabindex: '0', 'aria-label': 'ผังองค์กร เลื่อนดูได้' });
-      var side = h('aside.chart-side.stack');
+      var wrap = h('div.chart-canvas', { tabindex: '0', 'aria-label': 'ผังองค์กร ลากเพื่อเลื่อน กด Ctrl หรือ ⌘ พร้อมเลื่อนล้อเมาส์เพื่อซูม' });
+      var side = h('aside.chart-side');
       wrap.appendChild(drawSvg(lay, S, { onPick: function (id) { S.sel = id; stepChart(); }, onToggle: function (id) { S.collapsed[id] = !S.collapsed[id]; stepChart(); } }));
-      var depts = st.departments.filter(function (d) { return st.positions.some(function (p) { return p.departmentId === d.id; }); });
+      var shownPos = chartPos();
+      var depts = st.departments.filter(function (d) { return shownPos.some(function (p) { return p.departmentId === d.id; }); });
       var chip = function (on, text, fn) { return h('button.chip' + (on ? '.on' : ''), { type: 'button', 'aria-pressed': String(!!on), text: text, onclick: fn }); };
       var dl = ui.button('primary', 'ดาวน์โหลด', function () { download(lay, tree, dl); }, { icon: 'download' });
+      var setZoom = function (z) { S.zoom = Math.round(Math.min(1.6, Math.max(0.2, z)) * 100) / 100; stepChart(); };
+      var full = !!document.fullscreenElement;
       ui.mount(body, [
-        h('section.stack', {},
+        h('section.stack.chart-view', {},
           h('div.row-between.chart-bar', {},
             h('div.row', {},
               chip(S.showCount, 'จำนวนคน', function () { S.showCount = !S.showCount; stepChart(); }),
               chip(S.showCode, 'รหัส JD', function () { S.showCode = !S.showCode; stepChart(); }),
               h('span.nav-sep'),
-              chip(!S.dept, 'ทั้งองค์กร', function () { S.dept = ''; stepChart(); }),
-              depts.map(function (d) { return chip(S.dept === d.id, d.name, function () { S.dept = S.dept === d.id ? '' : d.id; stepChart(); }); })),
+              chip(!S.dept, 'ทั้งองค์กร', function () { S.dept = ''; S.fitted = false; stepChart(); }),
+              depts.map(function (d) { return chip(S.dept === d.id, d.name, function () { S.dept = S.dept === d.id ? '' : d.id; S.fitted = false; stepChart(); }); })),
             h('div.row', {},
-              ui.button('ghost.small-btn', 'ขยายทั้งหมด', function () { S.collapsed = {}; stepChart(); }),
-              ui.button('ghost.small-btn', 'ย่อถึงระดับผู้จัดการ', function () { S.collapsed = collapseBelow(tree, fanOut(tree).depth); stepChart(); }),
-              ui.button('ghost.small-btn', '−', function () { S.zoom = Math.max(0.4, S.zoom - 0.15); stepChart(); }, { 'aria-label': 'ย่อ' }),
+              ui.button('ghost.small-btn', 'ขยายทั้งหมด', function () { S.collapsed = {}; S.fitted = false; stepChart(); }),
+              ui.button('ghost.small-btn', 'ย่อถึงระดับผู้จัดการ', function () { S.collapsed = collapseBelow(tree, fanOut(tree).depth); S.fitted = false; stepChart(); }),
+              ui.button('ghost.small-btn', '−', function () { setZoom(S.zoom - 0.1); }, { 'aria-label': 'ย่อ' }),
               h('span.small.mono', { text: Math.round(S.zoom * 100) + '%' }),
-              ui.button('ghost.small-btn', '+', function () { S.zoom = Math.min(1.6, S.zoom + 0.15); stepChart(); }, { 'aria-label': 'ขยาย' }),
-              ui.button('ghost', 'แก้โครงสร้าง', function () { go(1); }), dl)),
+              ui.button('ghost.small-btn', '+', function () { setZoom(S.zoom + 0.1); }, { 'aria-label': 'ขยาย' }),
+              ui.button('ghost.small-btn', 'พอดีจอ', function () { setZoom(fitZoom(wrap, lay)); }),
+              document.fullscreenEnabled ? ui.button('ghost.small-btn', full ? 'ออกจากเต็มจอ' : 'เต็มจอ', function () {
+                if (document.fullscreenElement) document.exitFullscreen(); else body.requestFullscreen();
+              }) : null,
+              full ? null : ui.button('ghost', 'แก้โครงสร้าง', function () { go(1); }), full ? null : dl)),
+          checksBar(),
           h('div.chart-legend.small.muted', {}, depts.map(function (d) { return h('span', {}, h('i.chart-swatch', { style: 'background:' + COLOR[d.color] }), d.name); }),
-            h('span', { text: '▭ เส้นประ = ยังไม่มี JD' }), h('span', { text: '! = มีเรื่องให้ตรวจ' }), h('span', { text: 'คลิกกล่องเพื่อดูรายละเอียด' })),
-          h('div.chart-wrap', {}, wrap, side))
+            h('span', { text: '▭ เส้นประ = ยังไม่มี JD' }), h('span', { text: '! = มีเรื่องให้ตรวจ' }), h('span', { text: 'คลิกกล่องเพื่อดูรายละเอียด · ลากเพื่อเลื่อน' })),
+          h('div.chart-stage', {}, wrap, side))
       ]);
       drawSide(side);
-      // keep the place on a redraw; on the first one show the top box in the middle
+      dragToPan(wrap);
+      wrap.addEventListener('wheel', function (e) {
+        if (!(e.ctrlKey || e.metaKey)) return;
+        e.preventDefault();
+        setZoom(S.zoom + (e.deltaY < 0 ? 0.1 : -0.1));
+      }, { passive: false });
+      // first look: the whole chart when it is bigger than the space (never larger than 100%)
+      if (!S.fitted) {
+        S.fitted = true;
+        var z = fitZoom(wrap, lay);
+        if (Math.abs(z - S.zoom) > 0.001) { S.zoom = z; stepChart(); return; }
+      }
+      // keep the place on a redraw; otherwise show the top box in the middle
       if (keep) { wrap.scrollLeft = keep.left; wrap.scrollTop = keep.top; window.scrollTo(0, keep.y); }
       else {
         var root = lay.items.filter(function (n) { return tree.kids[0] && n.p === tree.kids[0].p; })[0];
         if (root) wrap.scrollLeft = Math.max(0, (root.x + 20 + BW / 2) * S.zoom - wrap.clientWidth / 2);
       }
     }
+    /** Zoom that shows the whole chart in the space on screen, 20% to 100%. */
+    function fitZoom(wrap, lay) {
+      var aw = wrap.clientWidth - 24, ah = wrap.clientHeight - 24;
+      if (aw <= 0 || ah <= 0) return S.zoom;
+      var z = Math.min(1, aw / (lay.w + 40), ah / (lay.h + 40));
+      return Math.max(0.2, Math.floor(z * 100) / 100);
+    }
+    /** Drag the empty space (not a box) to move around the chart. */
+    function dragToPan(wrap) {
+      var from = null;
+      wrap.addEventListener('pointerdown', function (e) {
+        if (e.button !== 0 || (e.target.closest && e.target.closest('.chart-box, .chart-tog'))) return;
+        from = { x: e.clientX, y: e.clientY, l: wrap.scrollLeft, t: wrap.scrollTop };
+        wrap.classList.add('dragging');
+        wrap.setPointerCapture(e.pointerId);
+      });
+      wrap.addEventListener('pointermove', function (e) {
+        if (!from) return;
+        wrap.scrollLeft = from.l - (e.clientX - from.x);
+        wrap.scrollTop = from.t - (e.clientY - from.y);
+      });
+      var stop = function () { from = null; wrap.classList.remove('dragging'); };
+      wrap.addEventListener('pointerup', stop);
+      wrap.addEventListener('pointercancel', stop);
+    }
+    /** "เรื่องที่ระบบเจอ" above the chart, folded (open when a position has no boss yet). */
+    function checksBar() {
+      var m = byId(), list = st.checks;
+      var noBoss = list.filter(function (c) { return c.kind === 'noBoss'; }).length;
+      return h('details.chart-checks-bar.s-card', { open: noBoss ? 'open' : null },
+        h('summary', {}, h('strong', { text: 'เรื่องที่ระบบเจอ' + (list.length ? ' (' + list.length + ')' : '') }),
+          h('span.small.muted', { text: list.length ? (noBoss ? ' · ' + noBoss + ' ตำแหน่งยังไม่มีหัวหน้า จึงแสดงแยกในผัง' : '') : ' · ไม่พบเรื่องที่ต้องตรวจ' })),
+        list.length ? h('ul.chart-checks', {}, list.map(function (c) {
+          var x = m[c.id];
+          return h('li', {}, x ? h('button.link-btn', { type: 'button', text: x.title, onclick: function () { S.sel = x.id; stepChart(); } }) : null, h('span.small', { text: (x ? ' · ' : '') + c.text }));
+        })) : null,
+        h('p.small.muted', { text: 'ข้อมูลมาจาก JD ฉบับล่าสุด และโครงสร้างที่บันทึกไว้ · ซ่อนตำแหน่งที่ไม่ต้องการ (เช่น JD ที่ทำซ้ำ) ได้ใน "แก้โครงสร้าง"' }));
+    }
 
+    /** Details of the box picked: a panel over the chart's right side, closed until a box is clicked. */
     function drawSide(side) {
       var m = byId(), p = m[S.sel];
-      var detail = null;
-      if (p) {
-        var boss = m[p.parentId];
-        var under = st.positions.filter(function (x) { return x.parentId === p.id; });
-        detail = h('section.s-card.stack-tight', {},
-          h('span.chart-swatch.wide', { style: 'background:' + colorOf(p) }),
-          h('h3', { text: p.title }),
-          h('p.small.muted', { text: [deptName(p) || 'ไม่ระบุหน่วยงาน', p.level].filter(Boolean).join(' · ') }),
-          h('dl.chart-dl', {},
-            h('dt', { text: 'JD' }), h('dd', { text: p.status === 'planned' ? 'ยังไม่มี JD' : p.hasJd ? (p.code ? p.code + ' · ' : '') + ui.TIER[p.tier].label + ' · ' + ui.rev(p.version, p.lang) : 'ยังไม่เสร็จ' }),
-            h('dt', { text: 'จำนวนคน' }), h('dd', { text: p.headcount ? p.headcount + ' คน' : '—' }),
-            h('dt', { text: 'รายงานต่อ' }), h('dd', { text: boss ? boss.title : p.parentStatus === 'top' ? 'บนสุดของผัง' : '—' }),
-            h('dt', { text: 'ลูกน้องโดยตรง' }), h('dd', { text: under.length ? under.map(function (x) { return x.title; }).join(', ') : '—' })),
-          checksOf(p.id).map(function (c) { return ui.note('warn', c.text); }),
-          h('div.row', {},
-            p.status === 'planned' ? ui.button('primary.small-btn', 'สร้าง JD', function (e) { startJd(p, e.currentTarget); })
-              : ui.button('small-btn', p.hasJd ? 'เปิด JD' : 'ทำ JD ต่อ', function () { app.go(p.hasJd ? '#jd/' + p.id : '#quest/' + p.id); })));
-      }
-      var list = st.checks;
-      ui.mount(side, [detail || h('p.small.muted', { text: 'คลิกกล่องในผังเพื่อดูรายละเอียด' }),
-        h('section.s-card.stack-tight', {}, h('h3', { text: 'เรื่องที่ระบบเจอ' + (list.length ? ' (' + list.length + ')' : '') }),
-          list.length ? h('ul.chart-checks', {}, list.map(function (c) {
-            var x = m[c.id];
-            return h('li', {}, x ? h('button.link-btn', { type: 'button', text: x.title, onclick: function () { S.sel = x.id; stepChart(); } }) : null, h('span.small', { text: (x ? ' · ' : '') + c.text }));
-          })) : h('p.small.muted', { text: 'ไม่พบเรื่องที่ต้องตรวจ' }),
-          h('p.small.muted', { text: 'ข้อมูลมาจาก JD ฉบับล่าสุด และโครงสร้างที่บันทึกไว้' }))]);
+      if (!p || p.hidden) { side.hidden = true; return; }
+      var inChart = chartPos(), me = inChart.filter(function (x) { return x.id === p.id; })[0] || p;
+      var boss = m[me.parentId];
+      var under = inChart.filter(function (x) { return x.parentId === p.id; });
+      ui.mount(side, h('section.s-card.stack-tight', {},
+        h('div.row-between', {}, h('span.chart-swatch.wide', { style: 'background:' + colorOf(p) }),
+          h('button.link-btn', { type: 'button', text: '✕ ปิด', 'aria-label': 'ปิดรายละเอียด', onclick: function () { S.sel = ''; stepChart(); } })),
+        h('h3', { text: p.title }),
+        h('p.small.muted', { text: [deptName(p) || 'ไม่ระบุหน่วยงาน', p.level].filter(Boolean).join(' · ') }),
+        h('dl.chart-dl', {},
+          h('dt', { text: 'JD' }), h('dd', { text: p.status === 'planned' ? 'ยังไม่มี JD' : p.hasJd ? (p.code ? p.code + ' · ' : '') + ui.TIER[p.tier].label + ' · ' + ui.rev(p.version, p.lang) : 'ยังไม่เสร็จ' }),
+          h('dt', { text: 'จำนวนคน' }), h('dd', { text: p.headcount ? p.headcount + ' คน' : '—' }),
+          h('dt', { text: 'รายงานต่อ' }), h('dd', { text: boss ? boss.title : p.parentStatus === 'top' ? 'บนสุดของผัง' : '—' }),
+          h('dt', { text: 'ลูกน้องโดยตรง' }), h('dd', { text: under.length ? under.map(function (x) { return x.title; }).join(', ') : '—' })),
+        checksOf(p.id).map(function (c) { return ui.note('warn', c.text); }),
+        h('div.row', {},
+          p.status === 'planned' ? ui.button('primary.small-btn', 'สร้าง JD', function (e) { startJd(p, e.currentTarget); })
+            : ui.button('small-btn', p.hasJd ? 'เปิด JD' : 'ทำ JD ต่อ', function () { app.go(p.hasJd ? '#jd/' + p.id : '#quest/' + p.id); }))));
     }
 
     // ---------------- downloads ----------------
@@ -321,8 +395,9 @@
     }
     function title() { return 'ผังองค์กร' + (st.org.name ? ' · ' + st.org.name : ''); }
     function subtitle() {
-      var people = st.positions.reduce(function (n, p) { return n + (Number(p.headcount) || 0); }, 0);
-      return 'ณ ' + new Date().toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: 'numeric' }) + (people ? ' · ' + people.toLocaleString('th-TH') + ' คน' : '') + ' · ' + st.positions.length + ' ตำแหน่ง';
+      var ps = chartPos();
+      var people = ps.reduce(function (n, p) { return n + (Number(p.headcount) || 0); }, 0);
+      return 'ณ ' + new Date().toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: 'numeric' }) + (people ? ' · ' + people.toLocaleString('th-TH') + ' คน' : '') + ' · ' + ps.length + ' ตำแหน่ง';
     }
     /** A3 landscape at 96 dpi less margins ≈ 1512 × 1050 px; font size on paper when the whole chart fits one page. */
     function paperFit(lay) {

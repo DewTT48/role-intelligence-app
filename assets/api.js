@@ -228,23 +228,27 @@
       return { id: x.id, title: x.title, titleEn: '', code: planned ? '' : x.code || '', status: planned ? 'planned' : x.status || 'draft', hasJd: !!last,
         tier: last ? last.tier : '', version: last ? last.version : 0, lang: last ? (last.jd.lang || 'th') : (x.jdLang || 'th'), departmentId: x.departmentId || '',
         departmentText: planned ? '' : String(x.department || ''), parentId: x.parentId || '', parentStatus: x.parentStatus || '', headcount: x.headcount === undefined ? '' : x.headcount,
-        level: x.level || '', reportsToText: said, directReports: 0 };
+        level: x.level || '', reportsToText: said, directReports: 0, hidden: !!x.chartHidden };
     });
     var ids = {}; out.forEach(function (x) { ids[x.id] = x; });
-    out.forEach(function (x) { if (x.parentId && !ids[x.parentId]) { x.parentId = ''; x.parentStatus = ''; } if (x.parentId) ids[x.parentId].directReports++; });
+    out.forEach(function (x) { if (x.parentId && !ids[x.parentId]) { x.parentId = ''; x.parentStatus = ''; } });
+    // checks and downloads look at the boxes in the chart only (left-out ones and their links are skipped)
+    var shown = out.filter(function (x) { return !x.hidden; }).map(function (x) { return x.parentId && ids[x.parentId].hidden ? Object.assign({}, x, { parentId: '' }) : x; });
+    var sid = {}; shown.forEach(function (x) { sid[x.id] = x; });
+    shown.forEach(function (x) { if (x.parentId) sid[x.parentId].directReports++; });
     var checks = [];
-    out.forEach(function (x) {
-      var boss = ids[x.parentId];
+    shown.forEach(function (x) {
+      var boss = sid[x.parentId];
       if (boss && x.reportsToText && x.parentStatus !== 'guess' && x.reportsToText !== boss.title) checks.push({ id: x.id, kind: 'text', text: 'JD เขียนว่ารายงานต่อ "' + x.reportsToText + '" แต่ในผังเป็น ' + boss.title + ' · แก้ข้อความใน JD ได้ตอนทำฉบับถัดไป' });
       if (x.directReports > 12) checks.push({ id: x.id, kind: 'wide', text: 'ลูกน้องโดยตรง ' + x.directReports + ' ตำแหน่ง มากกว่า 12' });
-      if (!x.parentId && x.parentStatus !== 'top' && out.length > 1) checks.push({ id: x.id, kind: 'noBoss', text: 'ยังไม่ได้ระบุว่ารายงานต่อใคร' });
+      if (!x.parentId && x.parentStatus !== 'top' && shown.length > 1) checks.push({ id: x.id, kind: 'noBoss', text: 'ยังไม่ได้ระบุว่ารายงานต่อใคร' });
     });
-    var tops = out.filter(function (x) { return x.parentStatus === 'top'; });
-    var pl = out.filter(function (x) { return x.status === 'planned'; });
+    var tops = shown.filter(function (x) { return x.parentStatus === 'top'; });
+    var pl = shown.filter(function (x) { return x.status === 'planned'; });
     if (pl.length) checks.push({ id: '', kind: 'planned', text: pl.length + ' ตำแหน่งยังไม่มี JD: ' + pl.map(function (x) { return x.title; }).join(', ') });
     if (tops.length > 1) checks.push({ id: '', kind: 'manyTops', text: 'มีตำแหน่งบนสุด ' + tops.length + ' ตำแหน่ง ปกติผังมีบนสุดตำแหน่งเดียว' });
     return { org: { name: db.org.name || '' }, departments: JSON.parse(JSON.stringify(db.departments)), positions: out, checks: checks,
-      canDownload: out.some(function (x) { return x.tier === 'silver' || x.tier === 'gold'; }), spanWide: 12, colors: ORG_COLORS };
+      canDownload: shown.some(function (x) { return x.tier === 'silver' || x.tier === 'gold'; }), spanWide: 12, colors: ORG_COLORS };
   }
   function vers(id) { return db.versions.filter(function (v) { return v.positionId === id; }); }
   function addVersion(id, tier, jd, noBump) {
@@ -884,6 +888,7 @@
         row.parentId = parentOf[r.id]; row.parentStatus = r.top ? 'top' : row.parentId ? 'confirmed' : '';
         row.headcount = r.headcount === '' || r.headcount == null ? '' : Math.max(0, Math.floor(Number(r.headcount) || 0));
         row.level = String(r.level || '').trim().slice(0, 60); row.departmentId = r.departmentId || '';
+        if (r.hidden !== undefined) row.chartHidden = !!r.hidden;
       });
       return orgStructure();
     },

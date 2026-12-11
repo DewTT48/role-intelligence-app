@@ -285,20 +285,31 @@ html.poster .sec.skipped .sec-why { color: var(--s-muted); }
 .chart-bar { flex-wrap: wrap; gap: 10px; }
 .chart-bar .row { flex-wrap: wrap; gap: 6px; }
 .chart-legend { display: flex; flex-wrap: wrap; gap: 14px; }
-.chart-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
-.chart-canvas { overflow: auto; max-height: 76vh; background: #fff; border: 1px solid var(--s-line, #ddd); border-radius: 4px; padding: 12px; }
+/* the chart uses the full width and the rest of the screen's height; details open over its right side (owner 2026-12-11) */
+.chart-stage { position: relative; }
+.chart-canvas { overflow: auto; height: calc(100vh - 250px); min-height: 420px; background: #fff; border: 1px solid var(--s-line, #ddd); border-radius: 4px; padding: 12px; cursor: grab; touch-action: pan-x pan-y; }
+.chart-canvas.dragging { cursor: grabbing; user-select: none; }
+.chart-host:fullscreen { background: var(--s-bg, #FBFAF7); padding: 16px; overflow: auto; }
+.chart-host:fullscreen .chart-canvas { height: calc(100vh - 170px); }
+.chart-host:fullscreen .chart-checks-bar, .chart-host:fullscreen .chart-legend { display: none; }
+.chart-checks-bar { padding: 10px 14px; }
+.chart-checks-bar summary { cursor: pointer; }
+.chart-checks-bar[open] .chart-checks { margin: 10px 0 6px; }
+.chart-off td { opacity: .55; }
+.chart-off td.chart-in { opacity: 1; }
+.chart-in { text-align: center; }
 .chart-canvas svg { display: block; }
 .chart-box { cursor: pointer; }
 .chart-box:hover rect:first-child, .chart-box:focus rect:first-child { stroke: #111; }
 .chart-box:focus, .chart-tog:focus { outline: none; }
 .chart-box:focus-visible rect:first-child { stroke: #FF4FA3; stroke-width: 3; }
 .chart-tog { cursor: pointer; }
-.chart-side { position: sticky; top: 12px; }
+.chart-side { position: absolute; top: 12px; right: 12px; width: 300px; max-height: calc(100% - 24px); overflow: auto; box-shadow: 0 6px 24px rgba(0,0,0,.18); border-radius: 4px; }
 .chart-dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; font-size: 14px; }
 .chart-dl dt { color: var(--s-muted); }
 .chart-dl dd { margin: 0; }
 .chart-checks { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
-@media (max-width: 1100px) { .chart-wrap { grid-template-columns: 1fr; } .chart-side { position: static; } }
+@media (max-width: 700px) { .chart-side { position: static; width: auto; margin-top: 12px; box-shadow: none; } .chart-canvas { height: 70vh; } }
 #chart-print { display: none; }
 @media print {
   @page { size: A3 landscape; margin: 10mm; }
