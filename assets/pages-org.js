@@ -156,8 +156,10 @@
       var status = h('div');
       // newest first; an older document of the same position is marked, so the latest one is the obvious pick
       k.sources.sort(function (a, b) { return String(b.updated_at).localeCompare(String(a.updated_at)); });
-      var seenTitle = {};
-      k.sources.forEach(function (s) { s.older = !!seenTitle[s.title]; seenTitle[s.title] = true; });
+      // one document per position (the backend refuses two): same position = same positionId (older data: same title)
+      var posKey = function (s) { return s.positionId || ('t:' + s.title); };
+      var seenPos = {};
+      k.sources.forEach(function (s) { s.older = !!seenPos[posKey(s)]; seenPos[posKey(s)] = true; });
       var btn = ui.button('primary', 'สร้าง' + k.name + ' · ' + k.credits + ' เครดิต', function () { create(); }, { disabled: true });
       var list = h('div.pick-list');
       function draw() {
@@ -168,11 +170,17 @@
           var full = !on && picked.length >= k.cap;
           return h('label.pick-row' + (fits && !full ? '' : '.off'), {},
             h('input', { type: 'checkbox', checked: on ? 'checked' : null, disabled: (!fits || full) && !on ? 'disabled' : null, onchange: function (e) {
-              if (e.target.checked) picked.push(s.id); else picked = picked.filter(function (x) { return x !== s.id; });
+              if (e.target.checked) {
+                // another revision of the same position replaces the one picked
+                var swap = k.sources.filter(function (o) { return o.id !== s.id && picked.indexOf(o.id) >= 0 && posKey(o) === posKey(s); });
+                picked = picked.filter(function (x) { return !swap.some(function (o) { return o.id === x; }); });
+                picked.push(s.id);
+                if (swap.length) ui.toast('เลือกได้ตำแหน่งละ 1 ฉบับ · ใช้ฉบับวันที่ ' + when(s.updated_at) + ' แทน');
+              } else picked = picked.filter(function (x) { return x !== s.id; });
               draw();
             } }),
             h('span.pick-main', {}, h('strong', { text: s.title }), h('small', { text: (k.weights ? 'น้ำหนัก ' : 'สเกล ') + scaleLabel(s) + ' · ' + (s.lang === 'en' ? 'อังกฤษ' : 'ไทย') + ' · ' + ui.rev(s.version, s.lang) + ' · ' + when(s.updated_at) }),
-              s.older ? h('small.muted', { text: 'ฉบับเก่า · ตำแหน่งนี้มีฉบับที่ใหม่กว่าด้านบน' }) : null),
+              s.older ? h('small.muted', { text: 'ฉบับเก่า · ตำแหน่งนี้มีฉบับที่ใหม่กว่าด้านบน · เลือกได้ตำแหน่งละ 1 ฉบับ' }) : null),
             h('span.row-tight', {}, !fits ? h('span.small.muted', { text: k.weights ? 'เกณฑ์หรือภาษาไม่ตรงกับที่เลือก' : 'สเกลหรือภาษาไม่ตรงกับที่เลือก' }) : null, h('a.small', { href: '#doc/' + s.id, text: 'เปิด' })));
         }) : h('p.muted', { text: 'ยังไม่มี' + k.fromName + ' · สร้างได้จากหน้า JD แต่ละตำแหน่ง (กล่อง "ต่อยอดจาก JD นี้")' }));
         var n = picked.length;

@@ -308,7 +308,7 @@
       app.leaveGuard = null;
 
       var actions = h('div.row.actions', {},
-        wordBtn(),
+        wordBtn(), d.hasXlsx ? xlsxBtn() : null,
         o.scope === 'org' ? ui.button('', 'กลับไปต่อยอดจาก JD', function () { app.go('#org'); }) : ui.button('', 'กลับไปที่ JD', function () { app.go('#jd/' + src.positionId); }),
         ui.button('ghost', 'ประวัติ · ' + d.versions.length + ' Rev.', history, { icon: 'history' }),
         editable ? ui.moreMenu([
@@ -549,6 +549,22 @@
         var b = ui.button('primary', 'ดาวน์โหลด Word', function () {
           ui.busy(b, 'กำลังเตรียมไฟล์…', function () { return (d.sample ? api.call('output.sampleDocx', { kind: sampleKind }) : api.call('output.exportDocx', { id: id, version: d.version })).then(download); })
             .catch(function (e) { ui.toast(ui.errorText(e), 'err'); });
+        }, { icon: 'download' });
+        return b;
+      }
+
+      // Excel of a report (grade report): free like Word, numbers stay numbers for sorting and pivots
+      function xlsxBtn() {
+        var b = ui.button('', 'ดาวน์โหลด Excel', function () {
+          ui.busy(b, 'กำลังสร้างไฟล์ Excel…', function () {
+            return api.call('output.exportXlsx', { id: id, version: d.version }).then(function (x) {
+              var bytes = Uint8Array.from(atob(x.base64), function (c) { return c.charCodeAt(0); });
+              var url = URL.createObjectURL(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+              var a = h('a', { href: url, download: x.fileName }); document.body.appendChild(a); a.click(); a.remove();
+              setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+              ui.toast('ดาวน์โหลดแล้ว');
+            });
+          }).catch(function (e) { ui.toast(ui.errorText(e), 'err'); });
         }, { icon: 'download' });
         return b;
       }

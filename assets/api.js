@@ -350,7 +350,7 @@
     if (!v) throw fail('NOT_FOUND', 'ไม่พบเอกสาร Rev. นี้');
     var latestJd = o.source.positionId ? vers(o.source.positionId).slice(-1)[0] : null;
     var last = o.versions[o.versions.length - 1];
-    return { output: { id: o.id, kind: o.kind, name: demoKindName(k), title: o.title, status: 'success', version: last.version, lang: last.lang, source: o.source,
+    return { hasXlsx: o.kind === 'grade_report', output: { id: o.id, kind: o.kind, name: demoKindName(k), title: o.title, status: 'success', version: last.version, lang: last.lang, source: o.source,
         scope: k.scope || 'jd', sourceCount: o.count || 1, sourcesNewer: 0,
         sourceTranslation: !!(o.source.positionId && o.source.lang && (vers(o.source.positionId).filter(function (v) { return v.version === o.source.version; })[0] || { jd: {} }).jd.lang !== o.source.lang),
         jdNewer: !!(latestJd && latestJd.version > o.source.version), created_at: o.created_at, updated_at: last.created_at },
@@ -424,7 +424,9 @@
     var ids = p.outputIds || [];
     if (ids.length < 2) throw fail('NEED_INPUT', 'เลือกเอกสารอย่างน้อย 2 ฉบับ');
     if (balance() < k.credits) throw fail('NOT_ENOUGH_CREDITS', 'เครดิตไม่พอ', { needed: k.credits, balance: balance() });
-    var items = ids.map(demoOut);
+    var items = ids.map(demoOut), seenPos = {}, dup = [];
+    items.forEach(function (o) { var pid = (o.source || {}).positionId; if (pid && seenPos[pid]) dup.push(o.title); seenPos[pid] = true; });
+    if (dup.length) throw fail('DUPLICATE_POSITION', 'เลือกได้ตำแหน่งละ 1 ฉบับ: ' + dup.join(', ') + ' ถูกเลือกมากกว่า 1 ฉบับ');
     db.ledger.push({ action: 'out_' + k.key, amount: -k.credits, note: demoKindName(k), at: now() });
     var c = JSON.parse(JSON.stringify(k.sample));
     if (k.key === 'grade_report') {
@@ -1150,6 +1152,7 @@
           sources: db.outputs.filter(function (o) { return o.kind === k.from; }).map(function (o) {
             var last = o.versions[o.versions.length - 1];
             return { id: o.id, title: o.title, lang: last.lang, version: last.version, updated_at: last.created_at,
+              positionId: (o.source || {}).positionId || '',
               method: o.method ? { key: o.method.key, version: o.method.version || 0, label: o.method.label, levels: (o.method.levels || []).length } : null,
               group: o.method && o.method.factorVersion ? last.lang + '|' + o.method.factorVersion : null };
           }),
@@ -1242,6 +1245,7 @@
       o.versions.push({ version: last.version + 1, lang: p.lang, content: c, created_at: now(), note: 'เปลี่ยนภาษาเป็น' + (p.lang === 'en' ? 'อังกฤษ' : 'ไทย') });
       return Object.assign(demoOutput(o), { charged: 1 });
     },
+    'output.exportXlsx': function () { throw fail('DEMO', 'โหมดตัวอย่างดาวน์โหลดไฟล์ Excel ไม่ได้ ใช้ได้เมื่อเข้าสู่ระบบจริง'); },
     'output.exportDocx': function () { throw fail('DEMO', 'โหมดตัวอย่างดาวน์โหลดไฟล์ Word ไม่ได้ ใช้ได้เมื่อเชื่อมระบบจริง'); },
     'jd.exportDocx': function () { db.wordDone = true; throw fail('DEMO', 'โหมดตัวอย่างดาวน์โหลดไฟล์ Word ไม่ได้ ใช้ได้เมื่อเชื่อมระบบจริง'); },
     'credits.history': function () { return db.ledger.slice().reverse().map(function (r, i) { return { id: 'l' + i, action: r.action, amount: r.amount, note: r.note, created_at: r.at }; }); },
