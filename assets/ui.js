@@ -148,6 +148,8 @@
    * Full-screen wait (owner 2026-12-11). The server answers once, when everything is done, so a step is shown as done only
    * when the app knows it is: the request was sent, or the answer came back (finish). The bar while waiting is an estimate
    * from the measured time (90% at `expect` seconds, then creeping on), and says so. No clock is shown.
+   * `expect` is the slow-normal time (about p90), not the median: most runs finish before the bar is full, and the
+   * 'still working' line only shows well past it (1.8x), so a normal run never says it is slow (owner 2026-12-11).
    * opts: {title, expect, steps: [label], active: index of the step under way, items: [{label, count}], itemsTitle, note, lang, late}
    * Returns {step(i, state, label), queued(text), finish(results: [{i, state, label}], then), done()}.
    * States: done | active | wait | warn | queued.
@@ -187,8 +189,8 @@
       var t = (Date.now() - start) / 1000;
       var f = t < T ? 0.9 * t / T : 0.9 + 0.08 * (1 - Math.exp(-(t - T) / T));
       fill.style.width = (f * 100).toFixed(1) + '%';
-      if (rows[active] && t > T * 1.15) rows[active].querySelector('.pw-lab').textContent = labels[active] + (opts.late || (en ? ' · taking a little longer than usual' : ' · ใช้เวลานานกว่าปกติเล็กน้อย'));
-      if (t > T * 2.5) note.textContent = en ? 'This one takes longer than usual. Please keep this page open.' : 'ฉบับนี้ใช้เวลานานกว่าปกติ อย่าเพิ่งปิดหน้านี้';
+      if (rows[active] && t > T * 1.8) rows[active].querySelector('.pw-lab').textContent = labels[active] + (opts.late || (en ? ' · still working' : ' · ยังทำงานอยู่'));
+      if (t > T * 3) note.textContent = en ? 'This one takes longer than usual. Please keep this page open.' : 'ฉบับนี้ใช้เวลานานกว่าปกติ อย่าเพิ่งปิดหน้านี้';
     }
     tick();
     var timer = setInterval(tick, 500);

@@ -837,8 +837,8 @@
     function waiting(tier) {
       var R = { bronze: 0, silver: 1, gold: 2 };
       var had = st.pos.latestVersion ? st.pos.latestTier : '';
-      // measured 2026-12-11 (reportAiSpeed, from click to saved, median) + ~4 s for the requests themselves
-      var expect = (had && R[tier] > R[had] ? { silver: 39, gold: 40 } : { bronze: 27, silver: 34, gold: 33 })[tier] || 35;
+      // measured 2026-12-11 (reportAiSpeed, from click to saved): p90 + ~4 s for the requests themselves (upgrades: median x1.25)
+      var expect = (had && R[tier] > R[had] ? { silver: 49, gold: 50 } : { bronze: 36, silver: 54, gold: 44 })[tier] || 50;
       var items = qs.filter(function (q) { return R[q.tier] <= R[tier] && q.id !== 'title' && q.id !== 'department'; }).map(function (q) {
         // count only entries chosen one by one (lists); typed text or a choice is just "answered"
         var n = 0, any = false;

@@ -12,7 +12,7 @@
   }
   // measured 2026-12-11: documents from a JD take ~33 s (median) + the requests themselves
   function waiting(title, expect) {
-    var w = ui.progressWait({ title: title, expect: expect || 38, note: 'อย่าเพิ่งปิดหน้านี้', steps: ['ส่งคำขอแล้ว', 'AI กำลังเขียนจาก JD และข้อมูลบริษัท'], active: 1 });
+    var w = ui.progressWait({ title: title, expect: expect || 75, note: 'อย่าเพิ่งปิดหน้านี้', steps: ['ส่งคำขอแล้ว', 'AI กำลังเขียนจาก JD และข้อมูลบริษัท'], active: 1 });
     return w.done;
   }
   function download(r) {

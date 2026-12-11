@@ -4,7 +4,7 @@
   var h = ui.h;
   function when(iso) { var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' }); }
   function waiting(title) {
-    var w = ui.progressWait({ title: title, expect: 40, note: 'อย่าเพิ่งปิดหน้านี้', steps: ['ส่งคำขอแล้ว', 'กำลังรวมเอกสารที่เลือก'], active: 1 });
+    var w = ui.progressWait({ title: title, expect: 75, note: 'อย่าเพิ่งปิดหน้านี้', steps: ['ส่งคำขอแล้ว', 'กำลังรวมเอกสารที่เลือก'], active: 1 });
     return w.done;
   }
   /** Two dictionaries can be combined when they use the same scale (and version of the company's own) and language. */
