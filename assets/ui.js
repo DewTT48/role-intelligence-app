@@ -155,7 +155,9 @@
         h('div.row.end', {}, button('', cancelLabel || 'ยกเลิก', function () { close(false); }), button('primary', okLabel || 'ตกลง', function () { close(true); }))));
       back.addEventListener('click', function (e) { if (e.target === back) close(false); });
       document.body.appendChild(back);
-      back.querySelector('.btn.primary').focus();
+      // focus the main button without scrolling a tall dialog to its bottom: it opens at the top
+      back.querySelector('.btn.primary').focus({ preventScroll: true });
+      back.querySelector('.modal').scrollTop = 0;
     });
   }
 

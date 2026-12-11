@@ -819,11 +819,45 @@ html.poster .btn.ind-btn { background: var(--indigo); color: #fff; border-color:
 .wt-table td.on { background: #FFE3F1; font-weight: 700; }
 .wt-table th.on { background: #FF4FA3; color: #000; }
 .wt-table th label { cursor: pointer; display: block; }
+.wt-table tr.wt-fit td { font-size: 11.5px; color: var(--muted, #555); text-align: center; white-space: normal; line-height: 1.35; }
+.wt-table tr.wt-fit td:first-child { text-align: left; font-weight: 700; color: inherit; }
+.wt-table tr.wt-fit td.on { color: #000; font-weight: 600; }
+.wt-table th.wt-own, .wt-table td.wt-own { text-align: center; background: #F4F4F0; }
+.wt-table td.wt-own { vertical-align: middle; white-space: normal; }
+.wt-table td.wt-own .btn { margin-top: 8px; white-space: normal; }
+.wt-note { background: #EEF0FA; border-left: 4px solid #30388C; padding: 8px 10px; margin: 0; }
+.wt-warn { background: #FFF4D6; border-left: 4px solid #B7791F; padding: 8px 10px; margin: 0; }
 details.crit { border: 1px solid var(--line, #ddd); border-radius: 4px; padding: 6px 10px; }
 details.crit summary { cursor: pointer; }
 .crit-levels { list-style: none; margin: 8px 0 2px; padding: 0; display: grid; gap: 4px; }
 .crit-levels li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 8px; padding: 4px 6px; border-radius: 4px; }
 .crit-levels li.on { background: #FF4FA3; color: #000; font-weight: 700; }
+details.crit summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 4px 0; list-style: none; }
+details.crit summary::-webkit-details-marker { display: none; }
+details.crit summary::before { content: '▶'; font-size: 11px; transition: transform .15s; }
+details.crit[open] summary::before { transform: rotate(90deg); }
+.crit-tags { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.crit-tag { font-size: 12.5px; padding: 1px 8px; border: 1px solid var(--line, #ddd); border-radius: 4px; background: #fff; }
+.crit-tag.pts { background: #FF4FA3; border-color: #080808; color: #000; font-weight: 700; }
+/* Job evaluation: points table, grade bands, result */
+.je-h { font-size: 16px; margin: 14px 0 0; }
+.je-table th.num, .je-table td.num { text-align: center; white-space: nowrap; }
+.je-table td.on, .je-table th.on { background: #FF4FA3; color: #000; font-weight: 700; }
+.je-table td.strong, .je-table tfoot td { font-weight: 700; }
+.je-table tfoot td { border-top: 2px solid #080808; }
+.table-wrap table.doc-table.je-table { table-layout: fixed; min-width: 620px; }
+.je-table th.num, .je-table td.num { padding-left: 4px; padding-right: 4px; }
+.je-points th:first-child { width: 34%; }
+.je-points th:nth-child(2) { width: 9%; }
+.je-grades th:first-child { width: 14%; }
+.je-result th:first-child { width: 55%; }
+.je-grades td:first-child, .je-grades th:first-child { text-align: left; white-space: nowrap; }
+.je-result td.strong { font-size: 16px; }
+.je-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+.je-tile { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border: 1px solid var(--line-strong, #080808); border-radius: 4px; }
+.je-tile.main { background: #30388C; color: #fff; }
+.je-tile.grade { background: #FF4FA3; color: #000; box-shadow: 4px 4px 0 #080808; }
+.je-big { font-family: Anton, 'Chakra Petch', sans-serif; font-size: 40px; line-height: 1.1; font-weight: 400; letter-spacing: .5px; }
 .weight-row { display: grid; grid-template-columns: minmax(0, 1fr) 90px minmax(0, 150px) 36px; gap: 8px; align-items: center; }
 .weight-row input { width: 100%; box-sizing: border-box; }
 .weight-row.grade { grid-template-columns: 40px 110px minmax(0, 1fr) 36px; }

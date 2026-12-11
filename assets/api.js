@@ -1121,6 +1121,7 @@
       var k = demoKind(p.kind);
       var c = { lang: 'th', order: k.sections.map(function (x) { return x.key; }), sections: JSON.parse(JSON.stringify(k.sample)), meta: {} };
       var o = { id: 'sample:' + k.key, kind: k.key, title: 'ตัวอย่าง', source: {}, versions: [{ version: 1, lang: 'th', content: c, created_at: now() }], aiUsed: 3, created_at: now() };
+      if (k.methodKind === 'job_weights') { o.method = demoWeightsResolve('balanced'); c.meta = { method: o.method }; c.sections.result = demoJobResult(c.sections.factors, o.method); }
       var out = demoOutput(o);
       return Object.assign(out, { sample: true, latest: false, versions: [] });
     },

@@ -336,17 +336,56 @@
       }
 
       var secs = h('div.stack');
-      /** Job evaluation: every level of every factor, the level given highlighted, so the result can be explained. */
+      /** Job evaluation: a points table (factor × level, the level given marked), the grade bands, and every level's wording on demand. */
       function criteriaCard(cr) {
-        return h('section.card.doc-sec', {}, h('h2', { text: 'เกณฑ์ที่ใช้ (8 ปัจจัย × 6 ระดับ)' }),
-          h('p.small.muted', { text: cr.formula + ' · กดที่ปัจจัยเพื่อดูทุกระดับ' }),
+        var en = lang === 'en', myGrade = String(((c.sections || {}).result || {}).grade || '');
+        var lv = [1, 2, 3, 4, 5, 6];
+        var pts = h('div.table-wrap', {}, h('table.doc-table.je-table.je-points', {},
+          h('thead', {}, h('tr', {}, h('th', { text: en ? 'Factor' : 'ปัจจัย' }), h('th.num', { text: en ? 'Weight' : 'น้ำหนัก' }),
+            lv.map(function (n) { return h('th.num', { text: (en ? 'L' : 'ระดับ ') + n }); }))),
+          h('tbody', {}, cr.factors.map(function (f, i) {
+            return h('tr', {}, h('td', { text: (i + 1) + '. ' + f.name }), h('td.num', { text: f.weight + '%' }),
+              f.levels.map(function (l) { return h('td.num' + (l.level === f.level ? '.on' : ''), { text: String(l.points) }); }));
+          }))));
+        var grades = h('div.table-wrap', {}, h('table.doc-table.je-table.je-grades', {},
+          h('thead', {}, h('tr', {}, h('th', { text: en ? 'Job grade' : 'ระดับงาน' }), cr.grades.map(function (g) { return h('th.num' + (g.grade === myGrade ? '.on' : ''), { text: g.grade }); }))),
+          h('tbody', {}, h('tr', {}, h('td', { text: en ? 'Points' : 'ช่วงคะแนน' }), cr.grades.map(function (g) { return h('td.num' + (g.grade === myGrade ? '.on' : ''), { text: g.min + '–' + g.max }); })))));
+        return h('section.card.doc-sec', {}, h('h2', { text: en ? 'Criteria used (8 factors × 6 levels)' : 'เกณฑ์ที่ใช้ (8 ปัจจัย × 6 ระดับ)' }),
+          h('h3.je-h', { text: en ? 'Points of each level' : 'คะแนนของแต่ละระดับ' }),
+          h('p.small.muted', { text: (en ? 'Highlighted = level given in this evaluation · ' : 'ช่องที่ไฮไลต์ = ระดับที่ได้ในการประเมินนี้ · ') + cr.formula }),
+          pts,
+          h('h3.je-h', { text: en ? 'Job grades' : 'ช่วงคะแนนของระดับงาน' }),
+          h('p.small.muted', { text: en ? 'Total points decide the job grade · highlighted = this position' : 'คะแนนรวมตกช่วงไหน ได้ระดับงานนั้น · ช่องที่ไฮไลต์ = ตำแหน่งนี้' }),
+          grades,
+          h('h3.je-h', { text: en ? 'What each level means' : 'ความหมายของแต่ละระดับ' }),
+          h('p.small.muted', { text: en ? 'Open a factor to read all 6 levels' : 'กดที่ปัจจัยเพื่ออ่านทั้ง 6 ระดับ' }),
           h('div.stack-tight', {}, cr.factors.map(function (f, i) {
-            return h('details.crit', {}, h('summary', {}, h('strong', { text: (i + 1) + '. ' + f.name }), h('span.small.muted', { text: ' · ได้ระดับ ' + f.level + ' · น้ำหนัก ' + f.weight + '%' })),
+            var got = (f.levels[f.level - 1] || {}).points;
+            return h('details.crit', {}, h('summary', {}, h('strong', { text: (i + 1) + '. ' + f.name }),
+                h('span.crit-tags', {}, h('span.crit-tag', { text: (en ? 'Level ' : 'ระดับ ') + f.level }), h('span.crit-tag', { text: (en ? 'Weight ' : 'น้ำหนัก ') + f.weight + '%' }),
+                  h('span.crit-tag.pts', { text: got + (en ? ' pts' : ' คะแนน') }))),
               h('ol.crit-levels', {}, f.levels.map(function (l) {
-                return h('li' + (l.level === f.level ? '.on' : ''), {}, h('span.mono', { text: String(l.level) }), h('span', { text: l.text }), h('span.small', { text: l.points + ' คะแนน' }));
+                return h('li' + (l.level === f.level ? '.on' : ''), {}, h('span.mono', { text: String(l.level) }), h('span', { text: l.text }), h('span.small', { text: l.points + (en ? ' pts' : ' คะแนน') }));
               })));
-          })),
-          h('p.small.muted', { text: 'ระดับงาน: ' + cr.grades.map(function (g) { return g.grade + ' ' + g.min + '–' + g.max; }).join(' · ') }));
+          })));
+      }
+      /** Job evaluation result: total and grade up front, then one row per factor (level × weight → points). */
+      function jobResult(v) {
+        var en = lang === 'en', cr = d.criteria;
+        v = v || {};
+        var tiles = h('div.je-tiles', {},
+          h('div.je-tile.main', {}, h('span.small', { text: en ? 'Total points (of 1,000)' : 'คะแนนรวม (เต็ม 1,000)' }), h('strong.je-big', { text: String(v.total) })),
+          h('div.je-tile.grade', {}, h('span.small', { text: en ? 'Job grade' : 'ระดับงาน' }), h('strong.je-big', { text: String(v.grade) }), h('span.small', { text: (en ? 'Range ' : 'ช่วง ') + v.range })),
+          h('div.je-tile', {}, h('span.small', { text: en ? 'Weight set' : 'ชุดน้ำหนักที่ใช้' }), h('strong', { text: String(v.weight_set) })));
+        if (!cr) return h('div.stack', {}, tiles, h('p.doc-text', { text: lines(v.points) }));
+        var rows = cr.factors.map(function (f, i) {
+          return h('tr', {}, h('td', { text: (i + 1) + '. ' + f.name }), h('td.num', { text: String(f.level) }), h('td.num', { text: f.weight + '%' }),
+            h('td.num.strong', { text: String((f.levels[f.level - 1] || {}).points) }));
+        });
+        return h('div.stack', {}, tiles, h('div.table-wrap', {}, h('table.doc-table.je-table.je-result', {},
+          h('thead', {}, h('tr', {}, h('th', { text: en ? 'Factor' : 'ปัจจัย' }), h('th.num', { text: en ? 'Level' : 'ระดับ' }), h('th.num', { text: en ? 'Weight' : 'น้ำหนัก' }), h('th.num', { text: en ? 'Points' : 'คะแนน' }))),
+          h('tbody', {}, rows),
+          h('tfoot', {}, h('tr', {}, h('td', { colspan: '3', text: en ? 'Total' : 'รวม' }), h('td.num.strong', { text: String(v.total) }))))));
       }
       function drawSections() {
         var cards = [];
@@ -393,7 +432,7 @@
               sec.aiEdit ? ui.button('ghost.small-btn.ai-btn', 'AI ช่วยแก้', function () { aiEdit(sec); }, { icon: 'ai' }) : null) : null),
           sec.hint ? h('p.small.muted', { text: sec.hint }) : null,
           sec.readonly ? h('p.small.muted', { text: 'ระบบสร้างหมวดนี้เอง' + (o.kind === 'comp_library' ? ' จากเอกสารต้นทางและชื่อที่ยืนยันรวม' : '') }) : null,
-          empty && sec.key === 'company_topics' ? h('p.muted.small', { text: 'ยังไม่ได้ใช้ (ปกติไม่ต้องใช้) · กด "แก้" เพื่อเพิ่มหัวข้อ แล้วตั้งสัดส่วนส่วนที่ 3 ในหมวดสัดส่วนคะแนน' }) : show(sec, c.sections[sec.key], lang),
+          empty && sec.key === 'company_topics' ? h('p.muted.small', { text: 'ยังไม่ได้ใช้ (ปกติไม่ต้องใช้) · กด "แก้" เพื่อเพิ่มหัวข้อ แล้วตั้งสัดส่วนส่วนที่ 3 ในหมวดสัดส่วนคะแนน' }) : o.kind === 'job_eval' && sec.key === 'result' ? jobResult(c.sections[sec.key]) : show(sec, c.sections[sec.key], lang),
           totalLine(sec, c.sections[sec.key])]);
         return card;
       }
@@ -596,11 +635,20 @@
     });
   };
 
-  /** Weight sets of the job evaluation side by side: one row per factor, one column per set. onPick(key) makes the columns choosable. */
+  function closeModals() { document.querySelectorAll('.modal-back').forEach(function (m) { m.remove(); }); }
+  /** One sentence that stops "a management job → the management set": a set is the company's way of valuing work, the same for every position. */
+  window.JOB_WEIGHT_NOTE = 'ชุดน้ำหนักบอกว่าบริษัทให้คุณค่ากับงานด้านไหนมากกว่ากัน เลือกตามลักษณะธุรกิจ ไม่ใช่ตามประเภทตำแหน่ง ' +
+    '(ตำแหน่งบริหารไม่จำเป็นต้องใช้ชุด "บริหาร") · ทุกตำแหน่งในบริษัทควรใช้ชุดเดียวกัน คะแนนและระดับงานจึงเทียบกันได้';
+
+  /** Weight sets of the job evaluation side by side: one row per factor, one column per set, a "ตั้งค่าเอง" column last.
+      onPick(key) makes the columns choosable. */
   window.jobWeightTable = function (w, val, onPick) {
     var sets = w.presets.map(function (p) { return { key: p.key, short: p.short || p.label.th, label: p.label.th, desc: p.desc ? p.desc.th : '', weights: p.weights }; });
-    if (w.current.weights) sets.push({ key: 'org', short: 'บริษัท', label: 'ของบริษัท รุ่น ' + w.current.version, desc: 'ชุดที่บริษัทตั้งเอง', weights: w.current.weights });
+    var own = w.current.weights ? { key: 'org', short: 'ตั้งค่าเอง', label: 'ตั้งค่าเอง (ของบริษัท รุ่น ' + w.current.version + ')', desc: 'ชุดที่บริษัทตั้งเอง', weights: w.current.weights } : null;
+    if (own) sets.push(own);
     var table = h('table.doc-table.wt-table'), about = h('p.small');
+    // no company set yet: an empty "ตั้งค่าเอง" column that leads to the page where it is set (paid)
+    var setUp = !own && onPick;
     function draw() {
       var sel = sets.filter(function (st) { return st.key === val; })[0];
       ui.mount(about, sel ? [h('strong', { text: sel.label }), ' · ' + sel.desc] : []);
@@ -608,21 +656,32 @@
         var head = h('span', { text: st.short });
         return h('th' + (st.key === val ? '.on' : ''), {}, onPick ? h('label', {}, h('input', { type: 'radio', name: 'out-weights', value: st.key, checked: st.key === val ? 'checked' : null,
           onchange: function () { val = st.key; onPick(val); draw(); } }), ' ', head) : head);
-      }))),
-      h('tbody', {}, w.factors.map(function (f) {
-        return h('tr', {}, h('td', { text: f.name }), sets.map(function (st) { return h('td.num' + (st.key === val ? '.on' : ''), { text: st.weights[f.key] + '%' }); }));
-      }))]);
+      }), setUp ? h('th.wt-own', { text: 'ตั้งค่าเอง' }) : null)),
+      h('tbody', {},
+        h('tr.wt-fit', {}, h('td', { text: 'เหมาะกับธุรกิจ' }), sets.map(function (st) { return h('td' + (st.key === val ? '.on' : ''), { text: st.desc }); }),
+          setUp ? h('td.wt-own', { rowspan: String(w.factors.length + 1) }, h('span.small', { text: 'กำหนด % เองทุกปัจจัย ใช้กับทุกตำแหน่ง' }),
+            h('a.btn.ghost.small-btn', { href: '#org/weights', text: 'ตั้งค่าเอง · ' + w.cost + ' เครดิต', onclick: closeModals })) : null),
+        w.factors.map(function (f) {
+          return h('tr', {}, h('td', { text: f.name }), sets.map(function (st) { return h('td.num' + (st.key === val ? '.on' : ''), { text: st.weights[f.key] + '%' }); }));
+        }))]);
     }
     draw();
     return h('div.stack-tight', {}, h('div.table-wrap', {}, table), about);
   };
   /** The picker in the create dialogs. → {el, value()} */
   window.jobWeightPicker = function (w, note) {
-    var cur = w.current, val = cur.mode === 'own' ? 'org' : (cur.preset || 'balanced');
-    var el = h('div.stack-tight', {}, h('span.small', { text: 'ชุดน้ำหนักของปัจจัย · ' + note }),
-      window.jobWeightTable(w, val, function (v) { val = v; }),
+    var cur = w.current, now = cur.mode === 'own' ? 'org' : (cur.preset || 'balanced'), val = now;
+    var nowLabel = now === 'org' ? 'ตั้งค่าเอง' : ((w.presets.filter(function (p) { return p.key === now; })[0] || {}).short || now);
+    var warn = h('div');
+    function drawWarn() {
+      ui.mount(warn, val === now ? null : h('p.small.wt-warn', { text: 'บริษัทใช้ชุด "' + nowLabel + '" อยู่ · ถ้าสร้างด้วยชุดนี้ ชุดนี้จะเป็นชุดของบริษัทสำหรับเอกสารที่สร้างต่อจากนี้ ' +
+        'คะแนนของเอกสารเดิมที่ใช้ชุดอื่นจะเทียบตรงๆ ไม่ได้ (รายงานระดับงานองค์กรคิดใหม่ด้วยชุดเดียวให้ตอนรวม)' }));
+    }
+    var el = h('div.stack-tight', {}, h('span.small', {}, h('strong', { text: 'ชุดน้ำหนักขององค์กร' }), ' · ' + note),
+      h('p.small.wt-note', { text: window.JOB_WEIGHT_NOTE }),
+      window.jobWeightTable(w, val, function (v) { val = v; drawWarn(); }), warn,
       h('p.small.muted', { text: 'ปัจจัยและเกณฑ์ 6 ระดับเหมือนกันทุกชุด ต่างกันที่น้ำหนัก · ชุดสำเร็จรูปใช้ฟรี' }),
-      h('a.small', { href: '#org/weights', text: 'ดูเกณฑ์ทั้งหมด / ตั้งน้ำหนักของบริษัทเอง (' + w.cost + ' เครดิต) →', onclick: function () { document.querySelectorAll('.modal-back').forEach(function (m) { m.remove(); }); } }));
+      h('a.small', { href: '#org/weights', text: 'ดูเกณฑ์ทั้งหมด / ตั้งค่าเอง (' + w.cost + ' เครดิต) →', onclick: closeModals }));
     return { el: el, value: function () { return val; } };
   };
 })();

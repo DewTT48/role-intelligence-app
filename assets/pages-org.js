@@ -241,7 +241,8 @@
       var short = function (ws) { return m.factors.map(function (f) { return ws[f.key]; }).join(' / '); };
       ui.mount(view, [ui.pageHead('ต่อยอดจาก JD', 'น้ำหนักประเมินค่างานของบริษัท', h('a.btn', { href: '#org', text: 'กลับ' })),
         h('section.card.stack', {}, h('h2', { text: 'ตอนนี้ใช้' }),
-          h('p', { text: cur.mode === 'own' ? 'น้ำหนักของบริษัท รุ่น ' + cur.version : 'ชุดสำเร็จรูป ' + ((m.presets.filter(function (p) { return p.key === cur.preset; })[0] || m.presets[0]).label.th) }),
+          h('p', { text: cur.mode === 'own' ? 'ตั้งค่าเอง (ของบริษัท รุ่น ' + cur.version + ')' : 'ชุดสำเร็จรูป ' + ((m.presets.filter(function (p) { return p.key === cur.preset; })[0] || m.presets[0]).label.th) }),
+          h('p.small.wt-note', { text: window.JOB_WEIGHT_NOTE }),
           window.jobWeightTable(m, cur.mode === 'own' ? 'org' : cur.preset, null),
           h('div.row', {}, m.presets.map(function (p) {
             return cur.mode !== 'own' && cur.preset === p.key ? h('span.pill', { text: 'ใช้อยู่: ' + p.label.th }) : ui.button('small-btn', 'ใช้ ' + p.label.th + ' (ฟรี)', function () {
@@ -254,7 +255,7 @@
             return h('details.crit', {}, h('summary', {}, h('strong', { text: (i + 1) + '. ' + f.name })),
               h('ol.crit-levels', {}, f.levels.map(function (t, j) { return h('li', {}, h('span.mono', { text: String(j + 1) }), h('span', { text: t }), h('span')); })));
           }))),
-        h('section.card.stack', {}, h('h2', { text: 'ตั้งน้ำหนักของบริษัทเอง' }),
+        h('section.card.stack', {}, h('h2', { text: 'ตั้งค่าเอง' }),
           h('p.muted.small', { text: 'ปัจจัยทั้ง 8 ข้อและความหมายของระดับคงที่ ปรับได้เฉพาะน้ำหนัก (0–40% รวม 100%) และช่วงคะแนนของระดับงาน · ' + m.cost + ' เครดิตทุกครั้งที่บันทึก' }),
           h('div.stack-tight', {}, rows), total,
           h('h3', { text: 'ระดับงาน (คะแนนเริ่มของแต่ละระดับ เต็ม 1,000)' }), gbox,
