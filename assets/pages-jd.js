@@ -72,7 +72,7 @@
 
   /** Thai labels for object fields in the editor and in before/after views. */
   var FIELD = {
-    accountability: 'ความรับผิดชอบ', description: 'รายละเอียด', expected_output: 'ผลลัพธ์ที่คาดหวัง',
+    accountability: 'ผลลัพธ์หลัก', description: 'รายละเอียด', expected_output: 'ผลลัพธ์ที่คาดหวัง',
     responsibility: 'หน้าที่', frequency: 'ความถี่', stakeholder: 'ผู้เกี่ยวข้อง', expected_standard: 'มาตรฐานงาน',
     indicator: 'ตัวชี้วัด', measurement_logic: 'วิธีวัด', suggested_target: 'เป้าหมาย', data_source: 'แหล่งข้อมูล', review_frequency: 'ความถี่ทบทวน', validation_point: 'จุดที่ต้องยืนยัน',
     own_authority: 'ตัดสินใจได้เอง', requires_approval: 'ต้องได้รับอนุมัติ', internal: 'ภายใน', external: 'ภายนอก',

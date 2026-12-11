@@ -4,7 +4,7 @@
   // Section numbers and titles as the app and the Word file show them (JdCatalog).
   var SEC = {
     job_purpose: [1, 'วัตถุประสงค์ของตำแหน่ง'], business_context_fit: [2, 'ความเชื่อมโยงกับธุรกิจ'],
-    key_accountabilities: [3, 'ความรับผิดชอบหลัก'], key_responsibilities: [4, 'หน้าที่หลัก'],
+    key_accountabilities: [3, 'ผลลัพธ์หลักที่ต้องรับผิดชอบ'], key_responsibilities: [4, 'หน้าที่หลัก'],
     expected_outputs_summary: [5, 'ผลงานหรือสิ่งส่งมอบที่คาดหวัง'], key_indicators: [6, 'ตัวชี้วัดความสำเร็จ'],
     scope_of_responsibility: [7, 'ขอบเขตความรับผิดชอบ'], decision_making_authority: [8, 'อำนาจการตัดสินใจ'],
     working_relationship: [9, 'ความสัมพันธ์ในการทำงาน'], problem_solving_complexity: [10, 'ความซับซ้อนของปัญหา'],
