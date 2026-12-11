@@ -141,11 +141,13 @@
       ui.confirmBox('สร้าง' + (/^[A-Za-z]/.test(k.name) ? ' ' : '') + k.name + ' · เลือก JD', body, 'ต่อไป').then(function (yes) {
         if (!yes) return;
         if (!chosen) { ui.toast('เลือก JD ก่อน', 'err'); return; }
+        var done = ui.loadingBox('กำลังเตรียม' + (/^[A-Za-z]/.test(k.name) ? ' ' : '') + k.name, 'เช็ก JD ' + [chosen.code, chosen.title].filter(Boolean).join(' · ') + ' · ไม่กี่วินาที');
         api.call('output.kinds', { positionId: chosen.id }).then(function (kk) {
+          done();
           var x = kk.kinds.filter(function (y) { return y.key === k.key; })[0];
           if (!x || !x.can) { ui.toast((x && x.reason) || 'ใช้ JD นี้ไม่ได้', 'err'); return; }
           window.outputCreate(x, kk, chosen.id);
-        }, function (e) { ui.toast(ui.errorText(e), 'err'); });
+        }, function (e) { done(); ui.toast(ui.errorText(e), 'err'); });
       });
     }
 

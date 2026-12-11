@@ -136,6 +136,14 @@
       function (e) { btn.disabled = false; lab.textContent = old; throw e; });
   }
 
+  /** A small "please wait" box for short loads (a few seconds) between two steps. Returns close(). */
+  function loadingBox(title, sub) {
+    var back = h('div.modal-back', { role: 'alertdialog', 'aria-busy': 'true', 'aria-label': title },
+      h('div.modal.center.loading-box', {}, h('div.spinner', { 'aria-hidden': 'true' }), h('h2', { text: title }), sub ? h('p.muted.small', { text: sub }) : null));
+    document.body.appendChild(back);
+    return function () { back.remove(); };
+  }
+
   /** In-page confirm (no window.confirm). Resolves true/false. */
   function confirmBox(title, body, okLabel, cancelLabel) {
     return new Promise(function (resolve) {
@@ -265,7 +273,7 @@
 
   window.ui = {
     h: h, append: append, clear: clear, mount: mount, pageHead: pageHead, videoLink: videoLink, playVideo: playVideo, note: note, button: button, busy: busy,
-    confirmBox: confirmBox, toast: toast, debounce: debounce, fmtCredits: fmtCredits, TIER: TIER, TIERS: TIERS,
+    confirmBox: confirmBox, loadingBox: loadingBox, toast: toast, debounce: debounce, fmtCredits: fmtCredits, TIER: TIER, TIERS: TIERS,
     tierPill: tierPill, errorText: errorText, icon: icon, setLabel: setLabel, moreMenu: moreMenu,
     stats: stats, secHead: secHead, section: section, stepBar: stepBar, price: price, tag: tag, rev: rev
   };
