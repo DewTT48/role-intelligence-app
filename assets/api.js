@@ -131,7 +131,7 @@
   }
   function me() {
     var paidTier = db.versions.some(function (v) { return v.tier === 'silver' || v.tier === 'gold'; });
-    return { user: db.user, org: Object.assign({ complete: complete(), bonus: bonusStatus(), billing: db.billing || null, feedback: { ask: paidTier && !db.feedback, done: !!(db.feedback && !db.feedback.dismissed) }, core: [], leadership: [], competencyLimits: { core: demoLimits('core'), leadership: demoLimits('leadership') } }, db.org),
+    return { user: db.user, org: Object.assign({ complete: complete(), bonus: bonusStatus(), billing: db.billing || null, feedback: { ask: paidTier && !db.feedback, done: !!(db.feedback && !db.feedback.dismissed), positionId: paidTier && !db.feedback ? db.versions.filter(function (v) { return v.tier === 'silver' || v.tier === 'gold'; }).slice(-1)[0].positionId : undefined }, core: [], leadership: [], competencyLimits: { core: demoLimits('core'), leadership: demoLimits('leadership') } }, db.org),
       credits: { balance: balance(), freeBronzeLeft: Math.max(0, FREE - bronzeUsed()), costs: D.costs, packs: D.packs, pricing: D.pricing },
       onboarding: onboarding(), hasSample: !!db.sample, outputs: true, outputsOrg: true, outputsNew: true, jdImport: true, features: { jdExport: !!(db.featuresOn || {}).jdExport, orgChart: !!(db.featuresOn || {}).orgChart },
       isFinance: ((db.paySet || {}).financeEmails || []).indexOf(db.user && db.user.email) >= 0 };

@@ -19,6 +19,11 @@
       return api.call('auth.me').then(function (me) { app.me = me; renderSide(); return me; });
     },
     setMe: function (me) { app.me = me; renderSide(); },
+    /** Open the survey card on a JD page (from the sidebar reminder), even when the JD is new. */
+    openFeedback: function (positionId) {
+      app.wantFeedback = true;
+      app.go('#jd/' + positionId);
+    },
     loadQuestions: function () {
       if (app.questions) return Promise.resolve(app.questions);
       return api.call('quest.questions').then(function (q) { app.questions = q; return q; });
@@ -110,8 +115,16 @@
       h('span.credit-label', { text: 'เครดิตคงเหลือ' }),
       h('strong.credit-num', { text: ui.fmtCredits(c.balance) }),
       h('span.muted', { text: 'Role Brief ฟรี เหลือ ' + c.freeBronzeLeft + ' ครั้งเดือนนี้' }),
-      h('a', { href: '#credits', text: 'เติมเครดิต' })
+      h('a', { href: '#credits', text: 'เติมเครดิต' }),
+      feedbackRemind(me)
     ]);
+  }
+  /** Sidebar reminder for the one-time survey (+2 credits) until it is answered or refused; opens the JD page that has the card. */
+  function feedbackRemind(me) {
+    var fb = (me.org && me.org.feedback) || {};
+    if (!fb.ask || !fb.positionId) return null;
+    return h('a.fb-remind', { href: '#jd/' + fb.positionId, onclick: function (e) { e.preventDefault(); app.openFeedback(fb.positionId); } },
+      'ตอบแบบสอบถาม 1 นาที รับ +2 เครดิต →');
   }
 
   function route() {

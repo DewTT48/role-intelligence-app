@@ -734,6 +734,23 @@ html.poster .lang-opt.on { background: var(--indigo); border-color: var(--indigo
 .fb-picks.stars .fb-pick.on { color: #080808; }
 .fb-picks.nps .fb-pick { min-width: 40px; text-align: center; }
 .fb-card .fb-q > strong { color: #080808; font-size: 15px; font-weight: 700; }   /* question 4 sits in a label.field, keep it like the others */
+/* the survey card made loud (owner 2026-12-11: people did not see it): pink, hard black frame and shadow, big +2 badge */
+.card.fb-card.fb-loud, html.poster .card.fb-card.fb-loud { background: #FFE3F1; border: 2px solid #080808; border-radius: 4px; box-shadow: 6px 6px 0 #080808; padding: 20px 22px; margin-right: 6px; }
+.fb-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 12px; }
+.fb-head h2 { margin: 2px 0 0; font-size: 22px; }
+.fb-eyebrow { font-family: var(--font-mono, 'IBM Plex Mono', monospace); font-size: 12px; letter-spacing: .06em; color: #080808; }
+.fb-badge { flex-shrink: 0; background: #080808; color: #fff; padding: 6px 14px; text-align: center; border-radius: 4px; line-height: 1.1; }
+.fb-badge b { display: block; font-family: Anton, sans-serif; font-weight: 400; font-size: 32px; color: #FF4FA3; }
+.fb-badge small { font-size: 12px; }
+.fb-loud .fb-pick { border: 1.5px solid #080808; }
+.fb-loud .fb-picks.stars .fb-pick { font-size: 18px; padding: 8px 14px; }
+.fb-loud .fb-pick:hover { background: #FF4FA3; color: #080808; }
+.fb-foot { margin: 12px 0 0; font-size: 13px; color: #080808; }
+.fb-link { font: inherit; background: none; border: 0; padding: 0; color: #080808; text-decoration: underline; cursor: pointer; }
+@media (max-width: 560px) { .fb-head h2 { font-size: 18px; } .fb-badge b { font-size: 26px; } }
+/* sidebar reminder under the credit box until the survey is answered or refused */
+a.fb-remind { display: block; margin-top: 8px; background: #FF4FA3; color: #080808 !important; border: 1.5px solid #080808; border-radius: 4px; padding: 8px 10px; font-size: 13px; font-weight: 700; line-height: 1.4; text-decoration: none; }
+a.fb-remind:hover { box-shadow: 3px 3px 0 #080808; }
 
 /* wide screens: the sidebar stays in view while the page scrolls, so credits and the account link are always visible
    (it used to be as tall as the page, which pushed the credit box down to the end of long JDs) */
