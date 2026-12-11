@@ -77,7 +77,7 @@
       created: function (n) { return 'สร้าง JD แล้ว' + (n ? ' ใช้ ' + n + ' เครดิต' : ''); },
       noCredits: 'เครดิตไม่พอ', toCredits: 'ไปหน้าเครดิต',
       steps: function (n) { return ['อ่านคำตอบของคุณ', 'วางโครง ' + n + ' หมวด', 'AI กำลังเขียน', 'ตรวจความครบถ้วน', 'จัดหน้าเอกสาร']; },
-      creating: function (t) { return 'กำลังสร้าง ' + t; }, dontClose: 'ใช้เวลาราว 1 นาที อย่าเพิ่งปิดหน้านี้',
+      creating: function (t) { return 'กำลังสร้าง ' + t; }, dontClose: 'อย่าเพิ่งปิดหน้านี้',
       tierName: { bronze: 'ร่างดูบนจอ', silver: 'พร้อมสรรหา', gold: 'ฉบับเต็ม' },
       answerIn: 'ภาษาที่ใช้ตอบ', jdIn: 'ภาษาของ JD', th: 'ไทย', en: 'English',
       jdLocked: function (l) { return 'JD นี้เป็นภาษา' + l + ' เปลี่ยนภาษาได้ที่หน้า JD (1 เครดิต)'; },
@@ -120,7 +120,7 @@
       created: function (n) { return 'JD created' + (n ? ', ' + n + ' credits used' : ''); },
       noCredits: 'Not enough credits', toCredits: 'Go to credits',
       steps: function (n) { return ['Reading your answers', 'Planning ' + n + ' sections', 'AI is writing', 'Checking completeness', 'Laying out the document']; },
-      creating: function (t) { return 'Creating ' + t; }, dontClose: 'Takes about 1 minute. Please keep this page open.',
+      creating: function (t) { return 'Creating ' + t; }, dontClose: 'Please keep this page open.',
       tierName: { bronze: 'On-screen draft', silver: 'Ready for recruiting', gold: 'Full version' },
       answerIn: 'Answer in', jdIn: 'JD language', th: 'ไทย', en: 'English',
       jdLocked: function (l) { return 'This JD is in ' + l + '. Change its language on the JD page (1 credit).'; },
@@ -758,12 +758,48 @@
         if (!yes) { setGenBusy(''); return; }
         setGenBusy(tier);
         var wait = waiting(tier);
-        return api.call('jd.generate', { positionId: st.pos.id, tier: tier }).then(function (r) {
-          wait.done();
-          app.refreshMe();
-          ui.toast(t().created(r.charged));
-          app.go('#jd/' + st.pos.id);
-        }, function (e) { wait.done(); throw e; });
+        var hadVersion = st.pos.latestVersion || 0;
+        var tries = 0;
+        function attempt() {
+          return api.call('jd.generate', { positionId: st.pos.id, tier: tier }).then(function (r) {
+            var cov = (r.jd && r.jd.meta && r.jd.meta.coverage) || null;
+            var miss = cov ? (cov.missing || []).length : 0;
+            var check = !cov || !cov.items ? { state: 'done', label: Lx('ตรวจ JD แล้ว', 'JD checked') }
+              : miss ? { state: 'warn', label: Lx('คำตอบอยู่ใน JD ' + (cov.items - miss) + '/' + cov.items + ' ข้อ · อีก ' + miss + ' ข้อ ระบบใส่ไว้ในหมายเหตุตรวจทาน', (cov.items - miss) + '/' + cov.items + ' answers are in the JD · ' + miss + ' listed in Points to Validate') }
+              : { state: 'done', label: Lx('คำตอบของคุณอยู่ใน JD ครบ ' + cov.items + '/' + cov.items + ' ข้อ' + (cov.filled ? ' (ระบบเติมที่ขาดให้แล้ว)' : ''), 'All ' + cov.items + ' of your answers are in the JD' + (cov.filled ? ' (missing ones were added)' : '')) };
+            wait.finish([
+              { i: 1, state: 'done', label: Lx('AI เขียนเสร็จแล้ว', 'AI finished writing') },
+              Object.assign({ i: 2 }, check),
+              { i: 3, state: 'done', label: Lx('บันทึก JD แล้ว', 'JD saved') + (r.charged ? Lx(' · ใช้ ' + r.charged + ' เครดิต', ' · ' + r.charged + ' credits used') : '') }
+            ], function () {
+              app.refreshMe();
+              ui.toast(t().created(r.charged));
+              app.go('#jd/' + st.pos.id);
+            }, miss ? 3200 : 1800);
+          }, function (e) {
+            // Too many JDs at once: nothing was charged; wait in line and try again (about 2 minutes at most)
+            if (e.code === 'BUSY' && tries < 12) {
+              tries++;
+              wait.queued(Lx('รอคิว: มีคนสร้าง JD พร้อมกันหลายคน ระบบจะลองใหม่เองใน 10 วินาที (ครั้งที่ ' + tries + ')', 'In line: many JDs are being written right now. Trying again in 10 seconds (' + tries + ')'));
+              return new Promise(function (res) { setTimeout(res, 10000); }).then(function () { wait.resume(); return attempt(); });
+            }
+            // No readable answer: the JD may still have been made (or may still be running). Look before saying it failed.
+            if (e.code === 'SERVER_BUSY' || e.code === 'NETWORK') {
+              return api.call('positions.get', { id: st.pos.id }).then(function (p) {
+                if ((p.latestVersion || 0) > hadVersion) {
+                  wait.finish([{ i: 1, state: 'done' }, { i: 2, state: 'done' }, { i: 3, state: 'done', label: Lx('บันทึก JD แล้ว', 'JD saved') }], function () { app.refreshMe(); app.go('#jd/' + st.pos.id); });
+                  return;
+                }
+                wait.done();
+                throw Object.assign(new Error(Lx('ยังไม่ได้รับ JD จากระบบ ถ้าระบบหักเครดิตไปแล้วและสร้างไม่สำเร็จ ระบบจะคืนเครดิตให้เอง ลองเปิดหน้ารายการ JD อีกครั้งในอีกสักครู่',
+                  'The JD did not come back. If credits were taken and it was not made, they are returned automatically. Open the JD list again in a moment.')), { code: e.code });
+              }, function () { wait.done(); throw e; });
+            }
+            wait.done();
+            throw e;
+          });
+        }
+        return attempt();
       }).catch(function (e) {
         setGenBusy('');
         if (e.code === 'NOT_ENOUGH_CREDITS') {
@@ -772,17 +808,26 @@
       });
     }
 
-    /** Full-screen progress while the AI writes (~1 minute). */
+    function Lx(th, enText) { return en() ? enText : th; }
+    /** Full-screen wait while the AI writes: real steps (sent / written / checked / saved) and the answers it uses. */
     function waiting(tier) {
-      var steps = t().steps(tier === 'gold' ? 19 : tier === 'silver' ? 13 : 9);
-      var i = 0;
-      var line = h('p.wait-step', { text: steps[0] });
-      var back = h('div.modal-back', { role: 'alertdialog', 'aria-label': t().creating('JD') },
-        h('div.modal.center', {}, h('div.spinner', { 'aria-hidden': 'true' }), h('h2', { text: t().creating(ui.TIER[tier].label) }), line,
-          h('p.muted.small', { text: t().dontClose })));
-      document.body.appendChild(back);
-      var timer = setInterval(function () { if (i < steps.length - 1) line.textContent = steps[++i]; }, 12000);
-      return { done: function () { clearInterval(timer); back.remove(); } };
+      var R = { bronze: 0, silver: 1, gold: 2 };
+      var had = st.pos.latestVersion ? st.pos.latestTier : '';
+      // measured 2026-12-11 (reportAiSpeed, from click to saved, median) + ~4 s for the requests themselves
+      var expect = (had && R[tier] > R[had] ? { silver: 39, gold: 40 } : { bronze: 27, silver: 34, gold: 33 })[tier] || 35;
+      var items = qs.filter(function (q) { return R[q.tier] <= R[tier] && q.id !== 'title' && q.id !== 'department'; }).map(function (q) {
+        // count only entries chosen one by one (lists); typed text or a choice is just "answered"
+        var n = 0, any = false;
+        q.fields.forEach(function (f) {
+          var v = A()[f];
+          if (Array.isArray(v)) { var k = v.filter(function (x) { return String(x || '').trim(); }).length; n += k; any = any || k > 0; } else if (String(v || '').trim()) any = true;
+        });
+        return any ? { label: qLabel(q), count: n > 1 ? n : 0 } : null;
+      }).filter(Boolean);
+      return ui.progressWait({ title: t().creating(ui.TIER[tier].label), expect: expect, lang: en() ? 'en' : 'th', active: 1,
+        steps: [Lx('ส่งคำตอบให้ระบบแล้ว', 'Answers sent'), Lx('AI กำลังเขียน ' + ui.TIER[tier].label, 'AI is writing the ' + ui.TIER[tier].label),
+          Lx('ตรวจว่าคำตอบของคุณอยู่ใน JD ครบ', 'Check that every answer is in the JD'), Lx('บันทึก JD', 'Save the JD')],
+        items: items, note: t().dontClose });
     }
   };
 })();

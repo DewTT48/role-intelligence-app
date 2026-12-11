@@ -26,7 +26,12 @@
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // avoids a CORS preflight on Apps Script
       body: JSON.stringify({ action: action, payload: payload || {}, token: getToken() })
-    }).then(function (r) { return r.json(); }, function () {
+    }).then(function (r) {
+      // Apps Script answers with an HTML page when it turns a request away (too many at once) or cuts it off (6 minutes)
+      return r.json().catch(function () {
+        throw fail('SERVER_BUSY', 'ระบบยังตอบกลับไม่ได้ในตอนนี้ อาจมีผู้ใช้งานพร้อมกันมาก รอสักครู่แล้วลองใหม่');
+      });
+    }, function () {
       throw fail('NETWORK', 'ติดต่อเซิร์ฟเวอร์ไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่');
     }).then(function (res) {
       if (!res.ok) throw fail(res.error.code, res.error.message, res.error);
@@ -968,6 +973,8 @@
     },
     'jd.generate': function (p) {
       var row = pos(p.positionId);
+      // ?demobusy=1: the first two tries wait in line, to see the queue
+      if (/[?&]demobusy=1/.test(location.search) && (db._busy = (db._busy || 0) + 1) < 3) throw fail('BUSY', 'ตอนนี้มีคนสร้าง JD พร้อมกันหลายคน ระบบจะลองให้อีกครั้งเอง');
       if (unreviewed(row).length) throw fail('IMPORT_UNCONFIRMED', 'ทบทวนคำตอบที่เติมจาก JD เดิมให้ครบก่อน');
       if (row.imported) Object.keys(row.imported.items).forEach(function (k) { delete row.imported.items[k].quote; });
       var pr = price(row, p.tier);
@@ -988,6 +995,9 @@
         });
         jd.meta = Object.assign({}, jd.meta, { upgraded_from: last.tier });
       }
+      var listed = 0;
+      ['key_responsibilities_input', 'expected_outputs_input', 'success_indicators_input', 'qualification_input'].forEach(function (k) { var v = (row.answers || {})[k]; if (Array.isArray(v)) listed += v.length; });
+      jd.meta = Object.assign({}, jd.meta, { coverage: { items: listed, filled: 0, missing: [] } });
       var version = addVersion(row.id, p.tier, jd);
       if (p.tier !== 'bronze' && (!row.paidTier || RANK[p.tier] > RANK[row.paidTier])) row.paidTier = p.tier;
       return { version: version, jd: jd, charged: pr.credits, upgraded: upgraded, credits: me().credits };

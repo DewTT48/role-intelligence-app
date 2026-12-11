@@ -10,11 +10,10 @@
     document.body.appendChild(back);
     return close;
   }
-  function waiting(title) {
-    var back = h('div.modal-back', { role: 'alertdialog', 'aria-label': title },
-      h('div.modal.center', {}, h('div.spinner', { 'aria-hidden': 'true' }), h('h2', { text: title }), h('p.muted.small', { text: 'ใช้เวลาราว 1–2 นาที อย่าเพิ่งปิดหน้านี้' })));
-    document.body.appendChild(back);
-    return function () { back.remove(); };
+  // measured 2026-12-11: documents from a JD take ~33 s (median) + the requests themselves
+  function waiting(title, expect) {
+    var w = ui.progressWait({ title: title, expect: expect || 38, note: 'อย่าเพิ่งปิดหน้านี้', steps: ['ส่งคำขอแล้ว', 'AI กำลังเขียนจาก JD และข้อมูลบริษัท'], active: 1 });
+    return w.done;
   }
   function download(r) {
     var bytes = Uint8Array.from(atob(r.docxBase64), function (c) { return c.charCodeAt(0); });

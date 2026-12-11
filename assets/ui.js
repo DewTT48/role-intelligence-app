@@ -144,6 +144,72 @@
     return function () { back.remove(); };
   }
 
+  /**
+   * Full-screen wait (owner 2026-12-11). The server answers once, when everything is done, so a step is shown as done only
+   * when the app knows it is: the request was sent, or the answer came back (finish). The bar while waiting is an estimate
+   * from the measured time (90% at `expect` seconds, then creeping on), and says so. No clock is shown.
+   * opts: {title, expect, steps: [label], active: index of the step under way, items: [{label, count}], itemsTitle, note, lang, late}
+   * Returns {step(i, state, label), queued(text), finish(results: [{i, state, label}], then), done()}.
+   * States: done | active | wait | warn | queued.
+   */
+  function progressWait(opts) {
+    var en = opts.lang === 'en';
+    var T = Math.max(5, opts.expect || 30);
+    var fill = h('div.pw-fill');
+    var bar = h('div.pw-bar', { 'aria-hidden': 'true' }, fill);
+    var labels = (opts.steps || []).slice();
+    var active = opts.active || 0;
+    var rows = labels.map(function (l, i) {
+      var li = h('li', {}, h('span.pw-ico', { 'aria-hidden': 'true' }), h('span.pw-lab', { text: l }));
+      li.className = i < active ? 'done' : i === active ? 'active' : 'wait';
+      return li;
+    });
+    var est = h('p.muted.small.pw-est', { text: en ? 'The bar is an estimate from the usual time' : 'แถบนี้ประมาณจากเวลาที่ใช้โดยปกติ' });
+    var note = h('p.muted.small', { text: opts.note || '' });
+    var items = (opts.items || []).map(function (x) {
+      return h('li', {}, h('span', { text: x.label }), x.count ? h('span.muted', { text: ' · ' + x.count + (en ? ' items' : ' ข้อ') }) : null);
+    });
+    var back = h('div.modal-back', { role: 'alertdialog', 'aria-busy': 'true', 'aria-label': opts.title },
+      h('div.modal.center.pw', {},
+        h('h2', { text: opts.title }), bar, est,
+        rows.length ? h('ul.pw-steps', { 'aria-live': 'polite' }, rows) : null,
+        items.length ? h('div.pw-used', {}, h('p.small.pw-used-title', { text: opts.itemsTitle || (en ? 'Written from your answers' : 'เขียนจากคำตอบของคุณ') }), h('ul.pw-items', {}, items)) : null,
+        note));
+    document.body.appendChild(back);
+    var start = Date.now(), paused = false, closed = false;
+    function setStep(i, state, label) {
+      if (!rows[i]) return;
+      rows[i].className = state;
+      if (label) rows[i].querySelector('.pw-lab').textContent = label;
+    }
+    function tick() {
+      if (paused) return;
+      var t = (Date.now() - start) / 1000;
+      var f = t < T ? 0.9 * t / T : 0.9 + 0.08 * (1 - Math.exp(-(t - T) / T));
+      fill.style.width = (f * 100).toFixed(1) + '%';
+      if (rows[active] && t > T * 1.15) rows[active].querySelector('.pw-lab').textContent = labels[active] + (opts.late || (en ? ' · taking a little longer than usual' : ' · ใช้เวลานานกว่าปกติเล็กน้อย'));
+      if (t > T * 2.5) note.textContent = en ? 'This one takes longer than usual. Please keep this page open.' : 'ฉบับนี้ใช้เวลานานกว่าปกติ อย่าเพิ่งปิดหน้านี้';
+    }
+    tick();
+    var timer = setInterval(tick, 500);
+    function close() { if (closed) return; closed = true; clearInterval(timer); back.remove(); }
+    return {
+      step: setStep,
+      /** Waiting in line: the bar stops at the start; call step(active, 'active') again (resume) when the next try starts. */
+      queued: function (text) { paused = true; fill.style.width = '0%'; setStep(active, 'queued', text); },
+      resume: function () { paused = false; start = Date.now(); setStep(active, 'active', labels[active]); tick(); },
+      /** The server's answer: shows what really happened for a moment, then closes. */
+      finish: function (results, then, ms) {
+        clearInterval(timer);
+        fill.style.width = '100%';
+        est.textContent = '';
+        (results || []).forEach(function (r) { setStep(r.i, r.state, r.label); });
+        setTimeout(function () { close(); if (then) then(); }, ms || 1600);
+      },
+      done: function () { fill.style.width = '100%'; setTimeout(close, 200); }
+    };
+  }
+
   /** In-page confirm (no window.confirm). Resolves true/false. */
   function confirmBox(title, body, okLabel, cancelLabel) {
     return new Promise(function (resolve) {
@@ -275,7 +341,7 @@
 
   window.ui = {
     h: h, append: append, clear: clear, mount: mount, pageHead: pageHead, videoLink: videoLink, playVideo: playVideo, note: note, button: button, busy: busy,
-    confirmBox: confirmBox, loadingBox: loadingBox, toast: toast, debounce: debounce, fmtCredits: fmtCredits, TIER: TIER, TIERS: TIERS,
+    confirmBox: confirmBox, loadingBox: loadingBox, progressWait: progressWait, toast: toast, debounce: debounce, fmtCredits: fmtCredits, TIER: TIER, TIERS: TIERS,
     tierPill: tierPill, errorText: errorText, icon: icon, setLabel: setLabel, moreMenu: moreMenu,
     stats: stats, secHead: secHead, section: section, stepBar: stepBar, price: price, tag: tag, rev: rev
   };
