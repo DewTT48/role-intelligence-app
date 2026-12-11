@@ -350,7 +350,7 @@
     if (!v) throw fail('NOT_FOUND', 'ไม่พบเอกสาร Rev. นี้');
     var latestJd = o.source.positionId ? vers(o.source.positionId).slice(-1)[0] : null;
     var last = o.versions[o.versions.length - 1];
-    return { hasXlsx: o.kind === 'grade_report', output: { id: o.id, kind: o.kind, name: demoKindName(k), title: o.title, status: 'success', version: last.version, lang: last.lang, source: o.source,
+    return { hasXlsx: o.kind === 'grade_report', view: (v.content.meta || {}).view || null, output: { id: o.id, kind: o.kind, name: demoKindName(k), title: o.title, status: 'success', version: last.version, lang: last.lang, source: o.source,
         scope: k.scope || 'jd', sourceCount: o.count || 1, sourcesNewer: 0,
         sourceTranslation: !!(o.source.positionId && o.source.lang && (vers(o.source.positionId).filter(function (v) { return v.version === o.source.version; })[0] || { jd: {} }).jd.lang !== o.source.lang),
         jdNewer: !!(latestJd && latestJd.version > o.source.version), created_at: o.created_at, updated_at: last.created_at },
@@ -386,6 +386,27 @@
     var g = m.grades, grade = 'G1';
     g.forEach(function (min, i) { if (total >= min) grade = 'G' + (i + 1); });
     return { total: total, grade: grade };
+  }
+  /** The grade report view (same shape as gradeView_ in the backend), from the chosen evaluations. */
+  function demoGradeView(items, m) {
+    var F = window.RI_DEMO.jobFactors, short = ['ความรู้', 'แก้ปัญหา', 'รับผิดชอบ', 'ตัดสินใจ', 'บริหารคน', 'สื่อสาร', 'ความเสี่ยง', 'สภาพงาน'];
+    var bands = m.grades.map(function (min, i) { return { grade: 'G' + (i + 1), min: min, max: i === m.grades.length - 1 ? 1000 : m.grades[i + 1] - 1, count: 0 }; });
+    var rows = items.map(function (o) {
+      var lv = demoJobLevels(o.versions[o.versions.length - 1].content.sections.factors || []), r = demoJobScore(lv, m), gi = Number(r.grade.slice(1)) - 1;
+      var p = (db.positions || []).filter(function (x) { return x.id === (o.source || {}).positionId; })[0] || { answers: {} }, a = p.answers || {};
+      var up = gi < bands.length - 1 ? bands[gi + 1].min - r.total : '', down = r.total - bands[gi].min;
+      bands[gi].count++;
+      return { name: p.title || o.title, code: p.code || '', department: a.department || '', reportsTo: a.reports_to || '',
+        levels: F.map(function (f) { return lv[f.key]; }), points: F.map(function (f) { return Math.round((m.weights[f.key] || 0) * 10 * lv[f.key] / 6 / 5) * 5; }),
+        total: r.total, grade: r.grade, gi: gi, up: up, down: down, near: (up !== '' && up <= 10) || (gi > 0 && down < 10), source: 'ประเมินค่างาน Rev.01_TH', outputId: o.id };
+    }).sort(function (a, b) { return b.total - a.total; });
+    rows.forEach(function (r) {
+      var b = rows.filter(function (x) { return x !== r && r.reportsTo && x.name === r.reportsTo; })[0];
+      r.check = !b ? 'none' : r.total >= b.total || r.grade === b.grade ? 'check' : 'ok';
+      r.why = !b ? 'หัวหน้าตาม "รายงานต่อ" ไม่อยู่ในรายงานนี้' : r.total >= b.total ? 'คะแนนเท่าหรือสูงกว่าหัวหน้า' : r.grade === b.grade ? 'ระดับงานเดียวกับหัวหน้า' : 'ระดับงานต่ำกว่าหัวหน้า';
+      r.boss = b ? b.name : ''; r.bossTotal = b ? b.total : ''; r.bossGrade = b ? b.grade : '';
+    });
+    return { factors: short, weights: F.map(function (f) { return m.weights[f.key] || 0; }), method: m.label.th, near: 10, bands: bands, rows: rows };
   }
   function demoJobLevels(factors) { var o = {}; window.RI_DEMO.jobFactors.forEach(function (f, i) { o[f.key] = Number((factors[i] || {}).level) || 1; }); return o; }
   function demoJobResult(factors, m) {
@@ -440,6 +461,7 @@
         return { grade: g, range: min + '–' + (i === m.grades.length - 1 ? 1000 : m.grades[i + 1] - 1), positions: ps.length ? ps.map(function (r) { return r.position + ' (' + r.points + ')'; }).join('\n') : '–' };
       }).reverse();
       c.checks = [];
+      var view = demoGradeView(items, m);
     }
     c.library = k.key === 'comp_library' ? [] : c.library;
     items.forEach(function (o) {
@@ -448,7 +470,7 @@
     });
     (c.merge_suggestions || []).forEach(function (s) { s.accepted = false; });
     var o = { id: 'out' + (db.outputs.length + 1), kind: k.key, title: 'ภาพรวมองค์กร · ' + items.length + ' ตำแหน่ง', source: {}, scope: 'org', count: items.length,
-      versions: [{ version: 1, lang: 'th', note: 'รวมจาก ' + items.length + ' เอกสาร', created_at: now(), content: { lang: 'th', order: k.sections.map(function (x) { return x.key; }), sections: c, meta: {} } }],
+      versions: [{ version: 1, lang: 'th', note: 'รวมจาก ' + items.length + ' เอกสาร', created_at: now(), content: { lang: 'th', order: k.sections.map(function (x) { return x.key; }), sections: c, meta: view ? { view: view } : {} } }],
       aiUsed: 0, created_at: now() };
     db.outputs.push(o);
     return Object.assign(demoOutput(o), { charged: k.credits });

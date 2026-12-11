@@ -1154,3 +1154,45 @@ dialog.vid-pop::backdrop { background: rgba(8, 8, 8, .78); }
 .vid-player { aspect-ratio: 16 / 9; width: 100%; }
 .vid-player iframe { width: 100%; height: 100%; border: 0; display: block; }
 .vid-close { position: absolute; right: 0; top: -50px; width: 40px; height: 40px; border: 1px solid #080808; border-radius: 4px; background: #FF4FA3; color: #080808; font-size: 26px; line-height: 1; cursor: pointer; }
+/* Grade report (many positions): summary, bars that filter, sortable table, grade groups, checks */
+.gr-sum { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 2.2fr); gap: 12px; margin-top: 6px; }
+@media (max-width: 900px) { .gr-sum { grid-template-columns: repeat(2, minmax(0, 1fr)); } .gr-sum .gr-chart { grid-column: 1 / -1; } }
+.gr-sum .je-big { font-size: 34px; }
+.gr-bars { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; align-items: end; height: 108px; margin-top: 6px; }
+.gr-bar { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px; height: 100%; padding: 0; border: 0; background: none; font: inherit; cursor: pointer; color: inherit; }
+.gr-bar .gr-col { width: 100%; background: #30388C; border-radius: 3px 3px 0 0; }
+.gr-bar.empty .gr-col { background: #D9DBD6; }
+.gr-bar.on .gr-col { background: #FF4FA3; outline: 2px solid #080808; }
+.gr-bar .gr-n { font-size: 12px; font-weight: 700; }
+.gr-bar .gr-g { font-size: 12px; font-family: var(--font-mono, monospace); }
+.gr-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 14px 0 8px; }
+.gr-tools input, .gr-tools select { font: inherit; font-size: 14px; padding: 6px 10px; border: 1px solid #080808; border-radius: 4px; background: #fff; min-width: 200px; }
+.gr-tools select { min-width: 0; }
+.table-wrap.gr-wrap { max-height: 520px; overflow: auto; }
+.table-wrap table.gr-table { min-width: 760px; }
+.gr-table thead th { position: sticky; top: 0; z-index: 1; padding: 0; }
+.gr-table .gr-sort { display: block; width: 100%; padding: 8px 6px; border: 0; background: none; font: inherit; color: inherit; text-align: inherit; cursor: pointer; white-space: nowrap; }
+.gr-table th.num .gr-sort { text-align: center; }
+.gr-table td.num { text-align: center; white-space: nowrap; padding-left: 4px; padding-right: 4px; }
+.gr-table td.gr-lv { font-family: var(--font-mono, monospace); width: 34px; }
+.gr-table td.gr-lv.hi { background: #E0E3FA; font-weight: 700; }
+.gr-near { display: inline-block; font-size: 12px; font-weight: 700; padding: 1px 7px; border: 1px solid #8A5A00; border-radius: 4px; background: #FFF5DE; color: #8A5A00; white-space: nowrap; }
+details.gr-group { border: 1px solid #080808; border-radius: 4px; margin-top: 8px; background: #fff; }
+details.gr-group summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; padding: 8px 12px; font-weight: 600; }
+.gr-gname { font-family: var(--font-display, sans-serif); font-size: 22px; color: #30388C; min-width: 40px; }
+ul.gr-names { margin: 0; padding: 4px 14px 10px 34px; columns: 2; column-gap: 28px; }
+@media (max-width: 640px) { ul.gr-names { columns: 1; } }
+.gr-status { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 10px; }
+.gr-status > span { display: inline-flex; align-items: baseline; gap: 6px; font-size: 14px; padding: 4px 10px; border: 1px solid #080808; border-radius: 4px; background: #fff; }
+.gr-status > span > b { font-family: var(--font-display, sans-serif); font-weight: 400; font-size: 20px; }
+.gr-status > span.warn { background: #FFF5DE; border-color: #8A5A00; }
+.gr-status > span.ok { background: #EDF8F2; border-color: #1F6B48; }
+.gr-issues { display: grid; gap: 8px; }
+.gr-issue { border-left: 4px solid #8A5A00; background: #FFF5DE; padding: 8px 12px; }
+details.gr-alone { margin-top: 10px; }
+details.gr-alone summary { cursor: pointer; font-weight: 600; }
+.table-wrap table.gr-table td, .table-wrap table.gr-table th { min-width: 0; }
+.table-wrap table.gr-table td:first-child { min-width: 230px; }
+.table-wrap table.gr-table th.num, .table-wrap table.gr-table td.gr-lv { width: 38px; }
+.gr-tools input { width: 280px; max-width: 100%; flex: 0 1 280px; }
+.gr-tools select { width: auto; flex: 0 0 auto; }

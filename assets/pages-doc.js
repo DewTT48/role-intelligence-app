@@ -280,6 +280,7 @@
       var src = o.source || {};
       var editing = null;   // section key open for editing (one at a time)
       var mode = 'edit';    // 'edit' = all fields · 'pick' = ticks and weights only
+      var gv = { sort: 'total', dir: -1, g: null, q: '', dep: '' };   // grade report table: sort, grade bar, search, department
       /** Extra warnings while picking, per kind (owner 2026-11-30: time for interviews, topics without questions, Core taken out, too many items). */
       function warnFor(sec) {
         if (o.kind === 'interview_kit' && (sec.key === 'competency_questions' || sec.key === 'job_questions')) {
@@ -442,6 +443,7 @@
       function drawSections() {
         var cards = [];
         d.sections.forEach(function (sec, i) {
+          if (d.view && o.kind === 'grade_report' && GRADE_CARDS[sec.key]) { cards.push(GRADE_CARDS[sec.key](sec, i)); return; }
           cards.push(sectionCard(sec, i));
           if (d.criteria && d.criteria.after === sec.key) cards.push(criteriaCard(d.criteria));
           if (d.scale && d.scale.after === sec.key) {
@@ -453,6 +455,98 @@
         });
         ui.mount(secs, cards);
       }
+      // ---- grade report (docs/DESIGN-grade-report-v2.md, 4): built from d.view, the same rows as Excel and Word ----
+      var GRADE_CARDS = { ranking: gradeRanking, structure: gradeStructure, checks: gradeChecks };
+      function gradeHead(sec, i) {
+        return [h('h2', { text: (i + 1) + '. ' + (sec.title[lang] || sec.title.th) }), h('p.small.muted', { text: 'ระบบคิดจากระดับในเอกสารประเมินแต่ละตำแหน่ง · แก้ระดับที่เอกสารประเมิน แล้วสร้างรายงานใหม่' })];
+      }
+      function gradeRanking(sec, i) {
+        var V = d.view, rows = V.rows, card = h('section.card.doc-sec.gr', { id: 'sec-' + sec.key });
+        var deps = []; rows.forEach(function (r) { if (r.department && deps.indexOf(r.department) < 0) deps.push(r.department); });
+        var totals = rows.map(function (r) { return r.total; });
+        var max = Math.max.apply(null, V.bands.map(function (b) { return b.count; }).concat([1]));
+        var bars = h('div.gr-bars', { role: 'group', 'aria-label': 'จำนวนตำแหน่งต่อระดับงาน กดเพื่อกรอง' });
+        var count = h('span.small'), tableWrap = h('div.table-wrap.gr-wrap');
+        function drawBars() {
+          ui.mount(bars, V.bands.map(function (b, k) {
+            return h('button.gr-bar' + (gv.g === k ? '.on' : '') + (b.count ? '' : '.empty'), { type: 'button', title: b.grade + ' · ' + b.min + '–' + b.max + ' คะแนน',
+              'aria-pressed': gv.g === k ? 'true' : 'false', onclick: function () { gv.g = gv.g === k ? null : k; drawBars(); drawTable(); } },
+              h('span.gr-n', { text: String(b.count) }), h('span.gr-col', { style: 'height:' + (b.count ? Math.max(8, Math.round(b.count / max * 72)) : 3) + 'px' }), h('span.gr-g', { text: b.grade }));
+          }));
+        }
+        function val(r, k) { return k.charAt(0) === 'f' ? r.levels[Number(k.slice(1))] : r[k]; }
+        function drawTable() {
+          var q = gv.q.trim().toLowerCase();
+          var list = rows.filter(function (r) {
+            return (!q || (r.name + ' ' + r.code).toLowerCase().indexOf(q) >= 0) && (!gv.dep || r.department === gv.dep) && (gv.g === null || r.gi === gv.g);
+          }).sort(function (a, b) { var x = val(a, gv.sort), y = val(b, gv.sort); return (x > y ? 1 : x < y ? -1 : 0) * gv.dir || b.total - a.total; });
+          var cols = [['name', 'ตำแหน่ง']].concat(deps.length ? [['department', 'หน่วยงาน']] : [])
+            .concat(V.factors.map(function (n, j) { return ['f' + j, String(j + 1), n + ' · น้ำหนัก ' + V.weights[j] + '%']; }))
+            .concat([['total', 'คะแนน'], ['gi', 'ระดับงาน']]);
+          ui.mount(count, gv.g !== null || q || gv.dep ? 'แสดง ' + list.length + ' จาก ' + rows.length + ' ตำแหน่ง' : rows.length + ' ตำแหน่ง');
+          ui.mount(tableWrap, h('table.doc-table.gr-table', {},
+            h('thead', {}, h('tr', {}, cols.map(function (c2) {
+              var on = gv.sort === c2[0];
+              return h('th' + (c2[0].charAt(0) === 'f' || c2[0] === 'total' || c2[0] === 'gi' ? '.num' : ''), { title: c2[2] || '', 'aria-sort': on ? (gv.dir > 0 ? 'ascending' : 'descending') : 'none' },
+                h('button.gr-sort', { type: 'button', onclick: function () {
+                  gv.dir = on ? -gv.dir : (c2[0] === 'name' || c2[0] === 'department' ? 1 : -1); gv.sort = c2[0]; drawTable();
+                } }, c2[1] + (on ? (gv.dir > 0 ? ' ▲' : ' ▼') : '')));
+            }), h('th', { text: '' }))),
+            h('tbody', {}, list.length ? list.map(function (r) {
+              return h('tr', {}, h('td', {}, h('strong', { text: r.name }), r.code || r.source ? h('div.small.muted.mono', { text: [r.code, r.source].filter(Boolean).join(' · ') }) : null),
+                deps.length ? h('td', { text: r.department || '–' }) : null,
+                r.levels.map(function (l, j) { return h('td.num.gr-lv' + (l >= 5 ? '.hi' : ''), { text: String(l), title: V.factors[j] + ' ระดับ ' + l + ' = ' + r.points[j] + ' คะแนน' }); }),
+                h('td.num.strong', { text: String(r.total) }), h('td.num.mono.strong', { text: r.grade }),
+                h('td', {}, r.near ? h('span.gr-near', { title: 'ห่างเส้นระดับงานไม่เกิน ' + V.near + ' คะแนน ควรดูอีกครั้ง',
+                  text: r.up !== '' && r.up <= V.near ? 'ก้ำกึ่ง · อีก ' + r.up + ' ถึง G' + (r.gi + 2) : (r.down ? 'ก้ำกึ่ง · เกินเส้น ' + r.grade + ' มา ' + r.down : 'ก้ำกึ่ง · อยู่บนเส้น ' + r.grade + ' พอดี') }) : null));
+            }) : h('tr', {}, h('td', { colspan: String(cols.length + 1), text: 'ไม่พบตำแหน่งที่ตรงกับที่ค้น' })))));
+        }
+        var search = h('input', { type: 'search', placeholder: 'ค้นชื่อตำแหน่งหรือรหัส', value: gv.q, 'aria-label': 'ค้นชื่อตำแหน่ง', oninput: function (e) { gv.q = e.target.value; drawTable(); } });
+        var depSel = deps.length ? h('select', { 'aria-label': 'กรองหน่วยงาน', onchange: function (e) { gv.dep = e.target.value; drawTable(); } },
+          [h('option', { value: '', text: 'ทุกหน่วยงาน' })].concat(deps.map(function (x) { var op = h('option', { value: x, text: x }); if (x === gv.dep) op.selected = true; return op; }))) : null;
+        var near = rows.filter(function (r) { return r.near; }).length;
+        drawBars(); drawTable();
+        ui.mount(card, gradeHead(sec, i).concat([
+          h('div.gr-sum', {},
+            h('div.je-tile.main', {}, h('span.small', { text: 'ตำแหน่ง' }), h('span.je-big', { text: String(rows.length) }), h('span.small', { text: 'ชุดน้ำหนัก ' + (V.method || '-') })),
+            h('div.je-tile', {}, h('span.small', { text: 'คะแนนต่ำสุด–สูงสุด' }), h('span.je-big', { text: rows.length ? Math.min.apply(null, totals) + '–' + Math.max.apply(null, totals) : '–' }), h('span.small.muted', { text: 'เต็ม 1,000' })),
+            h('div.je-tile', {}, h('span.small', { text: 'ก้ำกึ่ง (ห่างเส้น ≤' + V.near + ')' }), h('span.je-big', { text: String(near) }), h('span.small.muted', { text: near ? 'ควรดูอีกครั้ง' : 'ไม่มี' })),
+            h('div.je-tile.gr-chart', {}, h('span.small', { text: 'จำนวนตำแหน่งต่อระดับงาน · กดแท่งเพื่อกรอง' }), bars)),
+          h('div.gr-tools', {}, search, depSel, count),
+          tableWrap,
+          h('p.small.muted', { text: 'ตัวเลข 1–8 = ระดับ 1–6 ของแต่ละปัจจัย: ' + V.factors.map(function (n, j) { return (j + 1) + ' ' + n; }).join(' · ') + ' · ชี้ที่ตัวเลขเพื่อดูคะแนน · กดหัวคอลัมน์เพื่อเรียง' })]));
+        return card;
+      }
+      function gradeStructure(sec, i) {
+        var V = d.view, used = V.bands.filter(function (b) { return b.count; }).reverse(), empty = V.bands.filter(function (b) { return !b.count; }).map(function (b) { return b.grade; });
+        return h('section.card.doc-sec.gr', { id: 'sec-' + sec.key }, gradeHead(sec, i),
+          empty.length ? h('p.small', { text: 'ไม่มีตำแหน่งในระดับ ' + empty.join(', ') }) : null,
+          used.map(function (b, k) {
+            var rs = V.rows.filter(function (r) { return r.grade === b.grade; });
+            var det = h('details.gr-group', {}, h('summary', {}, h('span.gr-gname', { text: b.grade }), h('span', { text: b.min + '–' + b.max + ' · ' + rs.length + ' ตำแหน่ง' }),
+              h('span.small.muted', { text: 'มีจริง ' + rs[rs.length - 1].total + '–' + rs[0].total })),
+              h('ul.gr-names', {}, rs.map(function (r) { return h('li', {}, r.name + ' ', h('span.muted', { text: '(' + r.total + ')' })); })));
+            if (!k || V.rows.length <= 12) det.open = true;
+            return det;
+          }));
+      }
+      function gradeChecks(sec, i) {
+        var V = d.view, issues = V.rows.filter(function (r) { return r.check === 'check'; }), alone = V.rows.filter(function (r) { return r.check === 'none'; });
+        var compared = V.rows.length - alone.length;
+        return h('section.card.doc-sec.gr', { id: 'sec-' + sec.key }, h('h2', { text: (i + 1) + '. ' + (sec.title[lang] || sec.title.th) }),
+          h('p.small.muted', { text: 'เทียบตำแหน่งกับหัวหน้า (จากช่อง "รายงานต่อ" ใน JD) ที่อยู่ในรายงานนี้ด้วย · ลูกน้องควรต่ำกว่าหัวหน้าอย่างน้อย 1 ระดับงาน' }),
+          h('div.gr-status', {},
+            h('span' + (issues.length ? '.warn' : '.ok'), {}, h('b', { text: String(issues.length) }), issues.length ? 'จุดที่ควรตรวจ' : 'ไม่พบจุดที่ต้องตรวจ'),
+            h('span', {}, h('b', { text: String(compared) }), 'ตำแหน่งที่เทียบกับหัวหน้าได้'),
+            h('span', {}, h('b', { text: String(alone.length) }), 'เทียบไม่ได้')),
+          issues.length ? h('div.gr-issues', {}, issues.map(function (r) {
+            return h('div.gr-issue', {}, h('strong', { text: r.name }), ' (' + r.total + ' · ' + r.grade + ') · ' + r.why + ' ', h('strong', { text: r.boss }), ' (' + r.bossTotal + ' · ' + r.bossGrade + ') · ตรวจระดับของทั้งสองตำแหน่ง');
+          })) : null,
+          alone.length ? h('details.gr-alone', {}, h('summary', { text: 'ตำแหน่งที่เทียบไม่ได้ ' + alone.length + ' ตำแหน่ง' }),
+            h('p.small', { text: 'หัวหน้าตามช่อง "รายงานต่อ" ไม่อยู่ในรายงานนี้ (เช่น ตำแหน่งสูงสุด หรือยังไม่ได้เลือกหัวหน้ามารวม)' }),
+            h('ul.gr-names', {}, alone.map(function (r) { return h('li', {}, r.name + ' ', h('span.muted', { text: '· รายงานต่อ: ' + (r.reportsTo || '–') })); }))) : null);
+      }
+
       function sectionCard(sec, i) {
         var title = sec.title[lang] || sec.title.th;
         var card = h('section.card.doc-sec', { id: 'sec-' + sec.key });
