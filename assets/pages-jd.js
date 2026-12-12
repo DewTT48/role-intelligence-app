@@ -882,10 +882,10 @@
           var title = q.mode === 'new' ? 'เพิ่มฉบับ' + toName : 'อัปเดตฉบับ' + toName;
           return ui.confirmBox(title, body, (q.mode === 'new' ? 'แปล' : 'อัปเดต') + (q.credits ? ' · ' + ui.fmtCredits(q.credits) + ' เครดิต' : '')).then(function (yes) {
             if (!yes) return null;
-            var back = h('div.modal-back', { role: 'alertdialog', 'aria-label': 'กำลังแปล' },
-              h('div.modal.center', {}, h('div.spinner', { 'aria-hidden': 'true' }), h('h2', { text: 'กำลังแปลเป็น' + toName }),
-                h('p.muted.small', { text: 'ใช้เวลาราว 1 นาที อย่าเพิ่งปิดหน้านี้' })));
-            document.body.appendChild(back);
+            var tierLabel = (ui.TIER[v.tier] || {}).label || 'JD';
+            var wait = ui.progressWait({ title: 'กำลังแปลเป็น' + toName, expect: brief ? 30 : 60, note: 'อย่าเพิ่งปิดหน้านี้',
+              status: 'AI กำลังแปล ' + tierLabel + (jd.title ? ' ของ ' + jd.title : '') });
+            var back = { remove: wait.done };
             return api.call('jd.translation.make', { positionId: positionId, version: q.version, lang: to }).then(function (r) {
               back.remove();
               app.refreshMe();

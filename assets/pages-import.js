@@ -137,17 +137,9 @@
       });
     }
 
-    /** Full-screen progress while the AI reads (~1 minute). */
+    /** Full-screen progress while the AI reads (~1–2 minutes): a bar and one line (owner 2026-12-12). */
     function reading() {
-      var steps = ['อ่านข้อความ', 'ซ่อนชื่อบริษัทก่อนส่งให้ AI', 'จับคู่กับคำถาม JD Quest', 'ตรวจว่าข้อไหนมีอยู่ใน JD เดิมจริง', 'เตรียมคำตอบให้ทบทวน'];
-      var i = 0;
-      var line = h('p.wait-step', { text: steps[0] });
-      var back = h('div.modal-back', { role: 'alertdialog', 'aria-label': 'กำลังอ่าน JD' },
-        h('div.modal.center', {}, h('div.spinner', { 'aria-hidden': 'true' }), h('h2', { text: 'กำลังอ่าน JD' }), line,
-          h('p.muted.small', { text: 'ใช้เวลาราว 1–2 นาที อย่าเพิ่งปิดหน้านี้' })));
-      document.body.appendChild(back);
-      var timer = setInterval(function () { if (i < steps.length - 1) line.textContent = steps[++i]; }, 11000);
-      return { done: function () { clearInterval(timer); back.remove(); } };
+      return ui.progressWait({ title: 'กำลังอ่าน JD', expect: 90, note: 'อย่าเพิ่งปิดหน้านี้', status: 'AI กำลังอ่าน JD เดิมและจับคู่กับคำถาม JD Quest' });
     }
   }
 

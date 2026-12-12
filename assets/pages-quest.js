@@ -870,7 +870,7 @@
             wait.finish([
               { i: 1, state: 'done', label: Lx('AI เขียนเสร็จแล้ว', 'AI finished writing') },
               Object.assign({ i: 2 }, check),
-              { i: 3, state: 'done', label: Lx('บันทึก JD แล้ว', 'JD saved') + (r.charged ? Lx(' · ใช้ ' + r.charged + ' เครดิต', ' · ' + r.charged + ' credits used') : '') }
+              { i: 3, state: 'done', label: Lx('บันทึก ' + ui.TIER[tier].label + ' แล้ว', ui.TIER[tier].label + ' saved') + (r.charged ? Lx(' · ใช้ ' + r.charged + ' เครดิต', ' · ' + r.charged + ' credits used') : '') }
             ], function () {
               app.refreshMe();
               ui.toast(t().created(r.charged));
@@ -909,25 +909,19 @@
     }
 
     function Lx(th, enText) { return en() ? enText : th; }
-    /** Full-screen wait while the AI writes: real steps (sent / written / checked / saved) and the answers it uses. */
+    /** Full-screen wait while the AI writes: a bar and one line naming the level and the position (owner 2026-12-12). */
     function waiting(tier) {
       var R = { bronze: 0, silver: 1, gold: 2 };
       var had = st.pos.latestVersion ? st.pos.latestTier : '';
       // measured 2026-12-11 (reportAiSpeed, from click to saved): p90 + ~4 s for the requests themselves (upgrades: median x1.25)
       var expect = (had && R[tier] > R[had] ? { silver: 49, gold: 50 } : { bronze: 36, silver: 54, gold: 44 })[tier] || 50;
-      var items = qs.filter(function (q) { return R[q.tier] <= R[tier] && q.id !== 'title' && q.id !== 'department'; }).map(function (q) {
-        // count only entries chosen one by one (lists); typed text or a choice is just "answered"
-        var n = 0, any = false;
-        q.fields.forEach(function (f) {
-          var v = A()[f];
-          if (Array.isArray(v)) { var k = v.filter(function (x) { return String(x || '').trim(); }).length; n += k; any = any || k > 0; } else if (String(v || '').trim()) any = true;
-        });
-        return any ? { label: qLabel(q), count: n > 1 ? n : 0 } : null;
-      }).filter(Boolean);
-      return ui.progressWait({ title: t().creating(ui.TIER[tier].label), expect: expect, lang: en() ? 'en' : 'th', active: 1,
-        steps: [Lx('ส่งคำตอบให้ระบบแล้ว', 'Answers sent'), Lx('AI กำลังเขียน ' + ui.TIER[tier].label, 'AI is writing the ' + ui.TIER[tier].label),
+      var label = ui.TIER[tier].label;
+      var title = String(A().position_title || st.pos.title || '').trim();
+      return ui.progressWait({ title: t().creating(label), expect: expect, lang: en() ? 'en' : 'th', active: 1,
+        status: Lx('AI กำลังเขียน ' + label + (title ? ' ของ ' + title : ''), 'AI is writing the ' + label + (title ? ' for ' + title : '')),
+        steps: [Lx('ส่งคำตอบให้ระบบแล้ว', 'Answers sent'), Lx('AI กำลังเขียน ' + label, 'AI is writing the ' + label),
           Lx('ตรวจว่าคำตอบของคุณอยู่ใน JD ครบ', 'Check that every answer is in the JD'), Lx('บันทึก JD', 'Save the JD')],
-        items: items, note: t().dontClose });
+        note: t().dontClose });
     }
   };
 })();
