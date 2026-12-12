@@ -135,6 +135,9 @@ html.poster .stamp-top { border-bottom-color: #080808; }
 html.poster .milestone { border: 1px solid #080808; background: #fff; box-shadow: 8px 8px 0 var(--hot); }
 html.poster .save-bar-in { background: #080808; border-radius: var(--radius); box-shadow: 6px 6px 0 var(--indigo); }
 html.poster .save-bar-in .btn.primary { box-shadow: none; border-color: var(--hot); }
+/* the bar is black: its ghost button (cancel) needs white text and border, or it shows only on hover (owner 2026-12-12) */
+html.poster .save-bar-in .btn.ghost { color: #fff; background: transparent; border-color: rgba(255,255,255,.7); box-shadow: none; }
+html.poster .save-bar-in .btn.ghost:hover:not([disabled]) { color: #fff; background: rgba(255,255,255,.14); border-color: #fff; }
 
 /* lists, credits, company */
 html.poster .pos-row { transition: transform .08s, box-shadow .08s; }
