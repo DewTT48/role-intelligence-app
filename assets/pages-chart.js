@@ -89,8 +89,9 @@
         var cls = r.top ? '' : r.parentId ? (r.guess ? '.guess' : '') : '.missing';
         var sel = h('select.chart-boss' + cls, { 'aria-label': 'รายงานต่อ (ในผัง)', onchange: function (e) {
           var v = e.target.value;
-          r.top = v === '__top'; r.parentId = r.top ? '' : v; r.guess = false; mark();
+          r.top = v === '__top'; r.parentId = r.top ? '' : v; r.guess = false; r.changed = true; mark();
           sel.className = 'chart-boss' + (r.top ? '' : r.parentId ? '' : ' missing');
+          redrawStatus(r);
         } },
           h('option', { value: '', text: '— เลือกหัวหน้า —' }),
           h('option', { value: '__top', text: '★ บนสุดของผัง', selected: r.top ? 'selected' : null }),
@@ -100,7 +101,7 @@
         return sel;
       }
       function deptSelect(r) {
-        return h('select', { 'aria-label': 'หน่วยงาน', onchange: function (e) { r.departmentId = e.target.value; mark(); } },
+        return h('select', { 'aria-label': 'หน่วยงาน', onchange: function (e) { r.departmentId = e.target.value; r.changed = true; mark(); redrawStatus(r); } },
           h('option', { value: '', text: '— ไม่ระบุ —' }),
           st.departments.map(function (d) { return h('option', { value: d.id, text: d.name, selected: r.departmentId === d.id ? 'selected' : null }); }));
       }
@@ -114,12 +115,16 @@
         if (r.hidden) return ui.tag('', 'ไม่แสดงในผัง');
         if (r.top) return ui.tag('done', 'บนสุด');
         if (!r.parentId) return ui.tag('err', 'หาหัวหน้าไม่เจอ');
+        if (r.changed) return ui.tag('', 'แก้แล้ว · ยังไม่บันทึก');   // the checks below are from the last save
         if (r.guess) return ui.tag('ai', 'ระบบเดา · ตรวจด้วย');
         if (c.length) return h('span.small', { text: c.map(function (x) { return x.text; }).join(' · ') });
         return ui.tag('done', 'ตรงกัน');
       }
+      var statusEls = {};
+      function redrawStatus(r) { if (statusEls[r.id]) ui.mount(statusEls[r.id], [status(m[r.id], r)]); }
       var rows = E.rows.map(function (r) {
         var p = m[r.id];
+        statusEls[r.id] = h('span', {}, status(p, r));
         return h('tr' + (r.hidden ? '.chart-off' : ''), {},
           h('td.chart-in', {}, h('input', { type: 'checkbox', checked: r.hidden ? null : 'checked', 'aria-label': 'แสดง ' + (p.title || '') + ' ในผัง',
             onchange: function (e) { r.hidden = !e.target.checked; mark(); stepTable(); } })),
@@ -130,7 +135,7 @@
           h('td', {}, bossSelect(r, r.id)),
           h('td', {}, num(r, 'headcount', 'จำนวนคน', '78px')),
           h('td', {}, num(r, 'level', 'ระดับตำแหน่ง', '70px')),
-          h('td', {}, status(p, r),
+          h('td', {}, statusEls[r.id],
             p.status === 'planned' ? h('div.row-tight', { style: 'margin-top:4px' },
               ui.button('small-btn', 'สร้าง JD', function (e) { startJd(p, e.currentTarget); }),
               ui.button('ghost.small-btn', 'ลบ', function (e) { removePlanned(p, e.currentTarget); })) : null));
@@ -152,7 +157,7 @@
         aliasBox(),
         h('section.s-card.stack', {},
           h('div', {}, h('h2', { text: 'ตรวจสายบังคับบัญชาและจำนวนคน' }),
-            h('p.muted', { text: 'ระบบจับคู่ "รายงานต่อ" ใน JD ให้แล้ว ช่องสีม่วงคือที่ระบบเดา ช่องสีชมพูคือหาไม่เจอ แก้ได้ทุกช่อง แล้วใส่จำนวนคนจริงในแต่ละตำแหน่ง · เอาติ๊ก "ในผัง" ออกเพื่อไม่แสดงตำแหน่งนั้นในผัง เช่น JD ที่ทำซ้ำ (JD ยังอยู่) · ข้อความใน JD ไม่เปลี่ยน' })),
+            h('p.muted', { text: 'ระบบจับคู่ "รายงานต่อ" ใน JD ให้แล้ว ช่องสีม่วงคือที่ระบบเดา ช่องสีชมพูคือหาไม่เจอ แก้ได้ทุกช่อง แล้วใส่จำนวนคนจริงในแต่ละตำแหน่ง · เอาติ๊ก "ในผัง" ออกเพื่อไม่แสดงตำแหน่งนั้นในผัง เช่น JD ที่ทำซ้ำ (JD ยังอยู่) · บันทึกแล้วเลือกได้ว่าจะให้ข้อความใน JD เปลี่ยนตามด้วยไหม' })),
           ui.stats([{ n: st.positions.length - planned, label: 'ตำแหน่งที่มีในระบบ' }, { n: planned + E.added.length, label: 'ยังไม่มี JD' }, { n: people, label: 'จำนวนคนรวม' }, { n: toCheck, label: 'ต้องตรวจ' }]),
           h('div.table-wrap', {}, h('table.chart-table', {},
             h('thead', {}, h('tr', {}, ['ในผัง', 'ตำแหน่ง', 'หน่วยงาน', 'รายงานต่อ (ใน JD)', 'รายงานต่อ (ในผัง)', 'จำนวนคน', 'ระดับ', 'สถานะ'].map(function (t) { return h('th', { text: t }); }))),
@@ -169,13 +174,44 @@
         if (E.added.some(function (a) { return !String(a.title || '').trim(); })) { ui.toast('ใส่ชื่อตำแหน่งที่เพิ่มให้ครบ', 'err'); return; }
         var payload = { rows: E.rows.map(function (r) { return { id: r.id, parentId: r.parentId, top: r.top, headcount: r.headcount, level: r.level, departmentId: r.departmentId, hidden: r.hidden }; }),
           added: E.added.map(function (a) { return { tempId: a.tempId, title: a.title, parentId: a.parentId, headcount: a.headcount, level: a.level, departmentId: a.departmentId }; }) };
+        var moved = E.rows.filter(function (r) { return r.changed; }).map(function (r) { return r.id; });
         ui.busy(btn, 'กำลังบันทึก…', function () {
           return api.call('org.structure.save', payload).then(function (r) {
             app.leaveGuard = null; saved(r); ui.toast('บันทึกโครงสร้างแล้ว');
             if (toChart) go(2); else render();
+            if (moved.length) offerJdSync(moved);
           });
         }).catch(function (e) { ui.toast(ui.errorText(e), 'err'); });
       }
+    }
+
+    /**
+     * After the table is saved (owner 2026-12-12): JDs whose "reports to" or department now differ from the chart can follow it,
+     * each as a new Rev. (free). A Role Brief is read-only and is only counted.
+     */
+    function offerJdSync(ids) {
+      api.call('org.structure.syncJd', { ids: ids }).then(function (r) {
+        if (!r.items.length) return;
+        var line = function (x) {
+          var parts = [];
+          if (x.to.reports_to !== undefined) parts.push('รายงานต่อ "' + (x.from.reports_to || '—') + '" → "' + x.to.reports_to + '"');
+          if (x.to.department !== undefined) parts.push('หน่วยงาน "' + (x.from.department || '—') + '" → "' + x.to.department + '"');
+          return h('li', {}, h('b', { text: x.title + (x.code ? ' · ' + x.code : '') }), h('br'), h('span.small', { text: parts.join(' · ') }));
+        };
+        ui.confirmBox('อัปเดตข้อความใน JD ให้ตรงกับผังด้วยไหม', h('div.stack', {},
+          h('p', { text: r.items.length + ' ตำแหน่งที่แก้ในผัง ข้อความใน JD ยังเป็นแบบเดิม:' }),
+          h('ul.small', {}, r.items.slice(0, 20).map(line)),
+          r.items.length > 20 ? h('p.small.muted', { text: 'และอีก ' + (r.items.length - 20) + ' ตำแหน่ง' }) : null,
+          h('p.small.muted', { text: 'ฟรี · แต่ละ JD เป็น Rev. ใหม่ ไฟล์ Word ใหม่ใช้ข้อความนี้ · ฉบับแปลขึ้นว่าล้าสมัย' + (r.briefs ? ' · Role Brief ' + r.briefs + ' ตำแหน่งแก้ไม่ได้ จะคงข้อความเดิม' : '') })),
+          'อัปเดต JD', 'ไม่ต้อง เปลี่ยนแค่ในผัง').then(function (yes) {
+          if (!yes) return;
+          api.call('org.structure.syncJd', { ids: r.items.map(function (x) { return x.id; }), dryRun: false })
+            .then(function (d) {
+              ui.toast('อัปเดต JD แล้ว ' + d.updated + ' ตำแหน่ง');
+              if (!S.edit || !S.edit.dirty) return api.call('org.structure', {}).then(function (s) { saved(s); render(); });   // the "reports to (in JD)" column
+            }).catch(function (e) { ui.toast(ui.errorText(e), 'err'); });
+        });
+      }, function () { /* the chart is saved; the JDs simply stay as they are */ });
     }
 
     /** Step 0 (first visit): spellings merged into one department — the same one, or split off? */

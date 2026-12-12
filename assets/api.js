@@ -1160,6 +1160,45 @@
       delete jd.meta.restored_from;
       return { version: addVersion(p.positionId, last.tier, jd), jd: jd };
     },
+    // demo copy of JdEdit.header / OrgStructure.syncJd (owner 2026-12-12: department and reports-to only; a Brief stays read-only)
+    'jd.header.save': function (p) {
+      var x = pos(p.positionId), vs = vers(x.id), last = vs[vs.length - 1];
+      if (!last) throw fail('NOT_FOUND', 'ยังไม่มี JD ของตำแหน่งนี้');
+      if (last.tier === 'bronze') throw briefLocked('แก้');
+      if (p.version && Number(p.version) !== last.version) throw fail('STALE_VERSION', 'มีการแก้ JD นี้จากที่อื่นแล้ว กรุณาโหลดหน้าใหม่');
+      var jd = JSON.parse(JSON.stringify(last.jd)), a = x.answers || (x.answers = {});
+      var oldRt = a.reports_to;
+      if (p.department !== undefined) { jd.department = String(p.department).trim(); a.department = jd.department; x.department = jd.department; if (p.departmentId) x.departmentId = p.departmentId; else delete x.departmentId; }
+      if (p.reportsTo !== undefined) {
+        jd.reports_to = String(p.reportsTo).trim(); a.reports_to = jd.reports_to;
+        if (p.reportsToId) { x.parentId = p.reportsToId; x.parentStatus = 'confirmed'; }
+        else if (okey(oldRt) !== okey(a.reports_to)) { x.parentStatus = ''; linkBoss(x); }
+      }
+      jd.meta = Object.assign({}, jd.meta, { edit_note: 'แก้หน่วยงาน / รายงานต่อ' });
+      var same = jd.department === last.jd.department && jd.reports_to === last.jd.reports_to;
+      return { version: same ? last.version : addVersion(x.id, last.tier, jd), tier: last.tier, jd: jd };
+    },
+    'org.structure.syncJd': function (p) {
+      var st = orgStructure(), by = {}, out = { items: [], briefs: 0, updated: 0 };
+      st.positions.forEach(function (r) { by[r.id] = r; });
+      (p.ids || []).forEach(function (id) {
+        var r = by[id], vs = vers(id), last = vs[vs.length - 1];
+        if (!r || !last) return;
+        var want = {}, boss = r.parentId && by[r.parentId], dep = (db.departments || []).filter(function (d) { return d.id === r.departmentId; })[0];
+        if (boss && r.parentStatus !== 'top' && okey(boss.title) !== okey(last.jd.reports_to)) want.reports_to = boss.title;
+        if (dep && orgKey(dep.name) !== orgKey(last.jd.department)) want.department = dep.name;
+        if (!Object.keys(want).length) return;
+        if (last.tier === 'bronze') { out.briefs++; return; }
+        out.items.push({ id: id, title: r.title, code: r.code, from: { department: last.jd.department || '', reports_to: last.jd.reports_to || '' }, to: want });
+        if (p.dryRun !== false) return;
+        var jd = Object.assign(JSON.parse(JSON.stringify(last.jd)), want);
+        jd.meta = Object.assign({}, jd.meta, { edit_note: 'แก้ให้ตรงกับผังองค์กร' });
+        addVersion(id, last.tier, jd);
+        var x = pos(id); x.answers = Object.assign({}, x.answers, want); if (want.department) x.department = want.department;
+        out.updated++;
+      });
+      return out;
+    },
     // Demo of the soft-launch queue and company-wide requests (admin tabs).
     'admin.waitlist': function () { return demoQueue(); },
     'admin.waitlist.config': function (p) {

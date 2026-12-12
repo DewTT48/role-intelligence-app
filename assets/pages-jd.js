@@ -558,7 +558,9 @@
             ' ครั้งใน JD นี้ จากนั้นทีละข้อ ' + v.editCosts.item + ' / ทั้งหมวด ' + v.editCosts.section + ' เครดิต · ทุกการบันทึกเป็น Rev. ใหม่' })),
         h('article.card.jd-doc', {},
           h('div.preview-head', {}, h('span.eyebrow', { text: 'JOB DESCRIPTION · ' + ui.TIER[v.tier].label.toUpperCase() }), h('strong.preview-title', { text: jd.title }),
-            h('span.muted.small', { text: [app.me.org.name, jd.department, jd.reports_to ? D.reportsTo + jd.reports_to : ''].filter(Boolean).join(' · ') })),
+            h('span.muted.small', { text: [app.me.org.name, jd.department, jd.reports_to ? D.reportsTo + jd.reports_to : ''].filter(Boolean).join(' · ') },
+              // owner 2026-12-12: department and "reports to" can change after the JD is made; the title and a Role Brief cannot
+              !tr && !brief && v.latest ? [' · ', h('button.link-btn.small', { type: 'button', onclick: editHeader, text: 'แก้หน่วยงาน / รายงานต่อ' })] : null)),
           jd.order.map(function (key, i) { return sectionBlock(key, i); }),
           !brief && jd.omitted && jd.omitted.length ? h('p.muted.small', { text: D.omitted + jd.omitted.map(function (o) { return o.title; }).join(', ') }) : null),
         brief ? briefNotes() : null,
@@ -947,6 +949,42 @@
                 on ? { disabled: true } : null));
           })));
         }, function (e) { ui.mount(list, ui.note('err', ui.errorText(e))); });
+      }
+
+      /** Department and "reports to" of the JD header: free, a new Rev.; the lists come from the org chart (when it is on). */
+      function editHeader() {
+        var dep = h('input', { type: 'text', id: 'hd-dep', value: jd.department || '', maxlength: '200', list: 'hd-dep-l', autocomplete: 'off' });
+        var rep = h('input', { type: 'text', id: 'hd-rep', value: jd.reports_to || '', maxlength: '200', list: 'hd-rep-l', autocomplete: 'off' });
+        var depL = h('datalist', { id: 'hd-dep-l' }), repL = h('datalist', { id: 'hd-rep-l' });
+        var opts = { departments: [], positions: [] }, msg = h('div');
+        if (app.me.features && app.me.features.orgChart) {
+          api.call('org.options', { positionId: positionId }).then(function (r) {
+            opts = r;
+            ui.mount(depL, r.departments.map(function (d) { return h('option', { value: d.name }); }));
+            ui.mount(repL, r.positions.map(function (x) { return h('option', { value: x.title, label: [x.code, x.planned ? 'ยังไม่มี JD' : ''].filter(Boolean).join(' · ') || null }); }));
+          }, function () { /* typing still works */ });
+        }
+        var idOf = function (list, key, text) {
+          var hits = list.filter(function (o) { return o[key] === String(text || '').trim(); });
+          return hits.length === 1 ? hits[0].id : undefined;
+        };
+        modal('แก้หน่วยงาน / รายงานต่อ', h('div.stack', {},
+          h('p.small', { text: 'แก้ได้ฟรี บันทึกแล้วเป็น Rev. ใหม่ ไฟล์ Word ใหม่ใช้ข้อความนี้ คำตอบใน JD Quest และผังองค์กรอัปเดตตาม · ชื่อตำแหน่งแก้ที่นี่ไม่ได้' }),
+          h('label.field', { for: 'hd-dep' }, D === DOC.en ? 'Department' : 'หน่วยงานที่สังกัด', dep, depL),
+          h('label.field', { for: 'hd-rep' }, D === DOC.en ? 'Reports to' : 'รายงานตรงต่อตำแหน่ง', rep, repL),
+          opts && app.me.features && app.me.features.orgChart ? h('p.small.muted', { text: 'เลือกจากรายการเพื่อผูกในผังองค์กรแน่นอน หรือพิมพ์เอง' }) : null,
+          msg), function (close) {
+          var save = ui.button('primary', 'บันทึก', function () {
+            if (dep.value.trim() === String(jd.department || '') && rep.value.trim() === String(jd.reports_to || '')) { close(); return; }
+            ui.busy(save, 'กำลังบันทึก…', function () {
+              return api.call('jd.header.save', { positionId: positionId, version: v.version, department: dep.value, reportsTo: rep.value,
+                departmentId: idOf(opts.departments, 'name', dep.value), reportsToId: idOf(opts.positions, 'title', rep.value) })
+                .then(function (r) { close(); ui.toast('บันทึกแล้ว เป็น ' + ui.rev(r.version, r.jd.lang)); return reload(); });
+            }).catch(function (e) { ui.mount(msg, ui.note('err', ui.errorText(e))); });
+          });
+          return h('div.row.end', {}, ui.button('ghost', 'ยกเลิก', close), save);
+        });
+        rep.focus();
       }
 
       function editCode() {
