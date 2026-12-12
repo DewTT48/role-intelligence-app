@@ -93,7 +93,7 @@
       keptPicks: 'คำตอบที่เลือกไว้ยังอยู่ครบ ตัวเลือกใหม่จะขึ้นต่อจากนี้ หรือพิมพ์เองในช่องด้านล่างได้เลย',
       more: 'ขอตัวเลือกเพิ่ม', moreBusy: 'AI กำลังหาตัวเลือกเพิ่ม ราว 5–15 วินาที…', moreAdded: function (n) { return 'เพิ่ม ' + n + ' ตัวเลือกใหม่ต่อท้าย อันที่เลือกไว้ยังอยู่ครบ'; },
       moreNone: 'AI ไม่มีตัวเลือกใหม่ให้แล้ว พิมพ์เองได้เลย', moreLimit: 'วันนี้ขอตัวเลือกจาก AI ครบโควตาแล้ว พิมพ์เองได้เลย', moreFail: 'ขอตัวเลือกเพิ่มไม่สำเร็จ ลองใหม่อีกครั้ง',
-      editChip: function (x) { return 'แก้ข้อความ: ' + x; }, editing: 'แก้ข้อความในช่องด้านล่าง แล้วกด "บันทึกที่แก้"', saveEdit: 'บันทึกที่แก้', cancelEdit: 'ยกเลิก'
+      editChip: function (x) { return 'แก้ข้อความ: ' + x; }, saveEdit: 'บันทึกที่แก้ (Enter)', cancelEdit: 'ยกเลิก (Esc)'
     },
     en: {
       autosave: 'Saved automatically', newAutosave: 'New position · saved automatically', createJd: 'Create JD', loading: 'Loading…',
@@ -139,7 +139,7 @@
       keptPicks: 'Your picks stay. New options will appear here, or type your own below.',
       more: 'More options', moreBusy: 'AI is finding more options, about 5–15 seconds…', moreAdded: function (n) { return n + ' new options added at the end; your picks stay as they are'; },
       moreNone: 'AI has no new options; type your own', moreLimit: 'Today\'s AI options limit is reached; type your own', moreFail: 'Could not get more options, try again',
-      editChip: function (x) { return 'Edit: ' + x; }, editing: 'Edit the text below, then press "Save edit"', saveEdit: 'Save edit', cancelEdit: 'Cancel'
+      editChip: function (x) { return 'Edit: ' + x; }, saveEdit: 'Save edit (Enter)', cancelEdit: 'Cancel (Esc)'
     }
   };
 
@@ -658,8 +658,9 @@
         var all = ai.concat(sel).filter(function (x, i, a) { return x && a.indexOf(x) === i; });
         ui.mount(wrap, all.map(function (x) {
           var on = sel.indexOf(x) >= 0;
-          // the chip toggles; the pencil copies its text into the box below to edit (owner 2026-12-10)
-          return h('span.chip-item' + (editing === x ? '.editing' : '') + (fresh.indexOf(x) >= 0 ? '.chip-new' : ''), {},
+          if (editing === x) return inlineEditor(x);
+          // the chip toggles; the pencil turns the chip itself into a text box (owner 2026-12-12: edit in place)
+          return h('span.chip-item' + (fresh.indexOf(x) >= 0 ? '.chip-new' : ''), {},
             h('button.chip' + (on ? '.on' : ''), { type: 'button', 'aria-pressed': String(on), text: x, onclick: function () {
               var cur = selected();
               setSelected(on ? cur.filter(function (y) { return y !== x; }) : cur.concat([x]));
@@ -684,43 +685,62 @@
       }
       var fresh = [];          // options just added by "more options": marked until the user leaves this question
       var moreLoading = false;
-      var editing = '';   // the chip whose text is in the box being edited
-      var own = h('input', { type: 'text', id: 'q-own', placeholder: decision ? t().ownDecision : t().ownPh,
-        onkeydown: function (e) {
-          if (e.key === 'Enter') { e.preventDefault(); addOwn(); }
-          if (e.key === 'Escape' && editing) { e.preventDefault(); stopEdit(); }
-        } });
-      var addBtn = ui.button('', t().add, function () { addOwn(); });
-      var cancelBtn = ui.button('ghost', t().cancelEdit, function () { stopEdit(); });
-      cancelBtn.hidden = true;
-      var editNote = h('p.small.muted', { role: 'status', hidden: true, text: t().editing });
+      var editing = '';    // the chip being edited in place
+      var editVal = '';    // what is typed in it (kept if the list is drawn again meanwhile)
+      /** The chip as a text box, with save and cancel next to it: Enter saves, Esc cancels. */
+      function inlineEditor(x) {
+        var box = h('input.chip-edit-input', { type: 'text', value: editVal, 'aria-label': t().editChip(x),
+          size: String(Math.min(60, Math.max(16, editVal.length + 2))),
+          oninput: function (e) { editVal = e.target.value; e.target.size = Math.min(60, Math.max(16, editVal.length + 2)); },
+          onkeydown: function (e) {
+            if (e.key === 'Enter') { e.preventDefault(); saveEdit(); }
+            if (e.key === 'Escape') { e.preventDefault(); stopEdit(); }
+          } });
+        return h('span.chip-item.chip-editing', {}, box,
+          h('button.chip-edit.chip-edit-ok', { type: 'button', title: t().saveEdit, 'aria-label': t().saveEdit, onclick: saveEdit }, ui.icon('check')),
+          h('button.chip-edit.chip-edit-no', { type: 'button', title: t().cancelEdit, 'aria-label': t().cancelEdit, onclick: stopEdit, text: '×' }));
+      }
       function startEdit(x) {
-        editing = x;
-        own.value = x;
-        ui.setLabel(addBtn, t().saveEdit);
-        cancelBtn.hidden = false; editNote.hidden = false;
+        editing = x; editVal = x;
         drawChips();
-        own.focus();
-        try { own.setSelectionRange(x.length, x.length); } catch (e) { /* some inputs refuse */ }
+        var box = wrap.querySelector('.chip-edit-input');
+        if (box) { box.focus(); try { box.setSelectionRange(x.length, x.length); } catch (e) { /* some inputs refuse */ } }
       }
       function stopEdit() {
-        editing = '';
-        own.value = '';
-        ui.setLabel(addBtn, t().add);
-        cancelBtn.hidden = true; editNote.hidden = true;
+        var was = editing;
+        editing = ''; editVal = '';
         drawChips();
+        var back = Array.from(wrap.querySelectorAll('.chip')).filter(function (c) { return c.textContent === was; })[0];
+        if (back) back.focus({ preventScroll: true });
       }
-      /** Adds the typed answer; when editing a chip, the edited text takes the original's place among the picks. */
+      /** The edited text takes the original's place: among the picks (picked from then on), and in the AI list. */
+      function saveEdit() {
+        var v = editVal.trim();
+        var old = editing;
+        if (!v || v === old) { stopEdit(); return; }
+        if (decision && APPROVAL_RE.test(v)) v = PREFIX + v.replace(APPROVAL_RE, '');
+        var norm = function (y) { return decision && APPROVAL_RE.test(y) ? PREFIX + y.replace(APPROVAL_RE, '') : y; };
+        var list = st.chips[q.id] || [];
+        var ai = list.map(norm).indexOf(old);
+        if (ai >= 0) { list = list.slice(); list[ai] = v; st.chips[q.id] = list.filter(function (y, i, a) { return a.indexOf(y) === i; }); }
+        var cur = selected();
+        var at = cur.indexOf(old);
+        if (at >= 0) cur[at] = v; else cur.push(v);
+        setSelected(cur.filter(function (y, i, a) { return a.indexOf(y) === i; }));
+        editing = ''; editVal = '';
+        change(); drawChips();
+      }
+      var own = h('input', { type: 'text', id: 'q-own', placeholder: decision ? t().ownDecision : t().ownPh,
+        onkeydown: function (e) { if (e.key === 'Enter') { e.preventDefault(); addOwn(); } } });
+      var addBtn = ui.button('', t().add, function () { addOwn(); });
+      /** Adds the typed answer as a pick. */
       function addOwn() {
         var v = own.value.trim();
         if (!v) return;
         if (decision && APPROVAL_RE.test(v)) v = PREFIX + v.replace(APPROVAL_RE, '');
-        var cur = selected();
-        var at = editing ? cur.indexOf(editing) : -1;
-        if (at >= 0) cur[at] = v; else cur.push(v);
-        setSelected(cur.filter(function (x, i, a) { return a.indexOf(x) === i; }));
-        change();
-        stopEdit();
+        setSelected(selected().concat([v]).filter(function (x, i, a) { return a.indexOf(x) === i; }));
+        own.value = '';
+        change(); drawChips();
       }
       // "More options": new AI options for this question only; what is picked stays (owner 2026-12-10)
       var moreNote = h('span.small.muted', { role: 'status' });
@@ -758,7 +778,7 @@
       var canMore = stage && A().position_title;
       return h('div.stack', {}, status, wrap,
         canMore ? h('div.row-tight.chip-more', {}, moreBtn, moreNote) : null,
-        h('div.row', {}, h('label.sr-only', { for: 'q-own', text: t().ownLabel }), own, addBtn, cancelBtn), editNote,
+        h('div.row', {}, h('label.sr-only', { for: 'q-own', text: t().ownLabel }), own, addBtn),
         extra ? h('label.field', { for: 'q-extra' }, extra[1], h('input', { type: 'text', id: 'q-extra', placeholder: extra[2], value: [].concat(A()[extra[0]] || []).join(', '),
           oninput: function (e) { A()[extra[0]] = e.target.value; change(); } })) : null);
     }

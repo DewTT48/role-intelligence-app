@@ -340,7 +340,14 @@ html.poster .sec.skipped .sec-why { color: var(--s-muted); }
 .chip-edit:focus-visible { outline: 2px solid #30388C; outline-offset: 1px; }
 .chip-edit .icon { width: 16px; height: 16px; }
 .chip-item > .chip.on + .chip-edit { background: var(--s-ink); border-color: var(--s-ink); color: #fff; }
-.chip-item.editing > .chip, .chip-item.editing > .chip-edit { outline: 2px dashed #FF4FA3; outline-offset: 1px; }
+/* edit in place (2026-12-12): the chip becomes a text box with save (green) and cancel next to it */
+.chip-editing { outline: 2px solid #FF4FA3; outline-offset: 2px; border-radius: var(--s-r); }
+.chip-edit-input { min-width: 0; max-width: 100%; font: inherit; font-size: 14px; padding: 6px 10px; border: 2px solid var(--s-ink);
+  border-right: 0; border-radius: var(--s-r) 0 0 var(--s-r); background: #fff; color: var(--s-ink); }
+.chip-edit-input:focus { outline: none; }
+.chip-edit.chip-edit-ok { background: var(--s-green); border-color: var(--s-green); color: #fff; border-radius: 0; }
+.chip-edit.chip-edit-ok:hover { background: #17573A; color: #fff; }
+.chip-edit.chip-edit-no { font-size: 20px; line-height: 1; }
 .chip-more { margin-top: -2px; }
 /* AI options on their way (2026-12-12): a clear "working" row with a spinner; options just added get an indigo ring */
 .chip-wait-head { display: flex; align-items: center; gap: 8px; color: var(--s-indigo); }
