@@ -59,8 +59,9 @@
       unlockBy: function (l) { return 'ตอบ "' + l + '" เพื่อปลดล็อก'; }, needRequired: 'ตอบคำถามที่จำเป็นให้ครบก่อน',
       sketch: 'เส้นประ = หมวดที่ยังรอข้อมูล · ตัวหมึก = หมวดที่เขียนได้แล้ว',
       stop: 'ถึงจุดพักแล้ว', readyToCreate: function (t) { return t + ' พร้อมสร้างแล้ว'; },
-      enough: function (n, name, left, next, nextName) { return 'ข้อมูลตอนนี้พอสำหรับ ' + n + ' หมวด (' + name + ') สร้างตอนนี้ได้เลย หรือตอบต่ออีก ' + left + ' ข้อเพื่อปลดล็อก ' + next + ' (' + nextName + ')'; },
-      enoughBrief: function (left, next) { return 'ข้อมูลตอนนี้พอสำหรับ Role Brief สรุปตำแหน่ง 5 หัวข้อ ดูบนจอ (ฟรี) สร้างตอนนี้ได้เลย หรือตอบต่ออีก ' + left + ' ข้อเพื่อได้ ' + next + ' JD ฉบับเต็มที่แก้และดาวน์โหลด Word ได้'; },
+      // milestone wording (owner 2026-12-12): what each level is for, not how many sections
+      enoughBrief: function (left, next) { return 'ข้อมูลตอนนี้พอสำหรับ Role Brief ดูบนจอ (ฟรี) สร้างตอนนี้ได้เลย หรือตอบต่ออีก ' + left + ' ข้อเพื่อได้ ' + next + ' JD สำหรับงานสรรหาและพัฒนา ที่สามารถแก้และดาวน์โหลด Word ได้'; },
+      enoughProfile: function (left, next) { return 'ข้อมูลตอนนี้พอสำหรับ Role Profile JD สำหรับงานสรรหาและพัฒนา สร้างตอนนี้ได้เลย หรือตอบต่ออีก ' + left + ' ข้อเพื่อได้ ' + next + ' JD ครบ 19 หมวด พร้อมข้อมูลสำหรับประเมินค่างาน'; },
       create: 'สร้าง ', credits: ' เครดิต', free: 'ฟรี', answerMore: function (n, next) { return 'ตอบต่ออีก ' + n + ' ข้อ → ' + next; },
       allAnswered: 'ตอบครบทุกข้อแล้ว', fullReady: 'ข้อมูลครบสำหรับ JD ฉบับเต็ม หรือเลือกระดับอื่นด้านล่างก็ได้', goBack: 'ย้อนกลับไปแก้คำตอบ',
       qOf: function (a, b) { return 'ข้อ ' + a + ' จาก ' + b; }, toTier: function (n, l) { return n > 1 ? 'อีก ' + n + ' ข้อ ได้ ' + l : 'ข้อสุดท้ายของ ' + l; }, required: 'จำเป็น', back: 'ย้อนกลับ', skip: 'ไม่แน่ใจ ข้ามไปก่อน', next: 'ถัดไป', done: 'เสร็จ',
@@ -105,8 +106,8 @@
       unlockBy: function (l) { return 'Answer "' + l + '" to unlock'; }, needRequired: 'Answer the required questions first',
       sketch: 'Dashed = waiting for information · Solid = ready to write',
       stop: 'Checkpoint', readyToCreate: function (t) { return t + ' is ready'; },
-      enough: function (n, name, left, next, nextName) { return 'You have enough for ' + n + ' sections (' + name + '). Create it now, or answer ' + left + ' more questions to unlock ' + next + ' (' + nextName + ').'; },
-      enoughBrief: function (left, next) { return 'You have enough for a Role Brief: a 5-topic role summary on screen (free). Create it now, or answer ' + left + ' more questions for ' + next + ', a full JD you can edit and download as Word.'; },
+      enoughBrief: function (left, next) { return 'You have enough for a Role Brief to view on screen (free). Create it now, or answer ' + left + ' more questions for ' + next + ', a JD for recruiting and development that you can edit and download as Word.'; },
+      enoughProfile: function (left, next) { return 'You have enough for a Role Profile, a JD for recruiting and development. Create it now, or answer ' + left + ' more questions for ' + next + ': all 19 sections, with the information needed for job evaluation.'; },
       create: 'Create ', credits: ' credits', free: 'free', answerMore: function (n, next) { return 'Answer ' + n + ' more → ' + next; },
       allAnswered: 'All questions answered', fullReady: 'You have everything for the full JD, or choose another level below.', goBack: 'Go back and edit answers',
       qOf: function (a, b) { return 'Question ' + a + ' of ' + b; }, toTier: function (n, l) { return n > 1 ? n + ' more to ' + l : 'Last question for ' + l; }, required: 'Required', back: 'Back', skip: 'Not sure, skip for now', next: 'Next', done: 'Done',
@@ -533,14 +534,13 @@
     function milestoneCard(tier) {
       var nextTier = ui.TIERS[ui.TIERS.indexOf(tier) + 1];
       var left = pages.filter(function (pg) { return pg[0].tier === nextTier; }).length;
-      var ready = meta.sections.filter(function (s) { return sectionState(s) === 'ready' && ui.TIERS.indexOf(s.tier) <= ui.TIERS.indexOf(tier); }).length;
       var credits = meta.tierCredits[tier];
       ui.mount(els.card, [
         h('div.stamp-row', {}, h('span.stamp', {}, h('span.stamp-top', { text: 'READY' }), h('span.stamp-main', { text: ui.TIER[tier].label })),
           h('span.muted', { text: t().stop })),
         h('h2.ask', { text: t().readyToCreate(ui.TIER[tier].label) }),
         en() ? null : onboard.tip('quest-milestone', 'สร้างตอนนี้เลยก็ได้ หรือตอบต่อก็ได้ ถ้าสร้างแล้วอยากได้ระดับสูงขึ้น อัปเกรดทีหลังได้ จ่ายเฉพาะส่วนต่าง และหมวดที่สร้างแล้วไม่เปลี่ยน'),
-        h('p', { text: tier === 'bronze' ? t().enoughBrief(left, ui.TIER[nextTier].label) : t().enough(ready, tierName(tier), left, ui.TIER[nextTier].label, tierName(nextTier)) }),
+        h('p', { text: tier === 'bronze' ? t().enoughBrief(left, ui.TIER[nextTier].label) : t().enoughProfile(left, ui.TIER[nextTier].label) }),
         h('div.milestone-actions', {},
           priceButton('primary', t().create + ui.TIER[tier].label, credits, function (e) { generate(tier, e.currentTarget); }, t().free, t().credits.trim()),
           ui.button('', t().answerMore(left, ui.TIER[nextTier].label), function () { st.milestone = ''; renderCard(); renderMeter(); }))
