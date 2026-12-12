@@ -348,8 +348,35 @@
       if (a.people_management_type !== 'DIRECT_REPORTS') comps = comps.filter(function (c) { return c.type !== 'Leadership'; });
       sections.required_competencies = withCompanySets(comps);
     }
-    return { tier: tier, title: a.position_title || '', department: a.department || '', reports_to: a.reports_to || '', sections: sections, order: order, omitted: omitted, meta: { provider: 'demo', model: 'demo' } };
+    var out = { tier: tier, title: a.position_title || '', department: a.department || '', reports_to: a.reports_to || '', sections: sections, order: order, omitted: omitted, meta: { provider: 'demo', model: 'demo' } };
+    if (tier === 'bronze') out.brief = { purpose: firstSentences(sections.job_purpose), people: peopleLine(a) };
+    return out;
   }
+  // Role Brief as the backend sends it (backend/JdBrief.js, owner 2026-12-12): a read-only summary.
+  var BRIEF_SHOWN = ['job_purpose', 'key_accountabilities', 'key_responsibilities', 'people_management_responsibility', 'disclaimer_text'];
+  function firstSentences(t) { var parts = String(t || '').split(/\s+/); return parts.length > 2 ? parts.slice(0, Math.ceil(parts.length / 2)).join(' ') : String(t || ''); }
+  function peopleLine(a) {
+    a = a || {};
+    if (a.people_management_type === 'DIRECT_REPORTS') { var n = String(a.direct_report_count || '').trim().replace(/\s*คน\s*$/, ''); return n ? 'มีผู้ใต้บังคับบัญชาโดยตรง ' + n + ' คน' : 'มีผู้ใต้บังคับบัญชาโดยตรง'; }
+    if (a.people_management_type === 'PROJECT_OR_FUNCTIONAL_LEAD') return 'นำทีมงานหรือโครงการ ไม่มีผู้ใต้บังคับบัญชาโดยตรง';
+    if (a.people_management_type === 'NONE') return 'ไม่มีหน้าที่ดูแลผู้ใต้บังคับบัญชา รับผิดชอบผลงานของตนเอง';
+    return '';
+  }
+  function briefView(jd, tier, answers) {
+    if (!jd || (tier || jd.tier) !== 'bronze') return jd;
+    var s = jd.sections || {}, b = jd.brief || {}, out = {};
+    if (s.job_purpose !== undefined) out.job_purpose = b.purpose || s.job_purpose;
+    if (s.key_accountabilities !== undefined) out.key_accountabilities = s.key_accountabilities;
+    if (Array.isArray(s.key_responsibilities)) out.key_responsibilities = s.key_responsibilities.map(function (x) { return { responsibility: x.responsibility }; }).filter(function (x) { return x.responsibility; });
+    var people = b.people || peopleLine(answers);
+    if (s.people_management_responsibility !== undefined || people) out.people_management_responsibility = people || s.people_management_responsibility;
+    if (s.disclaimer_text !== undefined) out.disclaimer_text = s.disclaimer_text;
+    var notes = (jd.meta || {}).system_notes || [];
+    return { tier: jd.tier, lang: jd.lang, title: jd.title, department: jd.department, reports_to: jd.reports_to, sections: out,
+      order: BRIEF_SHOWN.filter(function (k) { return out[k] !== undefined; }), omitted: [], meta: { system_notes: notes, brief_view: true, restored_from: (jd.meta || {}).restored_from } };
+  }
+  function briefLocked(what) { return fail('BRIEF_LOCKED', 'Role Brief ' + what + 'ไม่ได้ อัปเกรดเป็น Role Profile ก่อน (คำตอบเดิมใช้ต่อได้)'); }
+  function lastTier(positionId) { var l = vers(positionId).slice(-1)[0]; return l ? l.tier : ''; }
   function demoKind(key) { var k = (window.RI_DEMO.outputs || []).filter(function (x) { return x.key === key; })[0]; if (!k) throw fail('BAD_KIND', 'ไม่รู้จักเอกสารชนิดนี้'); return k; }
   function demoKindName(k) { return k.name.th === k.name.en ? k.name.th : k.name.th + ' (' + k.name.en + ')'; }
   function demoOut(id) { var o = (db.outputs || []).filter(function (x) { return x.id === id; })[0]; if (!o) throw fail('NOT_FOUND', 'ไม่พบเอกสารนี้'); return o; }
@@ -731,6 +758,7 @@
       var full = p.mode === 'full';
       var last = vers(src.id).slice(-1)[0];
       if (full && !last) throw fail('NOT_FOUND', 'ตำแหน่งนี้ยังไม่มี JD ให้คัดลอก ใช้แบบคัดลอกคำตอบแทน');
+      if (full && last.tier === 'bronze') throw briefLocked('คัดลอกทั้งฉบับ');
       if (full && balance() < 1) throw fail('NOT_ENOUGH_CREDITS', 'เครดิตไม่พอ', { needed: 1, balance: balance() });
       var title = String(p.title || '').trim() || src.title + ' (สำเนา)';
       var row = { id: 'pos_' + Date.now(), status: 'draft', paidTier: '', answers: Object.assign({}, src.answers, { position_title: title }),
@@ -766,7 +794,7 @@
       var jd = JSON.parse(JSON.stringify(old.jd));
       jd.meta = Object.assign({}, jd.meta, { restored_from: old.version });
       delete jd.meta.edit_note;
-      return { version: addVersion(p.positionId, old.tier, jd), tier: old.tier, jd: jd };
+      return { version: addVersion(p.positionId, old.tier, jd), tier: old.tier, jd: briefView(jd, old.tier, pos(p.positionId).answers) };
     },
     'positions.get': function (p) { return view(pos(p.id)); },
     'admin.import': function () {
@@ -806,7 +834,8 @@
     },
     // Demo copy of JdExport.js (fewer fields; same shapes)
     'jd.export.options': function () {
-      return { max: 300, jds: db.positions.filter(function (x) { return vers(x.id).length; }).map(function (x) {
+      var briefCount = db.positions.filter(function (x) { return lastTier(x.id) === 'bronze'; }).length;
+      return { max: 300, briefCount: briefCount, jds: db.positions.filter(function (x) { return vers(x.id).length && lastTier(x.id) !== 'bronze'; }).map(function (x) {
         var v = vers(x.id).slice(-1)[0];
         return { id: x.id, code: x.code || '', title: x.title, department: x.department || '', tier: v.tier, version: v.version, updated: String(v.created_at).slice(0, 10), lang: (v.jd && v.jd.lang) === 'en' ? 'en' : 'th',
           languages: trLanguages(x.id) };
@@ -944,11 +973,12 @@
       return price(pos(p.positionId), p.tier);
     },
     'jd.translate': function (p) { return Object.assign(handlers['jd.translation.make'](p), { translation: true }); },
-    'jd.translation.quote': function (p) { pos(p.positionId); return trQuote(p.positionId, p.lang === 'en' ? 'en' : 'th'); },
+    'jd.translation.quote': function (p) { pos(p.positionId); if (lastTier(p.positionId) === 'bronze') throw briefLocked('แปล'); return trQuote(p.positionId, p.lang === 'en' ? 'en' : 'th'); },
     'jd.translation.make': function (p) {
       var row = pos(p.positionId);
       var lang = p.lang === 'en' ? 'en' : 'th';
       var last = vers(row.id).slice(-1)[0];
+      if (last && last.tier === 'bronze') throw briefLocked('แปล');
       if (last && p.version && Number(p.version) !== last.version) throw fail('STALE_VERSION', 'มีการแก้ JD นี้จากที่อื่นแล้ว กรุณาโหลดหน้าใหม่');
       var q = trQuote(row.id, lang);
       if (q.mode === 'current') throw fail('ALREADY_CURRENT', q.reason);
@@ -1005,7 +1035,7 @@
       jd.meta = Object.assign({}, jd.meta, { coverage: { items: listed, filled: 0, missing: [] } });
       var version = addVersion(row.id, p.tier, jd);
       if (p.tier !== 'bronze' && (!row.paidTier || RANK[p.tier] > RANK[row.paidTier])) row.paidTier = p.tier;
-      return { version: version, jd: jd, charged: pr.credits, upgraded: upgraded, credits: me().credits };
+      return { version: version, jd: briefView(jd, p.tier, row.answers), charged: pr.credits, upgraded: upgraded, credits: me().credits };
     },
     'jd.get': function (p) {
       var vs = vers(p.positionId);
@@ -1023,7 +1053,7 @@
           code: pos(p.positionId).code || '', refNo: pos(p.positionId).refNo || '' };
       }
       var used = (db.edits || []).filter(function (e) { return e.positionId === p.positionId; }).length;
-      return { version: v.version, tier: v.tier, jd: v.jd, created_at: v.created_at, versions: vs.length, latest: v === vs[vs.length - 1], latestLang: master,
+      return { version: v.version, tier: v.tier, jd: briefView(v.jd, v.tier, pos(p.positionId).answers), created_at: v.created_at, versions: vs.length, latest: v === vs[vs.length - 1], latestLang: master,
         lang: v.jd.lang || 'th', master: master, translation: false, languages: languages,
         code: pos(p.positionId).code || '', refNo: pos(p.positionId).refNo || '', changedSections: [],
         freeAiEdits: Math.max(0, 3 - used), editCosts: { item: 0.2, section: 0.5 }, competencyStatus: competencyStatus(v.jd) };
@@ -1031,6 +1061,7 @@
     'jd.edit.saveMany': function (p) {
       var vs = vers(p.positionId);
       var last = vs[vs.length - 1];
+      if (last.tier === 'bronze') throw briefLocked('แก้');
       if (Number(p.version) !== last.version) throw fail('STALE_VERSION', 'มีการแก้ JD นี้จากที่อื่นแล้ว กรุณาโหลดหน้าใหม่');
       var keys = Object.keys(p.changes || {});
       if (!keys.length) throw fail('NEED_INPUT', 'ยังไม่มีอะไรเปลี่ยน');
@@ -1044,6 +1075,7 @@
     'jd.edit.save': function (p) {
       var vs = db.versions.filter(function (v) { return v.positionId === p.positionId; });
       var last = vs[vs.length - 1];
+      if (last.tier === 'bronze') throw briefLocked('แก้');
       if (Number(p.version) !== last.version) throw fail('STALE_VERSION', 'มีการแก้ JD นี้จากที่อื่นแล้ว กรุณาโหลดหน้าใหม่');
       var jd = JSON.parse(JSON.stringify(last.jd));
       jd.sections[p.sectionKey] = p.value;
@@ -1077,6 +1109,7 @@
       var vs = db.versions.filter(function (v) { return v.positionId === p.positionId; });
       var v = p.version ? vs.filter(function (x) { return Number(x.version) === Number(p.version); })[0] : vs[vs.length - 1];
       if (!v) throw fail('NOT_FOUND', 'ยังไม่มี JD ของตำแหน่งนี้');
+      if (v.tier === 'bronze') return { status: 'not_checked', issues: [], auto: false, brief: true };
       var m = v.jd.meta || {}, auto = !(m.edit_note || m.restored_from);
       db.checks = db.checks || {};
       var key = p.positionId + '/' + v.version;
@@ -1090,6 +1123,7 @@
     },
     'jd.edit.reject': function () { return { ok: true }; },
     'jd.edit.ai': function (p) {
+      if (lastTier(p.positionId) === 'bronze') throw briefLocked('แก้');
       if (!String(p.instruction || '').trim()) throw fail('NEED_INPUT', 'บอก AI ว่าอยากให้แก้อย่างไร');
       db.edits = db.edits || [];
       var used = db.edits.filter(function (e) { return e.positionId === p.positionId; }).length;

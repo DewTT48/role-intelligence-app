@@ -19,7 +19,7 @@
         h('div.stack', {}, h('div', {}, h('h2', { text: title }), h('span.welcome-meta', { text: meta })), h('p', { text: body }), extra || null));
     }
     var tiers = h('div.welcome-tiers', {},
-      [['bronze', 'ฟรี', 'ร่างดูบนจอ 9 หมวด'], ['silver', '2 เครดิต', 'พร้อมสรรหา 13 หมวด + ไฟล์ Word'], ['gold', '4 เครดิต', 'ฉบับเต็ม 19 หมวด + ไฟล์ Word']].map(function (t) {
+      [['bronze', 'ฟรี', 'สรุปตำแหน่ง 5 หัวข้อ ดูบนจอ'], ['silver', '2 เครดิต', 'พร้อมสรรหา 13 หมวด + ไฟล์ Word'], ['gold', '4 เครดิต', 'ฉบับเต็ม 19 หมวด + ไฟล์ Word']].map(function (t) {
         return h('div.welcome-tier', {}, ui.tierPill(t[0]), h('strong', { text: t[1] }), h('span.small', { text: t[2] }));
       }));
     function start() {

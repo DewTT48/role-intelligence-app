@@ -66,7 +66,9 @@
     human_validation_points: list
   };
 
-  function view_(key, val) {
+  function view_(key, val, brief) {
+    // Role Brief (owner 2026-12-12): responsibilities come as headings only (the server sends no details)
+    if (brief && key === 'key_responsibilities') return list((val || []).map(function (x) { return x.responsibility; }));
     return RENDER[key] ? RENDER[key](val || []) : h('p', { text: val || '-' });
   }
 
@@ -271,6 +273,7 @@
   function openDuplicate(p) {
     var cost = (app.me.credits.costs || {}).duplicateJd || 1;
     var hasJd = !!p.latestVersion;
+    var isBrief = (p.tier || p.latestTier) === 'bronze';   // owner 2026-12-12: a Role Brief cannot be copied whole
     var name = h('input', { type: 'text', id: 'dup-title', value: (p.title || '') + ' (สำเนา)' });
     var mode = 'answers';
     var opts;
@@ -283,8 +286,8 @@
     };
     opts = h('div.options', { role: 'radiogroup', 'aria-label': 'แบบที่จะทำซ้ำ' },
       opt('answers', 'คัดลอกคำตอบ', 'ได้ตำแหน่งใหม่ที่มีคำตอบครบทุกข้อ ปรับคำตอบแล้วกดสร้าง JD ตามปกติ', 'ฟรี · สร้าง JD คิดเครดิตตามระดับ'),
-      opt('full', 'คัดลอกทั้งฉบับ', hasJd ? 'ได้ตำแหน่งใหม่พร้อม JD ฉบับล่าสุด (' + ui.rev(p.latestVersion, p.jdLang) + ') รวมส่วนที่แก้ไว้ แก้ต่อได้ทันที' : 'ตำแหน่งนี้ยังไม่มี JD ให้คัดลอก',
-        cost + ' เครดิต', !hasJd));
+      opt('full', 'คัดลอกทั้งฉบับ', isBrief ? 'Role Brief คัดลอกทั้งฉบับไม่ได้ · ใช้แบบคัดลอกคำตอบ แล้วสร้าง JD ใหม่' : hasJd ? 'ได้ตำแหน่งใหม่พร้อม JD ฉบับล่าสุด (' + ui.rev(p.latestVersion, p.jdLang) + ') รวมส่วนที่แก้ไว้ แก้ต่อได้ทันที' : 'ตำแหน่งนี้ยังไม่มี JD ให้คัดลอก',
+        cost + ' เครดิต', !hasJd || isBrief));
     var msg = h('div');
     modal('ทำซ้ำเป็นตำแหน่งใหม่', h('div.stack', {},
       h('p.small', { text: 'ตำแหน่งเดิม (' + (p.code || p.title || '') + ') ไม่เปลี่ยน ตำแหน่งใหม่ได้รหัสใหม่' }),
@@ -432,6 +435,8 @@
       var other = master === 'en' ? 'th' : 'en';
       var hasOther = langs.some(function (l) { return l.lang === other; });
       var latestRev = tr ? v.latestVersion : (v.latest ? v.version : v.versions);
+      // Role Brief: a read-only summary (owner 2026-12-12; the server cuts it): no edit, translation, full copy or check
+      var brief = v.tier === 'bronze';
       D = DOC[isEn ? 'en' : 'th'];
       var titleOf = {};
       meta.sections.forEach(function (s) { titleOf[s.key] = isEn ? (s.title_en || s.title) : s.title; });
@@ -444,8 +449,8 @@
         v.latest ? ui.button('', 'แก้คำตอบ', function () { app.go('#quest/' + positionId); }, { icon: 'quest' }) : null,
         ui.button('ghost', 'ประวัติ · ' + v.versions + ' Rev.', function () { history(); }, { icon: 'history' }),
         v.latest ? ui.moreMenu([
-          hasOther ? null : { label: other === 'en' ? 'เพิ่มฉบับภาษาอังกฤษ' : 'เพิ่มฉบับภาษาไทย', icon: 'globe', note: '1 เครดิต', onClick: function () { translate(other); } },
-          { label: 'ทำซ้ำเป็นตำแหน่งใหม่', icon: 'copy', onClick: function () { openDuplicate({ id: positionId, code: v.code, title: jd.title, latestVersion: v.version }); } },
+          hasOther || brief ? null : { label: other === 'en' ? 'เพิ่มฉบับภาษาอังกฤษ' : 'เพิ่มฉบับภาษาไทย', icon: 'globe', note: '1 เครดิต', onClick: function () { translate(other); } },
+          { label: brief ? 'คัดลอกคำตอบไปตำแหน่งใหม่' : 'ทำซ้ำเป็นตำแหน่งใหม่', icon: 'copy', onClick: function () { openDuplicate({ id: positionId, code: v.code, title: jd.title, latestVersion: v.version, tier: v.tier }); } },
           { label: 'แก้รหัส JD', icon: 'edit', onClick: editCode },
           'sep',
           { label: 'ลบตำแหน่งนี้', icon: 'trash', danger: true, onClick: function () { confirmDelete({ id: positionId, code: v.code, title: jd.title, latestVersion: v.versions }, function () { app.go('#jds'); }); } }
@@ -485,7 +490,7 @@
       app.leaveGuard = null;
 
       // Consistency check (AI reads the whole JD next to the answers; it never changes the JD).
-      var qualityBox = v.latest && !tr ? h('div.quality', { role: 'status', 'aria-live': 'polite' }) : null;
+      var qualityBox = v.latest && !tr && !brief ? h('div.quality', { role: 'status', 'aria-live': 'polite' }) : null;
       function sectionLabel(k) { var i = jd.order.indexOf(k); return '§' + ('0' + (i + 1)).slice(-2) + ' ' + (titleOf[k] || k); }
       function goSection(k) { var el = document.getElementById('sec-' + k); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
       function drawQuality(q) {
@@ -541,13 +546,13 @@
         v.latest && !tr && changed.length ? h('div.note.info', { role: 'status' },
           'คำตอบที่ใช้เขียนหมวด ' + changed.map(function (k) { return '"' + (titleOf[k] || k) + '"'; }).join(', ') +
           ' เปลี่ยนไปหลังจากเขียนหมวดแล้ว หมวดเดิมยังไม่เปลี่ยน ถ้าอยากให้ตรงกับคำตอบใหม่ กด "เขียนใหม่จากคำตอบล่าสุด" ที่หมวดนั้น') : null,
-        v.latest && !tr ? nextPanel() : null,
+        v.latest && !tr && !brief ? nextPanel() : null,
         tr ? null : feedbackSlot(),
         window.outputsCard && v.tier !== 'bronze' && (!tr || !v.stale) ? window.outputsCard(positionId, tr ? { version: v.latestVersion } : v, tr ? jd.lang : null) : null,
-        v.tier === 'bronze' ? ui.note('info', 'นี่คือ Role Brief สำหรับดูบนจอ ดาวน์โหลดไฟล์ Word ได้ตั้งแต่ Role Profile') : null,
+        brief ? ui.note('info', 'Role Brief คือสรุปตำแหน่งสำหรับดูบนจอ แก้ แปล ส่งออก หรือดาวน์โหลดไม่ได้ · อัปเกรดเป็น Role Profile แล้วได้ JD ฉบับเต็มที่แก้และดาวน์โหลด Word ได้') : null,
         tr ? null : coreNudge(),
         qualityBox,
-        tr || !onboard.seen('jd-next') ? null : h('div.edit-help', {},
+        tr || brief || !onboard.seen('jd-next') ? null : h('div.edit-help', {},
           h('strong', { text: 'แก้ JD ได้ทุกหมวด' }),
           h('span', { text: 'กด "แก้" แล้วพิมพ์ในตารางได้เลย (ฟรี) แก้หลายหมวดแล้วบันทึกครั้งเดียวได้ · หรือกด "AI ช่วยแก้" แล้วบอกว่าอยากให้แก้อย่างไร · AI แก้ฟรี เหลือ ' + v.freeAiEdits +
             ' ครั้งใน JD นี้ จากนั้นทีละข้อ ' + v.editCosts.item + ' / ทั้งหมวด ' + v.editCosts.section + ' เครดิต · ทุกการบันทึกเป็น Rev. ใหม่' })),
@@ -555,7 +560,9 @@
           h('div.preview-head', {}, h('span.eyebrow', { text: 'JOB DESCRIPTION · ' + ui.TIER[v.tier].label.toUpperCase() }), h('strong.preview-title', { text: jd.title }),
             h('span.muted.small', { text: [app.me.org.name, jd.department, jd.reports_to ? D.reportsTo + jd.reports_to : ''].filter(Boolean).join(' · ') })),
           jd.order.map(function (key, i) { return sectionBlock(key, i); }),
-          jd.omitted && jd.omitted.length ? h('p.muted.small', { text: D.omitted + jd.omitted.map(function (o) { return o.title; }).join(', ') }) : null),
+          !brief && jd.omitted && jd.omitted.length ? h('p.muted.small', { text: D.omitted + jd.omitted.map(function (o) { return o.title; }).join(', ') }) : null),
+        brief ? briefNotes() : null,
+        brief && v.latest && !tr ? briefUpgrade() : null,
         bar
       ]);
 
@@ -665,7 +672,7 @@
       function sectionBlock(key, i) {
         var box = h('section.jd-sec', { id: 'sec-' + key });
         var title = (i + 1) + '. ' + (titleOf[key] || key);
-        var editable = !tr && v.latest !== false && key !== 'disclaimer_text';
+        var editable = !tr && !brief && v.latest !== false && key !== 'disclaimer_text';
         function show() {
           box.classList.remove('editing');
           ui.mount(box, [
@@ -677,7 +684,7 @@
                 }) : null,
                 ui.button('small-btn', 'แก้', function () { manual(); }, { icon: 'edit' }),
                 ui.button('small-btn.ai-btn', 'AI ช่วยแก้', function () { ai(); })) : null),
-            view_(key, jd.sections[key])
+            view_(key, jd.sections[key], brief)
           ]);
         }
         function manual() {
@@ -762,6 +769,32 @@
       }
 
       /** Shown until dismissed: the four things to do with a finished JD. */
+      /** System notes (questions not answered, answers not in the JD yet): on a Profile they sit in section 19. */
+      function briefNotes() {
+        var notes = (jd.meta && jd.meta.system_notes) || [];
+        if (!notes.length) return null;
+        return h('div.note.warn', { role: 'note' },
+          h('strong', { text: 'หมายเหตุจากระบบ' }),
+          h('ul', {}, notes.map(function (t) { return h('li', { text: t }); })),
+          h('span.small', { text: 'ตอบคำถามที่ข้ามไว้ได้ตอนอัปเกรด' }));
+      }
+      /** What a Role Profile adds; the answers already given carry over and the Brief's sections stay as they are. */
+      function briefUpgrade() {
+        var cost = ((app.me.credits || {}).costs || {}).silver;
+        return h('section.card.brief-upgrade', { 'aria-label': 'อัปเกรดเป็น Role Profile' },
+          h('span.eyebrow', { text: 'Role Profile ได้เพิ่ม' }),
+          h('h2', { text: 'JD ฉบับเต็มที่นำไปใช้งานได้' }),
+          h('ul.brief-gains', {}, [
+            'วัตถุประสงค์ฉบับเต็ม และความเชื่อมโยงกับธุรกิจ',
+            'หน้าที่หลักพร้อมความถี่ ผู้เกี่ยวข้อง และมาตรฐานงาน',
+            'ผลงานที่ต้องได้ ตัวชี้วัด (KPI) คุณสมบัติ และ Competency',
+            'รายการตรวจสอบ คำแนะนำการใช้ใน HR และหมายเหตุสำหรับตรวจทาน',
+            'แก้เองหรือให้ AI ช่วยแก้ แปลเป็นภาษาอังกฤษ ดาวน์โหลด Word และส่งออก Excel'
+          ].map(function (t) { return h('li', { text: t }); })),
+          h('p.small.muted', { text: 'ตอบเพิ่มอีก 3 ข้อ คำตอบเดิมใช้ต่อได้ หมวดที่มีอยู่ไม่ถูกเขียนใหม่' + (cost ? ' · ' + ui.fmtCredits(cost) + ' เครดิต' : '') }),
+          h('div.row', {}, ui.button('primary', 'อัปเกรดเป็น Role Profile', function () { app.go('#quest/' + positionId); })));
+      }
+
       function nextPanel() {
         if (onboard.seen('jd-next')) return null;
         var firstSec = function () { return document.querySelector('.jd-sec'); };
@@ -808,7 +841,7 @@
             langName(l.lang) + (l.master ? ' · ต้นฉบับ' : ''), l.stale ? h('span.lang-stale', { text: 'ล้าสมัย' }) : null);
         }));
         return h('div.lang-bar', {}, seg,
-          !hasOther && v.latest && !tr ? ui.button('ghost.small-btn', '+ ' + (other === 'en' ? 'ภาษาอังกฤษ' : 'ภาษาไทย') + ' · 1 เครดิต', function () { translate(other); }, { icon: 'globe' }) : null,
+          !hasOther && v.latest && !tr && !brief ? ui.button('ghost.small-btn', '+ ' + (other === 'en' ? 'ภาษาอังกฤษ' : 'ภาษาไทย') + ' · 1 เครดิต', function () { translate(other); }, { icon: 'globe' }) : null,
           hasOther ? h('span.muted.small', { text: 'เลข Rev. ตรงกัน = เนื้อหาเดียวกัน' }) : null);
       }
 

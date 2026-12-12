@@ -44,11 +44,18 @@
     api.call('jd.export.options', {}).then(function (o) { start(view, o); }, function (e) { ui.mount(view, ui.note('err', ui.errorText(e))); });
   };
 
+  /** Role Briefs are left out of the export (owner 2026-12-12): say how many, so nobody looks for them. */
+  function briefNote(o) {
+    if (!o.briefCount) return null;
+    return ui.note('info', 'Role Brief ' + o.briefCount + ' ฉบับไม่อยู่ในรายการ · Role Brief ส่งออกไม่ได้ อัปเกรดเป็น Role Profile แล้วจึงส่งออกได้');
+  }
+
   function start(view, o) {
     if (!o.jds.length) {
       ui.mount(view, [ui.pageHead('ส่งออกรายการ JD', 'ส่งออกรายการ JD'),
-        h('section.card.empty', {}, h('h2', { text: 'ยังไม่มี JD ให้ส่งออก' }), h('p.muted', { text: 'สร้าง JD อย่างน้อย 1 ฉบับก่อน แล้วกลับมาส่งออกเป็น Excel หรือ CSV ได้' }),
-          h('div.row', {}, ui.button('primary', 'สร้าง JD', function () { app.go('#quest'); })))]);
+        h('section.card.empty', {}, h('h2', { text: 'ยังไม่มี JD ให้ส่งออก' }),
+          h('p.muted', { text: o.briefCount ? 'มีแต่ Role Brief ซึ่งส่งออกไม่ได้ อัปเกรดเป็น Role Profile อย่างน้อย 1 ฉบับ แล้วกลับมาส่งออกเป็น Excel หรือ CSV ได้' : 'สร้าง JD อย่างน้อย 1 ฉบับก่อน แล้วกลับมาส่งออกเป็น Excel หรือ CSV ได้' }),
+          h('div.row', {}, o.briefCount ? ui.button('primary', 'ไปที่ JD ของฉัน', function () { app.go('#jds'); }) : ui.button('primary', 'สร้าง JD', function () { app.go('#quest'); })))]);
       return;
     }
     var FIELD = {};
@@ -69,7 +76,7 @@
     var body = h('div.stack');
     var steps = h('div');
     ui.mount(view, [h('a.back-link', { href: '#jds', text: '← JD ของฉัน' }), ui.pageHead('รายการ JD ทั้งบริษัท', 'ส่งออกรายการ JD', ui.videoLink('export')),
-      h('p.s-lead', { text: 'เลือก JD เลือกข้อมูล แล้วดาวน์โหลดเป็น Excel หรือ CSV · ฟรี ไม่ใช้เครดิต' }), steps, h('div', { style: 'margin-top:22px' }, body)]);
+      h('p.s-lead', { text: 'เลือก JD เลือกข้อมูล แล้วดาวน์โหลดเป็น Excel หรือ CSV · ฟรี ไม่ใช้เครดิต' }), briefNote(o), steps, h('div', { style: 'margin-top:22px' }, body)]);
     render();
 
     function go(n) { st.step = n; render(); window.scrollTo(0, 0); }

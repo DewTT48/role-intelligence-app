@@ -536,7 +536,7 @@
         new Date(c.expiring.date).toLocaleDateString('th-TH', { dateStyle: 'long' }) + ' ใช้ก่อนวันนั้นได้เลย ระบบหักเครดิตที่ใกล้หมดอายุก่อนเสมอ') : null,
       ui.section(1, 'เติมเครดิต', 'จ่ายครั้งเดียว ไม่มีรายเดือน', [launchBox, h('div.s-grid.s-packs', {}, c.packs.map(packCard).concat([enterprise])), payNote, ordersBox]),
       ui.section(2, 'ใช้เครดิตกับอะไร', 'สร้างไม่สำเร็จเพราะระบบขัดข้อง ระบบคืนเครดิตอัตโนมัติ', h('div.s-card', {},
-        priceRow('Role Brief · ร่างดูบนจอ', 'ฟรี ' + pr.freeBriefPerMonth + ' ครั้ง/เดือน'),
+        priceRow('Role Brief · สรุปตำแหน่งดูบนจอ', 'ฟรี ' + pr.freeBriefPerMonth + ' ครั้ง/เดือน'),
         priceRow('Role Profile · พร้อมสรรหา + ไฟล์ Word', c.costs.silver),
         priceRow('Role Blueprint · ฉบับเต็ม 19 หมวด', c.costs.gold),
         priceRow('อัปเกรด Profile เป็น Blueprint', c.costs.gold - c.costs.silver, '+'),
