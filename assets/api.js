@@ -1499,7 +1499,7 @@
         { userId: 'u_b', email: 'owner@shop-b.example', status: 'active', created_at: day(2), days: 2, stage: 'company', sent: r.sentB ? [{ key: 'r1', at: now() }] : [], unsubscribed: false, next: r.sentB ? { key: 'r2', due: false } : { key: 'r1', due: true } },
         { userId: 'u_c', email: 'hr@shop-c.example', status: 'active', created_at: day(5), days: 5, stage: 'answering', sent: [{ key: 'r1', at: day(4) }, { key: 'r2', at: day(1) }], unsubscribed: false, next: { key: 'r3', due: false } }],
       templates: [
-        { key: 'r1', days: 1, subject: 'เหลืออีกขั้นเดียวก็ได้ JD แรกของคุณ', html: mail('', ['ขอบคุณที่สมัครใช้ Role Intelligence', 'ตอบคำถามเรื่องตำแหน่ง 5 ข้อแรก (ราว 3 นาที) แล้วกดสร้าง Role Brief ได้ฟรี']) },
+        { key: 'r1', days: 1, subject: 'เหลืออีกขั้นเดียวก็ได้ JD แรกของคุณ', html: mail('', ['ขอบคุณที่สมัครใช้ Role Intelligence', 'ตอบคำถามเรื่องตำแหน่ง 4 ข้อแรก (ราว 3 นาที) แล้วกดสร้าง Role Brief ได้ฟรี']) },
         { key: 'r2', days: 3, subject: 'คุณมี 3 เครดิตรออยู่ใน Role Intelligence', html: mail('', ['บัญชีของคุณมี 3 เครดิต และสร้าง Role Brief ได้ฟรีเดือนละ 3 ครั้ง', 'ลองดูตัวอย่าง JD ที่ระบบสร้างได้ก่อนก็ได้']) },
         { key: 'r3', days: 7, subject: 'ติดตรงไหนในการสร้าง JD ไหมครับ', html: mail('', ['เห็นว่าคุณยังไม่ได้สร้าง JD แรก ถ้าติดตรงไหน ตอบอีเมลนี้กลับมาบอกได้เลย เราอ่านทุกฉบับ']) }],
       sample: db.sample ? { title: db.sample.title, tier: db.sample.tier, from: db.sample.from, set_at: db.sample.set_at } : null };

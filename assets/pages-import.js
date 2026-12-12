@@ -139,7 +139,7 @@
 
     /** Full-screen progress while the AI reads (~1 minute). */
     function reading() {
-      var steps = ['อ่านข้อความ', 'ซ่อนชื่อบริษัทก่อนส่งให้ AI', 'จับคู่กับคำถาม 14 ข้อ', 'ตรวจว่าข้อไหนมีอยู่ใน JD เดิมจริง', 'เตรียมคำตอบให้ทบทวน'];
+      var steps = ['อ่านข้อความ', 'ซ่อนชื่อบริษัทก่อนส่งให้ AI', 'จับคู่กับคำถาม JD Quest', 'ตรวจว่าข้อไหนมีอยู่ใน JD เดิมจริง', 'เตรียมคำตอบให้ทบทวน'];
       var i = 0;
       var line = h('p.wait-step', { text: steps[0] });
       var back = h('div.modal-back', { role: 'alertdialog', 'aria-label': 'กำลังอ่าน JD' },

@@ -341,7 +341,7 @@
     api.cached('positions.list', {}, function (rows) {
       if (!rows.length) {
         ui.mount(box, h('section.s-card.dash.s-empty', {}, h('span.s-ico.ai', {}, ui.icon('jds')), h('h2', { text: 'ยังไม่มี JD' }),
-          h('p.muted', { text: 'เริ่มจากชื่อตำแหน่ง ตอบ 5 ข้อ ก็ได้ JD ร่างฟรี' }),
+          h('p.muted', { text: 'เริ่มจากชื่อตำแหน่ง ตอบ 4 ข้อ ก็ได้ Role Brief ฟรี' }),
           h('div.row', {}, ui.button('primary', 'สร้าง JD แรก', function () { app.go('#quest'); }),
             app.me.hasSample ? ui.button('ghost', 'ดูตัวอย่าง JD ก่อน', function () { app.go('#sample'); }, { icon: 'jds' }) : null)));
         return;

@@ -5,38 +5,43 @@
   window.pages = window.pages || {};
 
   /** How each backend question (JD_QUESTIONS id) is asked on screen, per answer language. */
+  // Questions: formal; the "hint" under each one helps people think of an answer (owner 2026-12-12, DESIGN-quest-questions.md 3).
   var QUI = {
     th: {
-      title: { ask: 'ตำแหน่งนี้ชื่ออะไร', kind: 'text', field: 'position_title', placeholder: 'เช่น Store Supervisor' },
-      department: { ask: 'อยู่หน่วยงานไหน รายงานตรงต่อใคร', kind: 'pair', fields: [['department', 'หน่วยงาน', 'เช่น ปฏิบัติการสาขา'], ['reports_to', 'รายงานตรงต่อตำแหน่ง (ไม่บังคับ)', 'เช่น Area Manager']] },
-      people: { ask: 'ตำแหน่งนี้ดูแลคนแบบไหน', kind: 'people' },
-      purpose: { ask: 'ถ้าพรุ่งนี้ตำแหน่งนี้ว่าง อะไรจะสะดุดก่อน', kind: 'chips', field: 'role_purpose_input' },
-      responsibilities: { ask: 'งานหลักมีอะไรบ้าง', kind: 'chips', field: 'key_responsibilities_input' },
-      outputs: { ask: 'ผลลัพธ์ที่ต้องส่งมอบคืออะไร', kind: 'chips', field: 'expected_outputs_input' },
-      kpi: { ask: 'จะรู้ได้อย่างไรว่าทำงานได้ดี', kind: 'chips', field: 'success_indicators_input' },
-      qualifications: { ask: 'คุณสมบัติที่ขาดไม่ได้', kind: 'chips', field: 'qualification_input' },
-      scope: { ask: 'ตำแหน่งนี้รับผิดชอบอะไรบ้าง', kind: 'chips', field: 'scope_of_responsibility_input' },
-      decision: { ask: 'เรื่องไหนตัดสินใจเองได้ เรื่องไหนต้องขออนุมัติ', kind: 'decision' },
-      relationships: { ask: 'ทำงานกับใครบ้าง', kind: 'chips', field: 'internal_working_relationship', extra: ['external_working_relationship', 'ติดต่อคนนอกบริษัทไหม (ไม่บังคับ)', 'เช่น ลูกค้า ซัพพลายเออร์'] },
-      complexity: { ask: 'เรื่องที่ยากหรือเจอบ่อยที่สุดในงานนี้', kind: 'chips', field: 'problem_complexity_input' },
-      conditions: { ask: 'สภาพการทำงานเป็นอย่างไร', kind: 'chips', field: 'working_conditions_input' },
-      risk: { ask: 'ถ้าตำแหน่งนี้พลาด จะกระทบอะไร', kind: 'chips', field: 'risk_compliance_consequence_input' }
+      first: { ask: 'ข้อมูลตำแหน่ง', hint: 'ชื่อตำแหน่ง หน่วยงานที่สังกัด และตำแหน่งที่รายงานตรง (ไม่บังคับ)', kind: 'first',
+        fields: [['position_title', 'ชื่อตำแหน่ง', 'เช่น Store Supervisor'], ['department', 'หน่วยงานที่สังกัด', 'เช่น ปฏิบัติการสาขา'], ['reports_to', 'รายงานตรงต่อตำแหน่ง (ไม่บังคับ)', 'เช่น Area Manager']] },
+      title: { ask: 'ชื่อตำแหน่ง', kind: 'text', field: 'position_title', placeholder: 'เช่น Store Supervisor' },
+      department: { ask: 'หน่วยงานที่สังกัด และตำแหน่งที่รายงานตรง', kind: 'pair', fields: [['department', 'หน่วยงานที่สังกัด', 'เช่น ปฏิบัติการสาขา'], ['reports_to', 'รายงานตรงต่อตำแหน่ง (ไม่บังคับ)', 'เช่น Area Manager']] },
+      people: { ask: 'ตำแหน่งนี้มีผู้ใต้บังคับบัญชาหรือไม่', hint: 'เลือกแบบที่ตรงที่สุด หากมีผู้ใต้บังคับบัญชาโดยตรง ระบุจำนวนด้วย', kind: 'people' },
+      purpose: { ask: 'หากไม่มีตำแหน่งนี้ จะส่งผลกระทบต่องานใดบ้าง', hint: 'ลองนึกถึงช่วงที่ผู้ดำรงตำแหน่งลาพัก งานใดหยุดชะงัก ใครได้รับผลกระทบ', kind: 'chips', field: 'role_purpose_input' },
+      responsibilities: { ask: 'งานหลักที่ปฏิบัติเป็นประจำมีอะไรบ้าง', hint: 'ไล่ตามงานรายวัน รายสัปดาห์ และรายเดือน', kind: 'chips', field: 'key_responsibilities_input' },
+      outputs: { ask: 'ผลงานที่ต้องส่งมอบมีอะไรบ้าง', hint: 'สิ่งที่ส่งต่อให้ผู้อื่นใช้งาน เช่น รายงานยอดขาย ตารางกะ สินค้าพร้อมขายบนชั้นวาง', kind: 'chips', field: 'expected_outputs_input' },
+      kpi: { ask: 'ใช้ตัวชี้วัดใดประเมินว่าปฏิบัติงานได้ดี', hint: 'ตัวเลขที่ผู้บังคับบัญชาติดตาม ยังไม่ต้องระบุค่าเป้าหมาย', kind: 'chips', field: 'success_indicators_input' },
+      qualifications: { ask: 'คุณสมบัติที่จำเป็นสำหรับตำแหน่งนี้', hint: 'วุฒิการศึกษา ประสบการณ์ ทักษะ โปรแกรมที่ใช้ ภาษา ใบอนุญาต', kind: 'chips', field: 'qualification_input' },
+      scope: { ask: 'ตำแหน่งนี้ดูแลรับผิดชอบงานในขอบเขตใดบ้าง', hint: 'ระบุขนาดด้วย เช่น ดูแล 1 สาขา พนักงาน 12 คน งบประมาณ 50,000 บาท/เดือน ระบบ POS', kind: 'chips', field: 'scope_of_responsibility_input' },
+      decision: { ask: 'เรื่องใดตัดสินใจได้เอง และเรื่องใดต้องขออนุมัติ', hint: 'เช่น การลดราคา การรับคืนสินค้า การสั่งซื้อ การจัดกะ', kind: 'decision' },
+      relationships: { ask: 'ต้องประสานงานกับใครบ้าง ทั้งภายในและภายนอก', hint: 'เช่น ฝ่ายจัดซื้อ ฝ่ายบัญชี ลูกค้า ผู้ขาย (ภายนอกไม่บังคับ)', kind: 'chips', field: 'internal_working_relationship', extra: ['external_working_relationship', 'ผู้ที่ต้องประสานงานภายนอกบริษัท (ไม่บังคับ)', 'เช่น ลูกค้า ผู้ขาย หน่วยงานราชการ'] },
+      conditions: { ask: 'สภาพการทำงานเป็นอย่างไร', hint: 'สถานที่ ช่วงเวลา ลักษณะงาน เช่น หน้าร้าน ทำงานเป็นกะ ยืนเป็นเวลานาน', kind: 'chips', field: 'working_conditions_input' },
+      complexity: { ask: 'ปัญหาที่ท้าทายหรือพบบ่อยในงานนี้มีอะไรบ้าง', hint: 'เช่น ลูกค้าร้องเรียน สินค้าขาด พนักงานลาออกกะทันหัน', kind: 'chips', field: 'problem_complexity_input' },
+      risk: { ask: 'หากเกิดความผิดพลาด จะเกิดความเสียหายด้านใด', hint: 'การเงิน สินค้า ความปลอดภัย กฎหมาย ชื่อเสียง', kind: 'chips', field: 'risk_compliance_consequence_input' }
     },
     en: {
-      title: { ask: 'What is this position called?', kind: 'text', field: 'position_title', placeholder: 'e.g. Store Supervisor' },
-      department: { ask: 'Which department is it in, and who does it report to?', kind: 'pair', fields: [['department', 'Department', 'e.g. Branch Operations'], ['reports_to', 'Reports to (optional)', 'e.g. Area Manager']] },
-      people: { ask: 'Does this position manage people?', kind: 'people' },
-      purpose: { ask: 'If this position were empty tomorrow, what would stop or slow down first?', kind: 'chips', field: 'role_purpose_input' },
-      responsibilities: { ask: 'What are the main responsibilities?', kind: 'chips', field: 'key_responsibilities_input' },
-      outputs: { ask: 'What results must this position deliver?', kind: 'chips', field: 'expected_outputs_input' },
-      kpi: { ask: 'How do you know the job is done well?', kind: 'chips', field: 'success_indicators_input' },
-      qualifications: { ask: 'Which qualifications are a must?', kind: 'chips', field: 'qualification_input' },
-      scope: { ask: 'What is this position responsible for?', kind: 'chips', field: 'scope_of_responsibility_input' },
-      decision: { ask: 'What can it decide alone, and what needs approval?', kind: 'decision' },
-      relationships: { ask: 'Who does it work with?', kind: 'chips', field: 'internal_working_relationship', extra: ['external_working_relationship', 'Contacts outside the company (optional)', 'e.g. customers, suppliers'] },
-      complexity: { ask: 'What are the hardest or most frequent problems in this job?', kind: 'chips', field: 'problem_complexity_input' },
-      conditions: { ask: 'What are the working conditions like?', kind: 'chips', field: 'working_conditions_input' },
-      risk: { ask: 'If this position makes a mistake, what is affected?', kind: 'chips', field: 'risk_compliance_consequence_input' }
+      first: { ask: 'Position details', hint: 'Job title, department, and the position it reports to (optional)', kind: 'first',
+        fields: [['position_title', 'Job title', 'e.g. Store Supervisor'], ['department', 'Department', 'e.g. Branch Operations'], ['reports_to', 'Reports to (optional)', 'e.g. Area Manager']] },
+      title: { ask: 'Job title', kind: 'text', field: 'position_title', placeholder: 'e.g. Store Supervisor' },
+      department: { ask: 'Department and reporting line', kind: 'pair', fields: [['department', 'Department', 'e.g. Branch Operations'], ['reports_to', 'Reports to (optional)', 'e.g. Area Manager']] },
+      people: { ask: 'Does this position have subordinates?', hint: 'Choose the closest option. If it has direct reports, give the number.', kind: 'people' },
+      purpose: { ask: 'Without this position, which work would be affected?', hint: 'Think of a time the job holder was on leave: what stopped, and who was affected?', kind: 'chips', field: 'role_purpose_input' },
+      responsibilities: { ask: 'What are the main duties performed regularly?', hint: 'Go through daily, weekly and monthly work.', kind: 'chips', field: 'key_responsibilities_input' },
+      outputs: { ask: 'What outputs must this position deliver?', hint: 'Things handed to others to use, e.g. sales reports, shift schedules, stocked shelves.', kind: 'chips', field: 'expected_outputs_input' },
+      kpi: { ask: 'Which indicators show that the work is done well?', hint: 'Numbers the manager follows. No targets needed yet.', kind: 'chips', field: 'success_indicators_input' },
+      qualifications: { ask: 'What qualifications does this position require?', hint: 'Education, experience, skills, software, languages, licences.', kind: 'chips', field: 'qualification_input' },
+      scope: { ask: 'What is the scope of this position\'s responsibility?', hint: 'Give the size, e.g. 1 branch, 12 staff, a budget of 50,000 baht a month, the POS system.', kind: 'chips', field: 'scope_of_responsibility_input' },
+      decision: { ask: 'What can it decide alone, and what needs approval?', hint: 'e.g. discounts, returns, purchasing, shift planning.', kind: 'decision' },
+      relationships: { ask: 'Whom must it coordinate with, inside and outside the company?', hint: 'e.g. purchasing, accounting, customers, suppliers (outside is optional).', kind: 'chips', field: 'internal_working_relationship', extra: ['external_working_relationship', 'Contacts outside the company (optional)', 'e.g. customers, suppliers, government offices'] },
+      conditions: { ask: 'What are the working conditions?', hint: 'Place, hours and type of work, e.g. on the shop floor, shift work, standing for long periods.', kind: 'chips', field: 'working_conditions_input' },
+      complexity: { ask: 'What challenging or frequent problems come up in this job?', hint: 'e.g. customer complaints, stock-outs, staff leaving at short notice.', kind: 'chips', field: 'problem_complexity_input' },
+      risk: { ask: 'If a mistake is made, what kind of damage could result?', hint: 'Financial, stock, safety, legal, reputation.', kind: 'chips', field: 'risk_compliance_consequence_input' }
     }
   };
   var APPROVAL = { th: 'ขออนุมัติ: ', en: 'Approval: ' };
@@ -55,19 +60,20 @@
       sketch: 'เส้นประ = หมวดที่ยังรอข้อมูล · ตัวหมึก = หมวดที่เขียนได้แล้ว',
       stop: 'ถึงจุดพักแล้ว', readyToCreate: function (t) { return t + ' พร้อมสร้างแล้ว'; },
       enough: function (n, name, left, next, nextName) { return 'ข้อมูลตอนนี้พอสำหรับ ' + n + ' หมวด (' + name + ') สร้างตอนนี้ได้เลย หรือตอบต่ออีก ' + left + ' ข้อเพื่อปลดล็อก ' + next + ' (' + nextName + ')'; },
+      enoughBrief: function (left, next) { return 'ข้อมูลตอนนี้พอสำหรับ Role Brief สรุปตำแหน่ง 5 หัวข้อ ดูบนจอ (ฟรี) สร้างตอนนี้ได้เลย หรือตอบต่ออีก ' + left + ' ข้อเพื่อได้ ' + next + ' JD ฉบับเต็มที่แก้และดาวน์โหลด Word ได้'; },
       create: 'สร้าง ', credits: ' เครดิต', free: 'ฟรี', answerMore: function (n, next) { return 'ตอบต่ออีก ' + n + ' ข้อ → ' + next; },
       allAnswered: 'ตอบครบทุกข้อแล้ว', fullReady: 'ข้อมูลครบสำหรับ JD ฉบับเต็ม หรือเลือกระดับอื่นด้านล่างก็ได้', goBack: 'ย้อนกลับไปแก้คำตอบ',
-      qOf: function (a, b) { return 'ข้อ ' + a + ' จาก ' + b; }, required: 'จำเป็น', back: 'ย้อนกลับ', skip: 'ไม่แน่ใจ ข้ามไปก่อน', next: 'ถัดไป', done: 'เสร็จ',
+      qOf: function (a, b) { return 'ข้อ ' + a + ' จาก ' + b; }, toTier: function (n, l) { return n > 1 ? 'อีก ' + n + ' ข้อ ได้ ' + l : 'ข้อสุดท้ายของ ' + l; }, required: 'จำเป็น', back: 'ย้อนกลับ', skip: 'ไม่แน่ใจ ข้ามไปก่อน', next: 'ถัดไป', done: 'เสร็จ',
       requiredToast: 'ข้อนี้จำเป็น ตอบก่อนไปต่อ', basic: 'ข้อมูลพื้นฐานที่ทุกระดับต้องใช้', unlocks: function (s) { return 'ตอบข้อนี้ ปลดล็อกหมวด ' + s; },
-      people: [['NONE', 'ไม่มีหน้าที่ดูแลคน', 'รับผิดชอบผลงานของตัวเอง'], ['PROJECT_OR_FUNCTIONAL_LEAD', 'นำทีมงานหรือโครงการ', 'ไม่มีลูกน้องโดยตรง'], ['DIRECT_REPORTS', 'มีลูกน้องโดยตรง', 'มอบหมาย ติดตาม และพัฒนาทีม']],
-      peopleAria: 'รูปแบบการดูแลคน', reportCount: 'จำนวนลูกน้องโดยตรง', reportCountPh: 'เช่น 5 หรือ 6-10 คน', howTeam: 'ดูแลทีมอย่างไร', howLead: 'นำทีมหรือโครงการอย่างไร',
+      people: [['NONE', 'ไม่มีผู้ใต้บังคับบัญชา', 'รับผิดชอบผลงานของตนเอง'], ['PROJECT_OR_FUNCTIONAL_LEAD', 'นำทีมงานหรือโครงการ', 'ไม่มีผู้ใต้บังคับบัญชาโดยตรง'], ['DIRECT_REPORTS', 'มีผู้ใต้บังคับบัญชาโดยตรง', 'มอบหมาย ติดตาม และพัฒนาทีม']],
+      peopleAria: 'ผู้ใต้บังคับบัญชา', reportCount: 'จำนวนผู้ใต้บังคับบัญชาโดยตรง', reportCountPh: 'เช่น 5 หรือ 6-10 คน', howTeam: 'ดูแลทีมอย่างไร', howLead: 'นำทีมหรือโครงการอย่างไร',
       teamPh: 'เช่น จัดตารางกะ มอบหมายงาน สอนงานพนักงานใหม่',
       typeBelow: 'พิมพ์คำตอบของคุณด้านล่าง', titleFirst: 'ใส่ชื่อตำแหน่งก่อน ระบบจะเสนอตัวเลือกให้',
       aiThinking: 'AI กำลังคิดตัวเลือกให้ ราว 5–15 วินาที', noWait: 'ไม่ต้องรอก็ได้ พิมพ์คำตอบเองในช่องด้านล่างได้เลย ตัวเลือกจาก AI จะขึ้นมาให้เลือกเพิ่มเมื่อพร้อม',
       typeNow: 'พิมพ์เองเลย', ownDecision: 'พิมพ์เอง (ขึ้นต้นด้วย "ขออนุมัติ:" ถ้าต้องขออนุมัติ)', ownPh: 'พิมพ์เพิ่มเอง แล้วกด Enter', ownLabel: 'เพิ่มคำตอบเอง', add: 'เพิ่ม',
       fromTitle: 'AI เสนอจากชื่อตำแหน่ง', fromAnswers: 'AI เสนอต่อยอดจากคำตอบก่อนหน้าของคุณ', pickReal: ' · เลือกเฉพาะที่ตรงกับงานจริง',
       preparingTitle: 'AI กำลังเตรียมตัวเลือกสำหรับตำแหน่งนี้…', preparingAnswers: 'AI กำลังเตรียมตัวเลือกจากคำตอบของคุณ…',
-      genHead: 'สร้าง JD', genAny: 'สร้างได้ทุกเมื่อ ไม่ต้องตอบครบ หมวดที่ข้อมูลไม่พอจะไม่อยู่ในเอกสาร', genNeed: 'ตอบคำถามที่จำเป็น 5 ข้อแรกให้ครบก่อน',
+      genHead: 'สร้าง JD', genAny: 'สร้างได้ทุกเมื่อ ไม่ต้องตอบครบ หมวดที่ข้อมูลไม่พอจะไม่อยู่ในเอกสาร', genNeed: 'ตอบคำถามที่จำเป็น 4 ข้อแรกให้ครบก่อน',
       sample: 'ดูตัวอย่าง JD ที่ระบบสร้าง', regenerate: 'สร้างใหม่', savingWait: 'กำลังบันทึก ลองอีกครั้งใน 1 วินาที',
       upgradeNote: function (had, t) { return 'อัปเกรดจาก ' + had + ': หมวดเดิมทุกหมวดคงไว้ตามเดิม รวมส่วนที่คุณแก้ไว้ AI เขียนเฉพาะหมวดใหม่ของ ' + t; },
       rewriteNote: 'สร้างใหม่ทั้งฉบับ: AI จะเขียนทุกหมวดใหม่ รวมหมวดที่คุณแก้ไว้ ฉบับเดิมยังเปิดดูและกลับไปใช้ได้ในประวัติเวอร์ชัน',
@@ -83,6 +89,8 @@
       jdLocked: function (l) { return 'JD นี้เป็นภาษา' + l + ' เปลี่ยนภาษาได้ที่หน้า JD (1 เครดิต)'; },
       langHint: 'ตอบภาษาไหนก็ได้ AI เขียน JD เป็นภาษาที่เลือกให้',
       checking: 'กำลังเช็กเครดิต…', savingFirst: 'กำลังบันทึกคำตอบ…', saveStuck: 'บันทึกคำตอบไม่สำเร็จ ยังไม่ได้สร้าง JD และไม่เสียเครดิต ลองกดอีกครั้ง',
+      moreShort: 'กำลังหา…',
+      keptPicks: 'คำตอบที่เลือกไว้ยังอยู่ครบ ตัวเลือกใหม่จะขึ้นต่อจากนี้ หรือพิมพ์เองในช่องด้านล่างได้เลย',
       more: 'ขอตัวเลือกเพิ่ม', moreBusy: 'AI กำลังหาตัวเลือกเพิ่ม ราว 5–15 วินาที…', moreAdded: function (n) { return 'เพิ่ม ' + n + ' ตัวเลือกใหม่ต่อท้าย อันที่เลือกไว้ยังอยู่ครบ'; },
       moreNone: 'AI ไม่มีตัวเลือกใหม่ให้แล้ว พิมพ์เองได้เลย', moreLimit: 'วันนี้ขอตัวเลือกจาก AI ครบโควตาแล้ว พิมพ์เองได้เลย', moreFail: 'ขอตัวเลือกเพิ่มไม่สำเร็จ ลองใหม่อีกครั้ง',
       editChip: function (x) { return 'แก้ข้อความ: ' + x; }, editing: 'แก้ข้อความในช่องด้านล่าง แล้วกด "บันทึกที่แก้"', saveEdit: 'บันทึกที่แก้', cancelEdit: 'ยกเลิก'
@@ -98,9 +106,10 @@
       sketch: 'Dashed = waiting for information · Solid = ready to write',
       stop: 'Checkpoint', readyToCreate: function (t) { return t + ' is ready'; },
       enough: function (n, name, left, next, nextName) { return 'You have enough for ' + n + ' sections (' + name + '). Create it now, or answer ' + left + ' more questions to unlock ' + next + ' (' + nextName + ').'; },
+      enoughBrief: function (left, next) { return 'You have enough for a Role Brief: a 5-topic role summary on screen (free). Create it now, or answer ' + left + ' more questions for ' + next + ', a full JD you can edit and download as Word.'; },
       create: 'Create ', credits: ' credits', free: 'free', answerMore: function (n, next) { return 'Answer ' + n + ' more → ' + next; },
       allAnswered: 'All questions answered', fullReady: 'You have everything for the full JD, or choose another level below.', goBack: 'Go back and edit answers',
-      qOf: function (a, b) { return 'Question ' + a + ' of ' + b; }, required: 'Required', back: 'Back', skip: 'Not sure, skip for now', next: 'Next', done: 'Done',
+      qOf: function (a, b) { return 'Question ' + a + ' of ' + b; }, toTier: function (n, l) { return n > 1 ? n + ' more to ' + l : 'Last question for ' + l; }, required: 'Required', back: 'Back', skip: 'Not sure, skip for now', next: 'Next', done: 'Done',
       requiredToast: 'This question is required', basic: 'Basic information every level needs', unlocks: function (s) { return 'Unlocks section ' + s; },
       people: [['NONE', 'No people management', 'Responsible for own work'], ['PROJECT_OR_FUNCTIONAL_LEAD', 'Leads a team or project', 'No direct reports'], ['DIRECT_REPORTS', 'Has direct reports', 'Assigns, follows up and develops the team']],
       peopleAria: 'People management', reportCount: 'Number of direct reports', reportCountPh: 'e.g. 5 or 6-10 people', howTeam: 'How does it manage the team?', howLead: 'How does it lead the team or project?',
@@ -110,7 +119,7 @@
       typeNow: 'Type my own', ownDecision: 'Type your own (start with "Approval:" if it needs approval)', ownPh: 'Type your own, then press Enter', ownLabel: 'Add your own answer', add: 'Add',
       fromTitle: 'AI suggestions from the job title', fromAnswers: 'AI suggestions based on your earlier answers', pickReal: ' · pick only what fits the real job',
       preparingTitle: 'AI is preparing options for this position…', preparingAnswers: 'AI is preparing options from your answers…',
-      genHead: 'Create JD', genAny: 'You can create it any time; sections without enough information are left out.', genNeed: 'Answer the first 5 required questions first',
+      genHead: 'Create JD', genAny: 'You can create it any time; sections without enough information are left out.', genNeed: 'Answer the first 4 required questions first',
       sample: 'See a sample JD', regenerate: 'Rewrite', savingWait: 'Saving, try again in a second',
       upgradeNote: function (had, t) { return 'Upgrade from ' + had + ': every existing section stays as it is, including your edits. AI writes only the new sections of ' + t + '.'; },
       rewriteNote: 'Rewrite: AI writes every section again, including the ones you edited. The old version stays in the version history.',
@@ -126,6 +135,8 @@
       jdLocked: function (l) { return 'This JD is in ' + l + '. Change its language on the JD page (1 credit).'; },
       langHint: 'Answer in either language; AI writes the JD in the language you choose.',
       checking: 'Checking credits…', savingFirst: 'Saving your answers…', saveStuck: 'Your answers could not be saved. No JD was made and no credits were used. Please try again.',
+      moreShort: 'Finding…',
+      keptPicks: 'Your picks stay. New options will appear here, or type your own below.',
       more: 'More options', moreBusy: 'AI is finding more options, about 5–15 seconds…', moreAdded: function (n) { return n + ' new options added at the end; your picks stay as they are'; },
       moreNone: 'AI has no new options; type your own', moreLimit: 'Today\'s AI options limit is reached; type your own', moreFail: 'Could not get more options, try again',
       editChip: function (x) { return 'Edit: ' + x; }, editing: 'Edit the text below, then press "Save edit"', saveEdit: 'Save edit', cancelEdit: 'Cancel'
@@ -145,13 +156,35 @@
     return v !== undefined && v !== null && String(v).trim() !== '';
   }
 
+  /**
+   * One question per page, except page 1: job title + department + reports to (owner 2026-12-12,
+   * docs/DESIGN-quest-questions.md 3). The questions, their ids and fields stay as they are; only the screen groups them.
+   */
+  var FIRST_PAGE = ['title', 'department'];
+  var PAGE_ORDER = ['title', 'department', 'people', 'purpose', 'responsibilities', 'outputs', 'kpi', 'qualifications',
+    'scope', 'decision', 'relationships', 'conditions', 'complexity', 'risk'];
+  function orderQs_(list) {
+    var rank = function (q) { var i = PAGE_ORDER.indexOf(q.id); return i < 0 ? 99 : i; };
+    return list.map(function (q, i) { return { q: q, i: i }; })
+      .sort(function (a, b) { return (rank(a.q) - rank(b.q)) || (a.i - b.i); }).map(function (x) { return x.q; });
+  }
+  function pagesOf_(list) {
+    var out = [];
+    list.forEach(function (q) {
+      if (FIRST_PAGE.indexOf(q.id) >= 0 && out.length && FIRST_PAGE.indexOf(out[0][0].id) >= 0 && out.length === 1) out[0].push(q);
+      else out.push([q]);
+    });
+    return out;
+  }
+
   window.pages.quest = function (view, positionId) {
-    var meta, qs, st = { pos: null, idx: 0, chips: {}, loadingChips: false, saving: '', dirty: false };
+    var meta, qs, pages, st = { pos: null, idx: 0, chips: {}, loadingChips: false, saving: '', dirty: false };
     ui.mount(view, [ui.pageHead(positionId ? T.th.autosave : T.th.newAutosave, positionId ? ' ' : T.th.createJd), h('p.muted', { text: T.th.loading })]);
 
     app.loadQuestions().then(function (m) {
       meta = m;
-      qs = m.questions;
+      qs = orderQs_(m.questions);
+      pages = pagesOf_(qs);
       if (positionId) return api.call('positions.get', { id: positionId }).then(function (p) { st.pos = p; });
       st.pos = { id: '', answers: {}, skipped: [], paidTier: '', jdLang: (app.me.org && app.me.org.jd_lang) || 'th', answerLang: 'th' };
     }).then(function () {
@@ -182,9 +215,11 @@
     }
     function skipped(q) { return st.pos.skipped.indexOf(q.id) >= 0; }
     function firstOpen() {
-      for (var i = 0; i < qs.length; i++) if (!answered(qs[i]) && !skipped(qs[i])) return i;
-      return qs.length;
+      for (var i = 0; i < pages.length; i++) if (pages[i].some(function (q) { return !answered(q) && !skipped(q); })) return i;
+      return pages.length;
     }
+    function curPage() { return pages[st.idx] || []; }
+    function onPage(q) { return curPage().indexOf(q) >= 0; }
     // ---------- a position made from an old JD (pages-import.js): every filled-in answer is reviewed in order ----------
     st.pendingImport = {};
     function imp() { return st.pos && st.pos.imported; }
@@ -194,8 +229,8 @@
     function waitingReview() { return imp() ? qs.filter(needsReview) : []; }
     /** The first question not passed yet: a filled-in answer not reviewed, or an open question. */
     function reviewFrontier() {
-      for (var i = 0; i < qs.length; i++) if (needsReview(qs[i]) || (!answered(qs[i]) && !skipped(qs[i]))) return i;
-      return qs.length;
+      for (var i = 0; i < pages.length; i++) if (pages[i].some(function (q) { return needsReview(q) || (!answered(q) && !skipped(q)); })) return i;
+      return pages.length;
     }
     function markReviewed(q) {
       var it = item(q);
@@ -418,8 +453,9 @@
       var ready = meta.sections.filter(function (s) { return sectionState(s) === 'ready'; }).length;
       ui.mount(els.meter, [
         h('div.row-between', {}, h('span.meter-label', { text: t().meter(ready, meta.sections.length) }),
-          h('div.steps', { 'aria-hidden': 'true' }, qs.map(function (q, i) {
-            return h('i.' + (i === st.idx ? 'now' : needsReview(q) ? (item(q).status === 'check' ? 'chk' : 'pre') : answered(q) ? 'done' : skipped(q) ? 'skip' : 'todo'));
+          h('div.steps', { 'aria-hidden': 'true' }, pages.map(function (pg, i) {
+            var rev = pg.filter(needsReview)[0];
+            return h('i.' + (i === st.idx ? 'now' : rev ? (item(rev).status === 'check' ? 'chk' : 'pre') : pg.every(answered) ? 'done' : pg.some(skipped) ? 'skip' : 'todo'));
           }))),
         h('div.meter', { role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(meta.sections.length), 'aria-valuenow': String(ready) },
           h('span', { style: 'width:' + Math.round(ready / meta.sections.length * 100) + '%' }))
@@ -485,18 +521,18 @@
     /** Moves on; when the user finishes the last question of a level, stop and offer to create that level. */
     function advance(from) {
       var next = from + 1;
-      var finishedTier = qs[from].tier;
-      var crossing = next >= qs.length || qs[next].tier !== finishedTier;
+      var finishedTier = pages[from][0].tier;
+      var crossing = next >= pages.length || pages[next][0].tier !== finishedTier;
       st.idx = next;
-      st.milestone = crossing && requiredDone() && next < qs.length && !waitingReview().length ? finishedTier : '';
+      st.milestone = crossing && requiredDone() && next < pages.length && !waitingReview().length ? finishedTier : '';
       // Prepare the next stage's chips while the user reads the level stop.
-      if (next < qs.length && stageOf(qs[next]) && A().position_title) ensureChips(stageOf(qs[next]));
+      if (next < pages.length && stageOf(pages[next][0]) && A().position_title) ensureChips(stageOf(pages[next][0]));
       change(); renderCard(); renderGenerate(); renderReview();
     }
 
     function milestoneCard(tier) {
       var nextTier = ui.TIERS[ui.TIERS.indexOf(tier) + 1];
-      var left = qs.filter(function (q) { return q.tier === nextTier; }).length;
+      var left = pages.filter(function (pg) { return pg[0].tier === nextTier; }).length;
       var ready = meta.sections.filter(function (s) { return sectionState(s) === 'ready' && ui.TIERS.indexOf(s.tier) <= ui.TIERS.indexOf(tier); }).length;
       var credits = meta.tierCredits[tier];
       ui.mount(els.card, [
@@ -504,7 +540,7 @@
           h('span.muted', { text: t().stop })),
         h('h2.ask', { text: t().readyToCreate(ui.TIER[tier].label) }),
         en() ? null : onboard.tip('quest-milestone', 'สร้างตอนนี้เลยก็ได้ หรือตอบต่อก็ได้ ถ้าสร้างแล้วอยากได้ระดับสูงขึ้น อัปเกรดทีหลังได้ จ่ายเฉพาะส่วนต่าง และหมวดที่สร้างแล้วไม่เปลี่ยน'),
-        h('p', { text: t().enough(ready, tierName(tier), left, ui.TIER[nextTier].label, tierName(nextTier)) }),
+        h('p', { text: tier === 'bronze' ? t().enoughBrief(left, ui.TIER[nextTier].label) : t().enough(ready, tierName(tier), left, ui.TIER[nextTier].label, tierName(nextTier)) }),
         h('div.milestone-actions', {},
           priceButton('primary', t().create + ui.TIER[tier].label, credits, function (e) { generate(tier, e.currentTarget); }, t().free, t().credits.trim()),
           ui.button('', t().answerMore(left, ui.TIER[nextTier].label), function () { st.milestone = ''; renderCard(); renderMeter(); }))
@@ -513,7 +549,7 @@
 
     function renderCard() {
       if (st.milestone) { milestoneCard(st.milestone); return; }
-      if (st.idx >= qs.length) {
+      if (st.idx >= pages.length) {
         ui.mount(els.card, [
           h('div.stamp-row', {}, h('span.stamp', {}, h('span.stamp-top', { text: 'READY' }), h('span.stamp-main', { text: 'Role Blueprint' })),
             h('span.muted', { text: t().allAnswered })),
@@ -521,42 +557,48 @@
           h('p', { text: t().fullReady }),
           h('div.milestone-actions', {},
             priceButton('primary', t().create + 'Role Blueprint', meta.tierCredits.gold, function (e) { generate('gold', e.currentTarget); }, t().free, t().credits.trim()),
-            ui.button('ghost', t().goBack, function () { st.idx = qs.length - 1; renderCard(); renderMeter(); }))
+            ui.button('ghost', t().goBack, function () { st.idx = pages.length - 1; renderCard(); renderMeter(); }))
         ]);
         return;
       }
-      var q = qs[st.idx];
-      var ux = QUI[L()][q.id];
+      var pg = curPage();
+      var q = pg[0];
+      var ux = pg.length > 1 ? QUI[L()].first : QUI[L()][q.id];
       var body;
-      if (ux.kind === 'text') body = textField(ux.field, ux.placeholder, 'q-' + q.id);
+      if (pg.length > 1) body = h('div.stack', {}, ux.fields.map(pairField));
+      else if (ux.kind === 'text') body = textField(ux.field, ux.placeholder, 'q-' + q.id);
       else if (ux.kind === 'pair') body = h('div.stack', {}, ux.fields.map(pairField));
       else if (ux.kind === 'people') body = peopleField();
       else if (ux.kind === 'decision') body = chipsField(q, 'decision_making_own_authority', true);
       else body = chipsField(q, ux.field, false, ux.extra);
 
-      var isLast = st.idx === qs.length - 1;
+      var isLast = st.idx === pages.length - 1;
+      var pageRequired = pg.some(function (x) { return x.required; });
+      var tierLeft = pages.filter(function (x, i) { return i >= st.idx && x[0].tier === q.tier; }).length;
       ui.mount(els.card, [
         h('div.qmeta', {},
           ui.tierPill(q.tier),
-          h('span', { text: t().qOf(st.idx + 1, qs.length) }),
-          q.required ? ui.tag('', t().required) : null),
+          h('span', { text: t().qOf(st.idx + 1, pages.length) }),
+          pageRequired ? ui.tag('', t().required) : null,
+          h('span.muted.small.q-left', { text: t().toTier(tierLeft, ui.TIER[q.tier].label) })),
         en() ? null : onboard.tip('quest-how', 'ตอบทีละข้อ: กดเลือกตัวเลือกได้หลายข้อ หรือพิมพ์เองก็ได้ ข้อไหนไม่แน่ใจกด "ข้ามไปก่อน" ระบบบันทึกให้อัตโนมัติ กลับมาแก้ทีหลังได้'),
         h('div.q-ask', {}, h('span.q-no', { 'aria-hidden': 'true', text: String(st.idx + 1) }), h('h2.ask', { text: ux.ask })),
-        reviewNote(q),
+        ux.hint ? h('p.q-hint', { text: ux.hint }) : null,
+        pg.map(reviewNote),
         body,
         unlockHint(q),
         h('div.row', {},
           st.idx > 0 ? ui.button('ghost', t().back, function () { st.idx--; st.milestone = ''; renderCard(); renderMeter(); }) : null,
-          q.required ? null : prefilled(q) ? ui.button('', 'ไม่ใช้คำตอบนี้ ข้ามไป', function () { dropImported(q); }) : ui.button('', t().skip, function () {
+          pageRequired ? null : prefilled(q) ? ui.button('', 'ไม่ใช้คำตอบนี้ ข้ามไป', function () { dropImported(q); }) : ui.button('', t().skip, function () {
             if (st.pos.skipped.indexOf(q.id) < 0) st.pos.skipped.push(q.id);
             advance(st.idx);
           }),
           h('span.spacer'),
-          ui.button('primary', needsReview(q) ? 'ใช้คำตอบนี้ ถัดไป' : isLast ? t().done : t().next, function () {
-            if (!q.required && prefilled(q) && !answered(q)) { dropImported(q); return; }   // cleared it: same as not using it
-            if (q.required && !answered(q)) { ui.toast(t().requiredToast, 'err'); return; }
-            markReviewed(q);
-            st.pos.skipped = st.pos.skipped.filter(function (id) { return !(id === q.id && answered(q)); });
+          ui.button('primary', pg.some(needsReview) ? 'ใช้คำตอบนี้ ถัดไป' : isLast ? t().done : t().next, function () {
+            if (!pageRequired && prefilled(q) && !answered(q)) { dropImported(q); return; }   // cleared it: same as not using it
+            if (pg.some(function (x) { return x.required && !answered(x); })) { ui.toast(t().requiredToast, 'err'); return; }
+            pg.forEach(markReviewed);
+            st.pos.skipped = st.pos.skipped.filter(function (id) { return !pg.some(function (x) { return id === x.id && answered(x); }); });
             advance(st.idx);
           }))
       ]);
@@ -608,13 +650,16 @@
       var stage = stageOf(q);
       function drawChips() {
         var sel = selected();
+        // A new set is on its way (new position, or earlier answers changed): the old AI options are hidden until it
+        // comes, so nobody picks options made for other answers; what the user picked stays (owner 2026-12-12).
+        var waitSet = st.loadingChips;
         // AI chips may use either prefix; show them with this screen's prefix so they match the selected ones.
-        var ai = (st.chips[q.id] || []).map(function (x) { return decision && APPROVAL_RE.test(x) ? PREFIX + x.replace(APPROVAL_RE, '') : x; });
+        var ai = waitSet ? [] : (st.chips[q.id] || []).map(function (x) { return decision && APPROVAL_RE.test(x) ? PREFIX + x.replace(APPROVAL_RE, '') : x; });
         var all = ai.concat(sel).filter(function (x, i, a) { return x && a.indexOf(x) === i; });
         ui.mount(wrap, all.map(function (x) {
           var on = sel.indexOf(x) >= 0;
           // the chip toggles; the pencil copies its text into the box below to edit (owner 2026-12-10)
-          return h('span.chip-item' + (editing === x ? '.editing' : ''), {},
+          return h('span.chip-item' + (editing === x ? '.editing' : '') + (fresh.indexOf(x) >= 0 ? '.chip-new' : ''), {},
             h('button.chip' + (on ? '.on' : ''), { type: 'button', 'aria-pressed': String(on), text: x, onclick: function () {
               var cur = selected();
               setSelected(on ? cur.filter(function (y) { return y !== x; }) : cur.concat([x]));
@@ -622,15 +667,23 @@
             } }),
             h('button.chip-edit', { type: 'button', title: t().editChip(x), 'aria-label': t().editChip(x), onclick: function () { startEdit(x); } }, ui.icon('edit')));
         }));
-        if (!all.length && !st.loadingChips) wrap.appendChild(h('span.muted.small', { text: A().position_title ? t().typeBelow : t().titleFirst }));
-        if (!all.length && st.loadingChips) {
+        if (!all.length && !waitSet) wrap.appendChild(h('span.muted.small', { text: A().position_title ? t().typeBelow : t().titleFirst }));
+        if (waitSet) {
           wrap.appendChild(h('div.chip-wait', { role: 'status' },
+            h('p.chip-wait-head', {}, h('span.mini-spin', { 'aria-hidden': 'true' }), h('strong', { text: t().aiThinking })),
             h('div.chip-ghosts', { 'aria-hidden': 'true' }, [70, 110, 90, 130, 80].map(function (w) { return h('span', { style: 'width:' + w + 'px' }); })),
-            h('p', {}, h('strong', { text: t().aiThinking })),
-            h('p.small', { text: t().noWait }),
+            h('p.small', { text: sel.length ? t().keptPicks : t().noWait }),
             h('div', {}, ui.button('ghost.small-btn', t().typeNow, function () { own.focus(); }, { icon: 'edit' }))));
         }
+        // "More options": the new ones come at the end of the list; until then a waiting row sits where they will appear
+        if (moreLoading) {
+          wrap.appendChild(h('div.chip-wait.chip-wait-more', { role: 'status' },
+            h('p.chip-wait-head', {}, h('span.mini-spin', { 'aria-hidden': 'true' }), h('strong', { text: t().moreBusy })),
+            h('div.chip-ghosts', { 'aria-hidden': 'true' }, [90, 120, 80].map(function (w) { return h('span', { style: 'width:' + w + 'px' }); }))));
+        }
       }
+      var fresh = [];          // options just added by "more options": marked until the user leaves this question
+      var moreLoading = false;
       var editing = '';   // the chip whose text is in the box being edited
       var own = h('input', { type: 'text', id: 'q-own', placeholder: decision ? t().ownDecision : t().ownPh,
         onkeydown: function (e) {
@@ -675,15 +728,18 @@
         var answers = {};
         stageFields(stage).forEach(function (k) { if (A()[k] !== undefined) answers[k] = A()[k]; });
         var shown = (st.chips[q.id] || []).concat(selected());
-        moreNote.textContent = t().moreBusy;
-        ui.busy(moreBtn, t().moreBusy, function () {
+        moreNote.textContent = '';
+        moreLoading = true; drawChips();
+        ui.busy(moreBtn, t().moreShort, function () {
           return api.call('quest.suggestMore', { question: q.id, answers: answers, shown: shown, lang: L() });
         }).then(function (r) {
-          var fresh = (r.items || []).filter(function (x) { return (st.chips[q.id] || []).indexOf(x) < 0; });
-          st.chips[q.id] = (st.chips[q.id] || []).concat(fresh);
-          moreNote.textContent = r.limited ? t().moreLimit : fresh.length ? t().moreAdded(fresh.length) : t().moreNone;
-          if (qs[st.idx] === q) drawChips();
-        }, function () { moreNote.textContent = t().moreFail; });
+          var add = (r.items || []).filter(function (x) { return (st.chips[q.id] || []).indexOf(x) < 0 && selected().indexOf(x) < 0; });
+          st.chips[q.id] = (st.chips[q.id] || []).concat(add);   // after the ones already there
+          fresh = fresh.concat(add);
+          moreLoading = false;
+          moreNote.textContent = r.limited ? t().moreLimit : add.length ? t().moreAdded(add.length) : t().moreNone;
+          if (onPage(q)) drawChips();
+        }, function () { moreLoading = false; moreNote.textContent = t().moreFail; if (onPage(q)) drawChips(); });
       }, { icon: 'ai' });
       drawChips();
       var label = stage === 1 ? t().fromTitle : t().fromAnswers;
@@ -696,7 +752,7 @@
         ensureChips(stage).then(function () {
           st.loadingChips = false;
           status.textContent = (st.chips[q.id] || []).length ? label + t().pickReal : '';
-          if (qs[st.idx] === q && !st.milestone) drawChips();
+          if (onPage(q) && !st.milestone) drawChips();
         });
       }
       var canMore = stage && A().position_title;

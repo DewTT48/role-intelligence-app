@@ -233,6 +233,10 @@ html .s-search { flex: 1 1 260px; max-width: 380px; font-size: 15px; padding: 10
 html.poster .ask { color: var(--s-ink); }
 .q-ask { display: flex; gap: 12px; align-items: flex-start; }
 .q-ask .ask { margin: 0; }
+/* helper under the question (2026-12-12): plain, lines up with the question text, not with the pink number */
+.q-hint { margin: -2px 0 0 50px; color: var(--s-muted); font-size: 15px; line-height: 1.5; max-width: 640px; }
+.q-left { margin-left: auto; }
+@media (max-width: 600px) { .q-hint { margin-left: 0; } }
 .q-no { width: 38px; height: 38px; flex: none; display: grid; place-items: center; background: var(--s-hot); color: var(--s-ink); border: 2px solid var(--s-ink); border-radius: var(--s-r);
   font-family: Anton, 'Chakra Petch', 'Noto Sans Symbols 2', 'IBM Plex Sans', sans-serif; font-size: 21px; margin-top: 2px; }
 html.poster .lang-opt.on { background: var(--s-ink); border-color: var(--s-ink); color: #fff; }
@@ -338,6 +342,13 @@ html.poster .sec.skipped .sec-why { color: var(--s-muted); }
 .chip-item > .chip.on + .chip-edit { background: var(--s-ink); border-color: var(--s-ink); color: #fff; }
 .chip-item.editing > .chip, .chip-item.editing > .chip-edit { outline: 2px dashed #FF4FA3; outline-offset: 1px; }
 .chip-more { margin-top: -2px; }
+/* AI options on their way (2026-12-12): a clear "working" row with a spinner; options just added get an indigo ring */
+.chip-wait-head { display: flex; align-items: center; gap: 8px; color: var(--s-indigo); }
+html.poster .chip-wait { border: 2px dashed var(--s-indigo); background: var(--s-indigo-soft); }
+.chip-wait-more { margin-top: 4px; }
+.chip-item.chip-new > .chip { box-shadow: 0 0 0 2px var(--s-indigo); animation: chip-in .35s ease-out; }
+@keyframes chip-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .chip-item.chip-new > .chip { animation: none; } }
 .q-gen.busy[disabled] { opacity: 1; cursor: progress; }
 .q-gen-wait { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; white-space: nowrap; }
 .mini-spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; border-top-color: transparent; animation: spin .8s linear infinite; flex: none; }
