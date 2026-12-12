@@ -367,3 +367,6 @@ html.poster .chip-wait { border: 2px dashed var(--s-indigo); background: var(--s
 .boss-note .boss-ok { color: var(--s-green); font-weight: 700; }
 .boss-note .boss-ok .icon { width: 16px; height: 16px; }
 .boss-note .boss-ask { padding: 8px 10px; background: var(--s-indigo-soft); border-left: 3px solid var(--s-indigo); border-radius: var(--s-r); }
+
+/* JD page: the header line with its edit button (department / reports to, 2026-12-12) */
+.jd-meta-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 4px; }

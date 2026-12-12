@@ -452,6 +452,7 @@
           hasOther ? null : { label: other === 'en' ? 'เพิ่มฉบับภาษาอังกฤษ' : 'เพิ่มฉบับภาษาไทย', icon: 'globe', note: '1 เครดิต', onClick: function () { translate(other); } },
           { label: brief ? 'คัดลอกคำตอบไปตำแหน่งใหม่' : 'ทำซ้ำเป็นตำแหน่งใหม่', icon: 'copy', onClick: function () { openDuplicate({ id: positionId, code: v.code, title: jd.title, latestVersion: v.version, tier: v.tier }); } },
           { label: 'แก้รหัส JD', icon: 'edit', onClick: editCode },
+          brief ? null : { label: 'แก้หน่วยงาน / รายงานต่อ', icon: 'edit', note: 'ฟรี', onClick: editHeader },
           'sep',
           { label: 'ลบตำแหน่งนี้', icon: 'trash', danger: true, onClick: function () { confirmDelete({ id: positionId, code: v.code, title: jd.title, latestVersion: v.versions }, function () { app.go('#jds'); }); } }
         ]) : null);
@@ -558,9 +559,9 @@
             ' ครั้งใน JD นี้ จากนั้นทีละข้อ ' + v.editCosts.item + ' / ทั้งหมวด ' + v.editCosts.section + ' เครดิต · ทุกการบันทึกเป็น Rev. ใหม่' })),
         h('article.card.jd-doc', {},
           h('div.preview-head', {}, h('span.eyebrow', { text: 'JOB DESCRIPTION · ' + ui.TIER[v.tier].label.toUpperCase() }), h('strong.preview-title', { text: jd.title }),
-            h('span.muted.small', { text: [app.me.org.name, jd.department, jd.reports_to ? D.reportsTo + jd.reports_to : ''].filter(Boolean).join(' · ') },
+            h('div.jd-meta-row', {}, h('span.muted.small', { text: [app.me.org.name, jd.department, jd.reports_to ? D.reportsTo + jd.reports_to : ''].filter(Boolean).join(' · ') }),
               // owner 2026-12-12: department and "reports to" can change after the JD is made; the title and a Role Brief cannot
-              !tr && !brief && v.latest ? [' · ', h('button.link-btn.small', { type: 'button', onclick: editHeader, text: 'แก้หน่วยงาน / รายงานต่อ' })] : null)),
+              !tr && !brief && v.latest ? ui.button('ghost.small-btn', 'แก้หน่วยงาน / รายงานต่อ', editHeader, { icon: 'edit' }) : null)),
           jd.order.map(function (key, i) { return sectionBlock(key, i); }),
           !brief && jd.omitted && jd.omitted.length ? h('p.muted.small', { text: D.omitted + jd.omitted.map(function (o) { return o.title; }).join(', ') }) : null),
         brief ? briefNotes() : null,
