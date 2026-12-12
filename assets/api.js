@@ -55,6 +55,16 @@
   function now() { return new Date().toISOString(); }
   function balance() { return Math.round(db.ledger.reduce(function (s, r) { return s + r.amount; }, 0) * 10) / 10; }
   function bronzeUsed() { var m = now().slice(0, 7); return db.gens.filter(function (g) { return g.tier === 'bronze' && g.at.slice(0, 7) === m; }).length; }
+  /** Same rule as Credits.freeBriefs: the month's free ones, then extra ones an admin gave (never expire). */
+  function freeBriefs() {
+    var per = {}, used = 0, granted = db.briefGranted || 0;
+    db.gens.filter(function (g) { return g.tier === 'bronze'; }).sort(function (a, b) { return a.at < b.at ? -1 : 1; }).forEach(function (g) {
+      var k = g.at.slice(0, 7); per[k] = (per[k] || 0) + 1;
+      if (per[k] > FREE && db.briefGrantAt && g.at >= db.briefGrantAt) used++;
+    });
+    var extra = Math.max(0, granted - used), month = Math.max(0, FREE - bronzeUsed());
+    return { left: month + extra, extra: extra };
+  }
   function complete() { return !!(db.org.name && db.org.business_type && db.org.main_goal); }
   var DEMO_SETS = {
     core: [
@@ -137,7 +147,7 @@
   function me() {
     var paidTier = db.versions.some(function (v) { return v.tier === 'silver' || v.tier === 'gold'; });
     return { user: db.user, org: Object.assign({ complete: complete(), bonus: bonusStatus(), billing: db.billing || null, feedback: { ask: paidTier && !db.feedback, done: !!(db.feedback && !db.feedback.dismissed), positionId: paidTier && !db.feedback ? db.versions.filter(function (v) { return v.tier === 'silver' || v.tier === 'gold'; }).slice(-1)[0].positionId : undefined }, core: [], leadership: [], competencyLimits: { core: demoLimits('core'), leadership: demoLimits('leadership') } }, db.org),
-      credits: { balance: balance(), freeBronzeLeft: Math.max(0, FREE - bronzeUsed()), costs: D.costs, packs: D.packs, pricing: D.pricing },
+      credits: { balance: balance(), freeBronzeLeft: freeBriefs().left, freeBriefExtra: freeBriefs().extra, costs: D.costs, packs: D.packs, pricing: D.pricing },
       onboarding: onboarding(), hasSample: !!db.sample, outputs: true, outputsOrg: true, outputsNew: true, jdImport: true, features: { jdExport: !!(db.featuresOn || {}).jdExport, orgChart: !!(db.featuresOn || {}).orgChart },
       isFinance: ((db.paySet || {}).financeEmails || []).indexOf(db.user && db.user.email) >= 0 };
   }
@@ -320,7 +330,11 @@
   }
   function filled(v) { return Array.isArray(v) ? v.length > 0 : v !== undefined && v !== null && String(v).trim() !== ''; }
   function price(p, tier) {
-    if (tier === 'bronze') { var left = Math.max(0, FREE - bronzeUsed()); return { tier: tier, credits: 0, reason: 'Role Brief ฟรี เหลือ ' + left + ' ครั้งเดือนนี้', blocked: !left }; }
+    if (tier === 'bronze') {
+      var fb = freeBriefs(), left = fb.left;
+      return { tier: tier, credits: 0, blocked: !left, reason: !left ? 'ใช้สิทธิ์ Role Brief ฟรีครบแล้วเดือนนี้'
+        : fb.extra ? 'Role Brief ฟรี เหลือ ' + left + ' ครั้ง (รวมสิทธิ์พิเศษ ' + fb.extra + ' ครั้ง)' : 'Role Brief ฟรี เหลือ ' + left + ' ครั้งเดือนนี้' };
+    }
     var paid = p.paidTier;
     var diff = Math.max(0, CREDITS[tier] - (paid ? CREDITS[paid] : 0));
     var NAME = { bronze: 'Role Brief', silver: 'Role Profile', gold: 'Role Blueprint' };
@@ -1349,12 +1363,21 @@
       var rows = [{ id: db.org.id, name: db.org.name || '', business_type: db.org.business_type || '', created_at: now(),
         taxId: db.billing ? db.billing.taxId : '', legalName: db.billing ? db.billing.name : '', taxType: db.billing ? db.billing.type : '', taxDuplicate: st.duplicate, taxShared: st.duplicate,
         users: [{ id: 'usr_demo', email: (db.user || {}).email || 'demo@example.com', role: 'admin', status: 'active' }], balance: balance(),
-        positions: db.positions.length, jds: db.positions.filter(function (x) { return db.versions.some(function (v) { return v.positionId === x.id; }); }).length, last_login_at: now() }]
+        positions: db.positions.length, jds: db.positions.filter(function (x) { return db.versions.some(function (v) { return v.positionId === x.id; }); }).length, last_login_at: now(), briefExtra: freeBriefs().extra }]
         .concat((db.demoOrgs = db.demoOrgs || [
           { id: 'org_a', name: 'ร้านตัวอย่าง ก', business_type: 'ค้าปลีกเครื่องสำอาง', created_at: '2026-11-20T03:00:00Z', taxId: '0000000000019', legalName: 'บริษัท ตัวอย่าง ก จำกัด', taxType: 'company', taxShared: true, users: [{ id: 'u_a', email: 'hr@shop-a.example', role: 'owner', status: 'active', deleteRequestedAt: '2026-11-22T05:00:00Z', deleteReason: 'ปิดกิจการ' }], balance: 5, positions: 3, jds: 2, last_login_at: '2026-11-22T02:10:00Z' },
           { id: 'org_b', name: '', business_type: '', created_at: '2026-11-21T09:00:00Z', users: [{ id: 'u_b', email: 'owner@shop-b.example', role: 'owner', status: 'active' }], balance: 3, positions: 0, jds: 0, last_login_at: '2026-11-21T09:00:00Z' }]));
       rows = rows.filter(function (r) { return !q || r.name.toLowerCase().indexOf(q) >= 0 || String(r.taxId || '').indexOf(q) >= 0 || r.users.some(function (u) { return u.email.indexOf(q) >= 0; }); });
       return { total: rows.length, rows: rows };
+    },
+    'admin.briefs.grant': function (p) {
+      var amount = Number(p.amount);
+      if (!amount || amount !== Math.floor(amount) || amount < 1 || amount > 100) throw fail('BAD_VALUE', 'จำนวนสิทธิ์ต้องเป็นจำนวนเต็ม 1–100');
+      if (String(p.reason || '').trim().length < 3) throw fail('BAD_VALUE', 'ใส่เหตุผลก่อน');
+      if (p.orgId === db.org.id) { db.briefGranted = (db.briefGranted || 0) + amount; db.briefGrantAt = db.briefGrantAt || now(); persist(); var fb = freeBriefs(); return { orgId: p.orgId, briefLeft: fb.left, briefExtra: fb.extra }; }
+      var o = (db.demoOrgs || []).filter(function (x) { return x.id === p.orgId; })[0];
+      if (o) o.briefExtra = (o.briefExtra || 0) + amount;
+      return { orgId: p.orgId, briefLeft: FREE + (o ? o.briefExtra : amount), briefExtra: o ? o.briefExtra : amount };
     },
     'admin.org.ledger': function (p) {
       if (p.orgId === db.org.id) return db.ledger.slice().reverse().map(function (r) { return { action: r.action, amount: r.amount, note: r.note, created_at: r.at }; });

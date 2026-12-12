@@ -896,11 +896,13 @@
       return h('tr', {},
         h('td', {}, h('strong', { text: o.name || '(ยังไม่ตั้งชื่อ)' }), o.business_type ? h('div.small.muted', { text: o.business_type }) : null, taxLine(o)),
         h('td', {}, users),
-        h('td', {}, h('strong.credit-cell', { text: ui.fmtCredits(o.balance) })),
+        h('td', {}, h('strong.credit-cell', { text: ui.fmtCredits(o.balance) }),
+          o.briefExtra ? h('div.small.muted', { text: '+ Role Brief ฟรี ' + o.briefExtra }) : null),
         h('td', { text: num(o.positions) + ' / ' + num(o.jds) }),
         h('td.small', { text: when(o.last_login_at) }),
         h('td', {}, h('div.row-tight', {},
           ui.button('small-btn', 'ปรับเครดิต', function () { adjust(o); }, { icon: 'credits' }),
+          ui.button('ghost.small-btn', 'เพิ่ม Role Brief', function () { grantBriefs(o); }, { icon: 'plus' }),
           ui.button('ghost.small-btn', 'ประวัติ', function () { ledger(o); }, { icon: 'history' }),
           o.jds ? ui.button('ghost.small-btn', 'ใช้เป็น JD ตัวอย่าง', function () { pickSample(o); }, { icon: 'jds' }) : null)));
     }
@@ -930,6 +932,24 @@
         if (!yes) return;
         api.call('admin.credits.adjust', { orgId: o.id, amount: Number(amount.value), reason: reason.value }).then(function (r) {
           ui.toast('บันทึกแล้ว เหลือ ' + ui.fmtCredits(r.balance) + ' เครดิต');
+          if (app.me.org.id === o.id) app.refreshMe();
+          load();
+        }, function (e) { ui.toast(ui.errorText(e), 'err'); });
+      });
+    }
+    // extra free Role Briefs, once, never expire; used after the month's free ones (owner 2026-12-12)
+    function grantBriefs(o) {
+      var amount = h('input.mono', { type: 'number', step: '1', min: '1', max: '100', id: 'gb-amount', value: '10' });
+      var reason = h('input', { type: 'text', id: 'gb-reason', maxlength: '200', placeholder: 'เช่น ให้ทดลองใช้งาน' });
+      var body = h('div.stack', {},
+        h('p', { text: (o.name || o.users.map(function (u) { return u.email; }).join(', ')) + (o.briefExtra ? ' · มีสิทธิ์พิเศษเหลือ ' + o.briefExtra + ' ครั้ง' : '') }),
+        h('p.small.muted', { text: 'ให้ครั้งเดียว ไม่หมดอายุ ใช้ต่อจากสิทธิ์ฟรีเดือนละ ' + ((app.me.credits && app.me.credits.pricing || {}).freeBriefPerMonth || 3) + ' ครั้งที่ทุกบริษัทได้ (ไม่หักเครดิต)' }),
+        h('label.field', { for: 'gb-amount' }, 'จำนวน Role Brief (1–100)', amount),
+        h('label.field', { for: 'gb-reason' }, 'เหตุผล (บันทึกไว้ แก้ทีหลังไม่ได้)', reason));
+      ui.confirmBox('เพิ่มสิทธิ์ Role Brief ฟรี', body, 'เพิ่มสิทธิ์').then(function (yes) {
+        if (!yes) return;
+        api.call('admin.briefs.grant', { orgId: o.id, amount: Number(amount.value), reason: reason.value }).then(function (r) {
+          ui.toast('เพิ่มแล้ว ตอนนี้สร้าง Role Brief ฟรีได้อีก ' + r.briefLeft + ' ครั้ง');
           if (app.me.org.id === o.id) app.refreshMe();
           load();
         }, function (e) { ui.toast(ui.errorText(e), 'err'); });

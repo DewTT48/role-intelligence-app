@@ -530,7 +530,7 @@
       ui.pageHead('ซื้อเมื่อหมด ไม่มีรายเดือน · เครดิตอายุ ' + pr.validMonths + ' เดือน', 'เครดิต'),
       ui.stats([{ n: ui.fmtCredits(c.balance), label: 'เครดิตคงเหลือ', kind: 'credit' },
         { n: Math.floor(c.balance / gold), label: 'Role Blueprint ที่สร้างได้' },
-        c.freeBronzeLeft !== undefined ? { n: c.freeBronzeLeft, label: 'Role Brief ฟรี เหลือเดือนนี้' } : null,
+        c.freeBronzeLeft !== undefined ? { n: c.freeBronzeLeft, label: c.freeBriefExtra ? 'Role Brief ฟรี เหลือ (รวมสิทธิ์พิเศษ ' + c.freeBriefExtra + ')' : 'Role Brief ฟรี เหลือเดือนนี้' } : null,
         c.expiring ? { n: ui.fmtCredits(c.expiring.credits), label: 'เครดิตใกล้หมดอายุ' } : null]),
       c.expiring ? ui.note('warn', ui.fmtCredits(c.expiring.credits) + ' เครดิตจะหมดอายุวันที่ ' +
         new Date(c.expiring.date).toLocaleDateString('th-TH', { dateStyle: 'long' }) + ' ใช้ก่อนวันนั้นได้เลย ระบบหักเครดิตที่ใกล้หมดอายุก่อนเสมอ') : null,

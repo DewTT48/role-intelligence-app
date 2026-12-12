@@ -114,7 +114,7 @@
       h('a.credit-mini', { href: '#credits', title: 'เครดิตคงเหลือ ' + ui.fmtCredits(c.balance), text: ui.fmtCredits(c.balance) }),
       h('span.credit-label', { text: 'เครดิตคงเหลือ' }),
       h('strong.credit-num', { text: ui.fmtCredits(c.balance) }),
-      h('span.muted', { text: 'Role Brief ฟรี เหลือ ' + c.freeBronzeLeft + ' ครั้งเดือนนี้' }),
+      h('span.muted', { text: 'Role Brief ฟรี เหลือ ' + c.freeBronzeLeft + (c.freeBriefExtra ? ' ครั้ง' : ' ครั้งเดือนนี้') }),
       h('a', { href: '#credits', text: 'เติมเครดิต' }),
       feedbackRemind(me)
     ]);
