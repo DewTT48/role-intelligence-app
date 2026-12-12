@@ -55,6 +55,10 @@
       meter: function (a, b) { return 'JD ' + a + ' / ' + b + ' หมวด'; },
       livePreview: 'JOB DESCRIPTION · ตัวอย่างสด', titlePh: 'ชื่อตำแหน่ง', deptPh: 'หน่วยงาน', reportsTo: 'รายงานตรงต่อ ',
       pickDept: 'เลือกฝ่ายที่มีอยู่ หรือพิมพ์ชื่อใหม่ ระบบเพิ่มฝ่ายให้เอง', pickBoss: 'เลือกตำแหน่งในบริษัท หรือพิมพ์เอง', plannedBox: 'ยังไม่มี JD',
+      bossLinked: function (b) { return 'ผูกกับ ' + b + ' ในผังองค์กรแล้ว'; }, bossGuess: function (b) { return 'ผูกกับ ' + b + ' ในผังองค์กร ใช่ไหม'; }, bossYes: 'ใช่',
+      bossNone: function (x) { return 'ยังไม่มีตำแหน่ง "' + x + '" ในบริษัท'; }, bossAdd: 'เพิ่มไว้ในผัง (ยังไม่มี JD)', bossLater: 'ไว้ทีหลัง',
+      bossMany: function (x) { return 'มีหลายตำแหน่งที่ชื่อคล้าย "' + x + '" เลือกจากรายการเพื่อผูกในผัง'; },
+      bossAdded: function (x, n) { return 'เพิ่ม "' + x + '" ไว้ในผังแล้ว' + (n ? ' และผูกอีก ' + n + ' ตำแหน่งที่รายงานต่อชื่อนี้' : ''); },
       ready: 'พร้อมเขียน', skipped: 'ข้ามไว้ หมวดนี้จะไม่อยู่ในเอกสาร', company: 'เพิ่มข้อมูลบริษัทเพื่อปลดล็อก', needGold: 'ตอบคำถามระดับ Blueprint อย่างน้อย 4 ข้อ',
       unlockBy: function (l) { return 'ตอบ "' + l + '" เพื่อปลดล็อก'; }, needRequired: 'ตอบคำถามที่จำเป็นให้ครบก่อน',
       sketch: 'เส้นประ = หมวดที่ยังรอข้อมูล · ตัวหมึก = หมวดที่เขียนได้แล้ว',
@@ -103,6 +107,10 @@
       meter: function (a, b) { return 'JD ' + a + ' / ' + b + ' sections'; },
       livePreview: 'JOB DESCRIPTION · LIVE PREVIEW', titlePh: 'Job title', deptPh: 'Department', reportsTo: 'Reports to ',
       pickDept: 'Pick a department or type a new one; it is added for you', pickBoss: 'Pick a position in your company, or type one', plannedBox: 'no JD yet',
+      bossLinked: function (b) { return 'Linked to ' + b + ' in the org chart'; }, bossGuess: function (b) { return 'Link to ' + b + ' in the org chart?'; }, bossYes: 'Yes',
+      bossNone: function (x) { return 'No position "' + x + '" in your company yet'; }, bossAdd: 'Add to the chart (no JD yet)', bossLater: 'Later',
+      bossMany: function (x) { return 'Several positions are named like "' + x + '". Pick one from the list to link it'; },
+      bossAdded: function (x, n) { return '"' + x + '" added to the chart' + (n ? ', and ' + n + ' more positions that report to it were linked' : ''); },
       ready: 'Ready to write', skipped: 'Skipped: this section will not be in the document', company: 'Add company information to unlock', needGold: 'Answer at least 4 Blueprint questions',
       unlockBy: function (l) { return 'Answer "' + l + '" to unlock'; }, needRequired: 'Answer the required questions first',
       sketch: 'Dashed = waiting for information · Solid = ready to write',
@@ -301,11 +309,13 @@
       st.pendingImport = {};
       api.call('positions.save', { id: st.pos.id || undefined, answers: st.pos.answers, skipped: st.pos.skipped,
         jdLang: st.pos.jdLang, answerLang: st.pos.answerLang, import: Object.keys(sent).length ? sent : undefined,
-        departmentId: pickedId('department'), reportsToId: pickedId('reports_to') }).then(function (p) {
+        departmentId: pickedId('department'), reportsToId: pickedId('reports_to') || yesBoss() }).then(function (p) {
         var isNew = !st.pos.id;
         st.pos.id = p.id;
         st.pos.code = p.code;
         st.pos.paidTier = p.paidTier;
+        st.pos.boss = p.boss;
+        drawBoss();
         st.saving = t().saved;
         lastSaveOk = true;
         if (isNew) history.replaceState(null, '', '#quest/' + p.id);
@@ -376,7 +386,45 @@
       var out = h('label.field', { for: 'q-' + f[0] }, f[1], input, h('datalist', { id: 'dl-' + f[0] }),
         h('small.muted', { text: f[0] === 'department' ? t().pickDept : t().pickBoss }));
       setTimeout(fillLists, 0);
-      return out;
+      if (f[0] !== 'reports_to') return out;
+      // what the chart does with this answer (owner 2026-12-12): shown after each save; hidden while the name is being typed
+      els.bossNote = h('div.boss-note', { role: 'status', 'aria-live': 'polite' });
+      input.addEventListener('input', function () { ui.mount(els.bossNote, []); });
+      setTimeout(drawBoss, 0);
+      return h('div', {}, out, els.bossNote);
+    }
+
+    // ---------- the boss line under "reports to" (docs/DESIGN-quest-questions.md 4.2 ข) ----------
+    var forcedBoss = null, laterText = '';
+    /** "Yes" on a guessed boss: sent with the saves while the typed name stays the same. */
+    function yesBoss() { return forcedBoss && forcedBoss.text === String(A().reports_to || '').trim() ? forcedBoss.id : undefined; }
+    function bossName(b) { return b.title + (b.code ? ' · ' + b.code : '') + (b.planned ? ' (' + t().plannedBox + ')' : ''); }
+    function drawBoss() {
+      var box = els.bossNote;
+      if (!box || !box.isConnected || !pickers()) return;
+      var b = st.pos.boss, text = String(A().reports_to || '').trim();
+      if (!b || !text || b.status === 'top' || !b.status) { ui.mount(box, []); return; }
+      if (b.status === 'confirmed') { ui.mount(box, [h('p.boss-ok', {}, ui.icon('check'), h('span', { text: t().bossLinked(bossName(b)) }))]); return; }
+      if (b.status === 'guess') {
+        ui.mount(box, [h('p.boss-ask', {}, h('span', { text: t().bossGuess(bossName(b)) }),
+          ui.button('small-btn', t().bossYes, function () { forcedBoss = { id: b.id, text: text }; saveNow(); }))]);
+        return;
+      }
+      if (b.status === 'many') { ui.mount(box, [h('p.boss-ask', {}, h('span', { text: t().bossMany(text) }))]); return; }
+      if (laterText === text) { ui.mount(box, []); return; }
+      var add = ui.button('small-btn', t().bossAdd, function () {
+        add.disabled = true;
+        flushSaves().then(function () {
+          return api.call('org.planned.add', { positionId: st.pos.id });
+        }).then(function (r) {
+          st.pos.boss = r.boss;
+          ui.toast(t().bossAdded(r.box.title, r.linked));
+          orgOpts = null; loadPickers();
+          drawBoss();
+        }, function (e) { add.disabled = false; ui.toast(ui.errorText(e), 'err'); });
+      }, { icon: 'plus' });
+      ui.mount(box, [h('p.boss-ask', {}, h('span', { text: t().bossNone(text) }), add,
+        ui.button('ghost.small-btn', t().bossLater, function () { laterText = text; drawBoss(); }))]);
     }
 
     // ---------- layout ----------

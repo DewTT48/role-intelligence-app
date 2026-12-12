@@ -197,6 +197,47 @@
     return Object.assign({}, p, { imported: imported, latestVersion: last ? last.version : 0, latestTier: last ? last.tier : '',
       jdLang: last ? (last.jd.lang || 'th') : (p.jdLang || db.org.jd_lang || 'th'), answerLang: p.answerLang || 'th', languages: trLanguages(p.id) });
   }
+  // ---- demo copy of OrgStructure linking (patchFor_, linkWaiting_, bossView_, addPlanned) ----
+  function okey(t) { return String(t || '').replace(/\([^)]*\)/g, ' ').trim().toLowerCase().replace(/[^\u0E00-\u0E7Fa-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim(); }
+  function names(rt, title) { var r = okey(rt), k = okey(title); return !!r && !!k && (k === r || k.indexOf(r) >= 0 || r.indexOf(k) >= 0); }
+  function rtOf(x) { return String((x.answers || {}).reports_to || '').trim(); }
+  function loops(selfId, bossId) {
+    var seen = {}, id = bossId, all = orgRows();
+    while (id && !seen[id]) { if (id === selfId) return true; seen[id] = true; var b = all.filter(function (y) { return y.id === id; })[0]; id = b ? b.parentId : ''; }
+    return false;
+  }
+  function linkBoss(row, reportsToId) {
+    var all = orgRows(), others = all.filter(function (y) { return y.id !== row.id; });
+    var picked = reportsToId ? others.filter(function (y) { return y.id === reportsToId; })[0] : null;
+    if (picked && !loops(row.id, picked.id)) { row.parentId = picked.id; row.parentStatus = 'confirmed'; }
+    else if (row.parentStatus !== 'confirmed' && row.parentStatus !== 'top') {
+      var rt = rtOf(row), hits = rt ? others.filter(function (y) { return names(rt, y.title); }) : [];
+      var one = hits.length === 1 && !loops(row.id, hits[0].id) ? hits[0] : null;
+      row.parentId = one ? one.id : ''; row.parentStatus = one ? 'guess' : '';
+    }
+  }
+  function linkWaiting(boss) {
+    var all = orgRows(), n = 0;
+    db.positions.forEach(function (x) {
+      if (x.id === boss.id) return;
+      var rt = rtOf(x), hit = rt && names(rt, boss.title);
+      if (x.parentStatus === 'guess' && x.parentId === boss.id) { if (!hit) { x.parentId = ''; x.parentStatus = ''; } return; }
+      if (x.parentStatus || !hit) return;
+      var hits = all.filter(function (y) { return y.id !== x.id && names(rt, y.title); });
+      if (hits.length !== 1 || hits[0].id !== boss.id || loops(x.id, boss.id)) return;
+      x.parentId = boss.id; x.parentStatus = 'guess'; n++;
+    });
+    return n;
+  }
+  function bossView(x) {
+    if (x.parentStatus === 'top') return { status: 'top' };
+    var b = x.parentId ? orgRows().filter(function (y) { return y.id === x.parentId; })[0] : null;
+    if (b && (x.parentStatus === 'confirmed' || x.parentStatus === 'guess')) return { status: x.parentStatus, id: b.id, title: b.title, code: b.code || '', planned: db.positions.indexOf(b) < 0 };
+    var rt = rtOf(x);
+    if (!rt) return { status: '' };
+    var n = orgRows().filter(function (y) { return y.id !== x.id && names(rt, y.title); }).length;
+    return { status: n > 1 ? 'many' : 'none', text: rt };
+  }
   // Demo mode copy of Positions.js: a fixed system number JD-#### per position (never reused) + the code the customer may change.
   function nextNum() {
     var max = 0;
@@ -816,7 +857,7 @@
       delete jd.meta.edit_note;
       return { version: addVersion(p.positionId, old.tier, jd), tier: old.tier, jd: briefView(jd, old.tier, pos(p.positionId).answers) };
     },
-    'positions.get': function (p) { return view(pos(p.id)); },
+    'positions.get': function (p) { var x = pos(p.id); return Object.assign(view(x), { boss: bossView(x) }); },
     'admin.import': function () {
       var made = db.positions.filter(function (x) { return x.imported; });
       return { enabled: !!db.importOn, perDay: 5, imports: made.length, failed: 0, generated: made.filter(function (x) { return vers(x.id).length; }).length };
@@ -849,8 +890,13 @@
       if (p.import && row.imported) Object.keys(p.import).forEach(function (k) { var it = row.imported.items[k]; if (it && p.import[k] === 'reviewed') it.reviewed = now(); });
       if (p.jdLang) row.jdLang = p.jdLang;
       if (p.answerLang) row.answerLang = p.answerLang;
+      var oldTitle = row.title;
       row.title = row.answers.position_title || ''; row.department = row.answers.department || ''; row.updated_at = now();
-      return view(row);
+      {
+        linkBoss(row, p.reportsToId);
+        if (row.title && okey(oldTitle) !== okey(row.title)) linkWaiting(row);
+      }
+      return Object.assign(view(row), { boss: bossView(row) });
     },
     // Demo copy of JdExport.js (fewer fields; same shapes)
     'jd.export.options': function () {
@@ -979,12 +1025,23 @@
       return orgStructure();
     },
     'org.structure.xlsx': function () { throw fail('DEMO', 'โหมดตัวอย่างสร้างไฟล์ Excel ไม่ได้ ลอง PDF หรือ PNG หรือเข้าสู่ระบบจริง'); },
+    'org.planned.add': function (p) {
+      var x = pos(p.positionId), title = String(p.title || rtOf(x)).trim();
+      if (!title) throw fail('BAD_VALUE', 'ใส่ชื่อตำแหน่งหัวหน้าก่อน');
+      var same = orgRows().filter(function (y) { return y.id !== x.id && okey(y.title) === okey(title); })[0];
+      if (same) throw fail('BAD_VALUE', 'มีตำแหน่ง "' + same.title + '" ในบริษัทแล้ว เลือกจากรายการได้เลย');
+      var box = { id: 'pos_planned_' + Date.now(), title: title, parentStatus: '', parentId: '', headcount: '', level: '', departmentId: x.departmentId || '' };
+      orgRows(); db.planned.push(box);
+      x.parentId = box.id; x.parentStatus = 'confirmed';
+      var n = linkWaiting(box);
+      return { box: { id: box.id, title: title }, boss: bossView(x), linked: n };
+    },
     'org.options': function (p) {
       var names = [];
       db.positions.forEach(function (x) { var d = String(x.department || '').trim(); if (d && names.indexOf(d) < 0) names.push(d); });
       return { departments: names.map(function (n, i) { return { id: 'dep_' + i, name: n }; }),
         positions: db.positions.filter(function (x) { return x.id !== p.positionId && x.title; }).map(function (x) { return { id: x.id, title: x.title, code: x.code || '', planned: false }; })
-          .concat([{ id: 'pos_planned_md', title: 'กรรมการผู้จัดการ', code: '', planned: true }]) };
+          .concat(orgRows().filter(function (x) { return db.positions.indexOf(x) < 0; }).map(function (x) { return { id: x.id, title: x.title, code: '', planned: true }; })) };
     },
     'positions.delete': function (p) { db.positions = db.positions.filter(function (x) { return x.id !== p.id; }); return { deleted: true }; },
     'jd.quote': function (p) {

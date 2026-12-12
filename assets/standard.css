@@ -360,3 +360,10 @@ html.poster .chip-wait { border: 2px dashed var(--s-indigo); background: var(--s
 .q-gen-wait { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; white-space: nowrap; }
 .mini-spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; border-top-color: transparent; animation: spin .8s linear infinite; flex: none; }
 @media (prefers-reduced-motion: reduce) { .mini-spin { animation: none; } }
+
+/* JD Quest page 1: what the org chart does with "reports to" (2026-12-12) */
+.boss-note:empty { display: none; }
+.boss-note p { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0 0; font-size: 14px; }
+.boss-note .boss-ok { color: var(--s-green); font-weight: 700; }
+.boss-note .boss-ok .icon { width: 16px; height: 16px; }
+.boss-note .boss-ask { padding: 8px 10px; background: var(--s-indigo-soft); border-left: 3px solid var(--s-indigo); border-radius: var(--s-r); }
