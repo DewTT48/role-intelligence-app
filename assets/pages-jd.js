@@ -435,7 +435,7 @@
       var other = master === 'en' ? 'th' : 'en';
       var hasOther = langs.some(function (l) { return l.lang === other; });
       var latestRev = tr ? v.latestVersion : (v.latest ? v.version : v.versions);
-      // Role Brief: a read-only summary (owner 2026-12-12; the server cuts it): no edit, translation, full copy or check
+      // Role Brief: a read-only summary (owner 2026-12-12; the server cuts it): no edit, full copy or check; translation 1 credit
       var brief = v.tier === 'bronze';
       D = DOC[isEn ? 'en' : 'th'];
       var titleOf = {};
@@ -449,7 +449,7 @@
         v.latest ? ui.button('', 'แก้คำตอบ', function () { app.go('#quest/' + positionId); }, { icon: 'quest' }) : null,
         ui.button('ghost', 'ประวัติ · ' + v.versions + ' Rev.', function () { history(); }, { icon: 'history' }),
         v.latest ? ui.moreMenu([
-          hasOther || brief ? null : { label: other === 'en' ? 'เพิ่มฉบับภาษาอังกฤษ' : 'เพิ่มฉบับภาษาไทย', icon: 'globe', note: '1 เครดิต', onClick: function () { translate(other); } },
+          hasOther ? null : { label: other === 'en' ? 'เพิ่มฉบับภาษาอังกฤษ' : 'เพิ่มฉบับภาษาไทย', icon: 'globe', note: '1 เครดิต', onClick: function () { translate(other); } },
           { label: brief ? 'คัดลอกคำตอบไปตำแหน่งใหม่' : 'ทำซ้ำเป็นตำแหน่งใหม่', icon: 'copy', onClick: function () { openDuplicate({ id: positionId, code: v.code, title: jd.title, latestVersion: v.version, tier: v.tier }); } },
           { label: 'แก้รหัส JD', icon: 'edit', onClick: editCode },
           'sep',
@@ -549,7 +549,7 @@
         v.latest && !tr && !brief ? nextPanel() : null,
         tr ? null : feedbackSlot(),
         window.outputsCard && v.tier !== 'bronze' && (!tr || !v.stale) ? window.outputsCard(positionId, tr ? { version: v.latestVersion } : v, tr ? jd.lang : null) : null,
-        brief ? ui.note('info', 'Role Brief คือสรุปตำแหน่งสำหรับดูบนจอ แก้ แปล ส่งออก หรือดาวน์โหลดไม่ได้ · อัปเกรดเป็น Role Profile แล้วได้ JD ฉบับเต็มที่แก้และดาวน์โหลด Word ได้') : null,
+        brief ? ui.note('info', 'Role Brief คือสรุปตำแหน่งสำหรับดูบนจอ แก้ ส่งออก หรือดาวน์โหลดไม่ได้' + (hasOther ? '' : ' แปลเป็น' + langTh(other) + 'ได้ 1 เครดิต') + ' · อัปเกรดเป็น Role Profile แล้วได้ JD ฉบับเต็มที่แก้และดาวน์โหลด Word ได้') : null,
         tr ? null : coreNudge(),
         qualityBox,
         tr || brief || !onboard.seen('jd-next') ? null : h('div.edit-help', {},
@@ -789,7 +789,7 @@
             'หน้าที่หลักพร้อมความถี่ ผู้เกี่ยวข้อง และมาตรฐานงาน',
             'ผลงานที่ต้องได้ ตัวชี้วัด (KPI) คุณสมบัติ และ Competency',
             'รายการตรวจสอบ คำแนะนำการใช้ใน HR และหมายเหตุสำหรับตรวจทาน',
-            'แก้เองหรือให้ AI ช่วยแก้ แปลเป็นภาษาอังกฤษ ดาวน์โหลด Word และส่งออก Excel'
+            'แก้เองหรือให้ AI ช่วยแก้ ดาวน์โหลด Word และส่งออก Excel'
           ].map(function (t) { return h('li', { text: t }); })),
           h('p.small.muted', { text: 'ตอบเพิ่มอีก 3 ข้อ คำตอบเดิมใช้ต่อได้ หมวดที่มีอยู่ไม่ถูกเขียนใหม่' + (cost ? ' · ' + ui.fmtCredits(cost) + ' เครดิต' : '') }),
           h('div.row', {}, ui.button('primary', 'อัปเกรดเป็น Role Profile', function () { app.go('#quest/' + positionId); })));
@@ -841,7 +841,7 @@
             langName(l.lang) + (l.master ? ' · ต้นฉบับ' : ''), l.stale ? h('span.lang-stale', { text: 'ล้าสมัย' }) : null);
         }));
         return h('div.lang-bar', {}, seg,
-          !hasOther && v.latest && !tr && !brief ? ui.button('ghost.small-btn', '+ ' + (other === 'en' ? 'ภาษาอังกฤษ' : 'ภาษาไทย') + ' · 1 เครดิต', function () { translate(other); }, { icon: 'globe' }) : null,
+          !hasOther && v.latest && !tr ? ui.button('ghost.small-btn', '+ ' + (other === 'en' ? 'ภาษาอังกฤษ' : 'ภาษาไทย') + ' · 1 เครดิต', function () { translate(other); }, { icon: 'globe' }) : null,
           hasOther ? h('span.muted.small', { text: 'เลข Rev. ตรงกัน = เนื้อหาเดียวกัน' }) : null);
       }
 
@@ -857,9 +857,10 @@
             h('span', { text: 'ฉบับแปลนี้แปลจาก ' + src + ' แต่ต้นฉบับล่าสุดคือ ' + now + ' · อัปเดตแล้ว AI แปลเฉพาะหมวดที่เปลี่ยน หมวดอื่นคงคำแปลเดิม' }),
             h('div.row', {}, up, ui.button('small-btn', 'ไปที่ต้นฉบับ', function () { app.go('#jd/' + positionId); })));
         }
-        var sw = ui.button('small-btn', 'ตั้งเป็นต้นฉบับ', function () { switchMaster(sw); });
+        // a Brief's translation holds only the summary: it cannot become the source (the upgrade builds on the full Brief)
+        var sw = brief ? null : ui.button('small-btn', 'ตั้งเป็นต้นฉบับ', function () { switchMaster(sw); });
         return h('div.note.info.core-nudge', { role: 'status' },
-          h('span', { text: 'ฉบับแปลของ ' + src + ' ตรงกับต้นฉบับล่าสุด · อ่านอย่างเดียว ถ้าจะแก้ ให้แก้ที่ต้นฉบับ' + langTh(master) + ' แล้วอัปเดตฉบับแปล' }),
+          h('span', { text: brief ? 'ฉบับแปลของ Role Brief ' + src + ' · อ่านอย่างเดียว' : 'ฉบับแปลของ ' + src + ' ตรงกับต้นฉบับล่าสุด · อ่านอย่างเดียว ถ้าจะแก้ ให้แก้ที่ต้นฉบับ' + langTh(master) + ' แล้วอัปเดตฉบับแปล' }),
           h('div.row', {}, ui.button('small-btn', 'ไปที่ต้นฉบับ', function () { app.go('#jd/' + positionId); }), sw));
       }
 
@@ -870,10 +871,12 @@
           if (q.mode === 'current') { ui.toast(q.reason); return null; }
           var srcLabel = ui.rev(q.version, master), toLabel = ui.rev(q.version, to);
           var body = h('div.stack', {},
-            q.mode === 'new'
+            q.mode === 'new' && brief
+              ? h('p', { text: 'AI แปล Role Brief ' + srcLabel + ' เป็น' + toName + ' ทุกหัวข้อที่แสดงบนจอ' })
+              : q.mode === 'new'
               ? h('p', { text: 'AI แปล JD ' + srcLabel + ' เป็น' + toName + ' ทุกหมวด รวมส่วนที่คุณแก้ไว้ โครงเดิมไม่เปลี่ยน: หมวด จำนวนข้อ และประเภท Competency เท่าเดิม' })
               : h('p', { text: q.reason + (q.mode === 'update' ? ' หมวดอื่นใช้คำแปลเดิม' : '') }),
-            h('p', { text: 'ได้ฉบับแปล ' + toLabel + ' คู่กับต้นฉบับ ' + srcLabel + ' (เลขเดียวกัน ไม่ใช่ Rev. ใหม่) · ฉบับแปลอ่านอย่างเดียว แก้ที่ต้นฉบับแล้วอัปเดตฉบับแปลได้' }),
+            h('p', { text: 'ได้ฉบับแปล ' + toLabel + ' คู่กับต้นฉบับ ' + srcLabel + ' (เลขเดียวกัน ไม่ใช่ Rev. ใหม่) · ฉบับแปลอ่านอย่างเดียว' + (brief ? '' : ' แก้ที่ต้นฉบับแล้วอัปเดตฉบับแปลได้') }),
             q.credits ? h('p', {}, 'ใช้ ', h('strong', { text: ui.fmtCredits(q.credits) + ' เครดิต' }), ' · เหลือ ' + ui.fmtCredits(app.me.credits.balance) + ' เครดิต') : h('p', { text: 'ไม่ใช้เครดิต' }),
             q.mode === 'bump' ? null : h('p.muted.small', { text: 'ใช้เวลาราว 1 นาที ถ้าระบบขัดข้องจะคืนเครดิตอัตโนมัติ' }));
           var title = q.mode === 'new' ? 'เพิ่มฉบับ' + toName : 'อัปเดตฉบับ' + toName;
