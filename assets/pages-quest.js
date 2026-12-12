@@ -81,10 +81,11 @@
       use: 'ใช้ ', noCredit: 'ไม่เสียเครดิต', left: function (n) { return ' · เหลือ ' + n + ' เครดิต'; }, about1min: 'ใช้เวลาราว 1 นาที ถ้าระบบขัดข้องจะคืนเครดิตอัตโนมัติ',
       upgradeTo: function (t) { return 'อัปเกรดเป็น ' + t; }, rewriteTitle: function (t) { return 'สร้าง ' + t + ' ใหม่ทั้งฉบับ'; },
       upgradeNow: 'อัปเกรดเลย', rewriteNow: 'เขียนใหม่ทั้งฉบับ', createNow: 'สร้างเลย', cancel: 'ยกเลิก',
-      created: function (n) { return 'สร้าง JD แล้ว' + (n ? ' ใช้ ' + n + ' เครดิต' : ''); },
+      created: function (what, n) { return what + (/[A-Za-z]$/.test(what) ? ' แล้ว' : 'แล้ว') + (n ? ' ใช้ ' + n + ' เครดิต' : ''); },
       noCredits: 'เครดิตไม่พอ', toCredits: 'ไปหน้าเครดิต',
       steps: function (n) { return ['อ่านคำตอบของคุณ', 'วางโครง ' + n + ' หมวด', 'AI กำลังเขียน', 'ตรวจความครบถ้วน', 'จัดหน้าเอกสาร']; },
-      creating: function (t) { return 'กำลังสร้าง ' + t; }, dontClose: 'อย่าเพิ่งปิดหน้านี้',
+      creating: function (t) { return 'กำลังสร้าง ' + t; }, upgrading: function (t) { return 'กำลังอัปเกรดเป็น ' + t; }, rewriting: function (t) { return 'กำลังสร้าง ' + t + ' ใหม่ทั้งฉบับ'; },
+      dontClose: 'อย่าเพิ่งปิดหน้านี้',
       tierName: { bronze: 'สรุปตำแหน่ง', silver: 'พร้อมสรรหา', gold: 'ฉบับเต็ม' },
       answerIn: 'ภาษาที่ใช้ตอบ', jdIn: 'ภาษาของ JD', th: 'ไทย', en: 'English',
       jdLocked: function (l) { return 'JD นี้เป็นภาษา' + l + ' เปลี่ยนภาษาได้ที่หน้า JD (1 เครดิต)'; },
@@ -127,10 +128,11 @@
       use: 'Uses ', noCredit: 'no credits', left: function (n) { return ' · ' + n + ' credits left'; }, about1min: 'Takes about 1 minute. Credits are returned automatically if something fails.',
       upgradeTo: function (t) { return 'Upgrade to ' + t; }, rewriteTitle: function (t) { return 'Rewrite ' + t; },
       upgradeNow: 'Upgrade', rewriteNow: 'Rewrite', createNow: 'Create', cancel: 'Cancel',
-      created: function (n) { return 'JD created' + (n ? ', ' + n + ' credits used' : ''); },
+      created: function (what, n) { return what + ': done' + (n ? ', ' + n + ' credits used' : ''); },
       noCredits: 'Not enough credits', toCredits: 'Go to credits',
       steps: function (n) { return ['Reading your answers', 'Planning ' + n + ' sections', 'AI is writing', 'Checking completeness', 'Laying out the document']; },
-      creating: function (t) { return 'Creating ' + t; }, dontClose: 'Please keep this page open.',
+      creating: function (t) { return 'Creating ' + t; }, upgrading: function (t) { return 'Upgrading to ' + t; }, rewriting: function (t) { return 'Rewriting ' + t; },
+      dontClose: 'Please keep this page open.',
       tierName: { bronze: 'Role summary', silver: 'Ready for recruiting', gold: 'Full version' },
       answerIn: 'Answer in', jdIn: 'JD language', th: 'ไทย', en: 'English',
       jdLocked: function (l) { return 'This JD is in ' + l + '. Change its language on the JD page (1 credit).'; },
@@ -852,11 +854,12 @@
           h('p.muted.small', { text: t().about1min }));
         if (qt.blocked) { ui.toast(qt.reason, 'err'); return null; }
         setGenBusy('');   // the dialog itself now stops a second click
-        return ui.confirmBox(upgrade ? t().upgradeTo(ui.TIER[tier].label) : rewrite ? t().rewriteTitle(ui.TIER[tier].label) : t().create + ui.TIER[tier].label, body,
+        return ui.confirmBox(actionTitle(tier), body,
           upgrade ? t().upgradeNow : rewrite ? t().rewriteNow : t().createNow, t().cancel);
       }).then(function (yes) {
         if (!yes) { setGenBusy(''); return; }
         setGenBusy(tier);
+        var doneTitle = actionTitle(tier);   // read before the JD is saved (the level changes then)
         var wait = waiting(tier);
         var hadVersion = st.pos.latestVersion || 0;
         var tries = 0;
@@ -873,7 +876,7 @@
               { i: 3, state: 'done', label: Lx('บันทึก ' + ui.TIER[tier].label + ' แล้ว', ui.TIER[tier].label + ' saved') + (r.charged ? Lx(' · ใช้ ' + r.charged + ' เครดิต', ' · ' + r.charged + ' credits used') : '') }
             ], function () {
               app.refreshMe();
-              ui.toast(t().created(r.charged));
+              ui.toast(t().created(doneTitle, r.charged));
               app.go('#jd/' + st.pos.id);
             }, miss ? 3200 : 1800);
           }, function (e) {
@@ -909,6 +912,13 @@
     }
 
     function Lx(th, enText) { return en() ? enText : th; }
+    /** create | upgrade | rewrite, from the level this position already has (one name per action everywhere, owner 2026-12-12). */
+    function actionOf(tier) {
+      var R = { bronze: 0, silver: 1, gold: 2 };
+      var had = st.pos.latestVersion ? st.pos.latestTier : '';
+      return !had ? 'create' : R[tier] > R[had] ? 'upgrade' : 'rewrite';
+    }
+    function actionTitle(tier) { var l = ui.TIER[tier].label, a = actionOf(tier); return a === 'upgrade' ? t().upgradeTo(l) : a === 'rewrite' ? t().rewriteTitle(l) : t().create + l; }
     /** Full-screen wait while the AI writes: a bar and one line naming the level and the position (owner 2026-12-12). */
     function waiting(tier) {
       var R = { bronze: 0, silver: 1, gold: 2 };
@@ -917,7 +927,8 @@
       var expect = (had && R[tier] > R[had] ? { silver: 49, gold: 50 } : { bronze: 36, silver: 54, gold: 44 })[tier] || 50;
       var label = ui.TIER[tier].label;
       var title = String(A().position_title || st.pos.title || '').trim();
-      return ui.progressWait({ title: t().creating(label), expect: expect, lang: en() ? 'en' : 'th', active: 1,
+      var act = actionOf(tier);
+      return ui.progressWait({ title: act === 'upgrade' ? t().upgrading(label) : act === 'rewrite' ? t().rewriting(label) : t().creating(label), expect: expect, lang: en() ? 'en' : 'th', active: 1,
         status: Lx('AI กำลังเขียน ' + label + (title ? ' ของ ' + title : ''), 'AI is writing the ' + label + (title ? ' for ' + title : '')),
         steps: [Lx('ส่งคำตอบให้ระบบแล้ว', 'Answers sent'), Lx('AI กำลังเขียน ' + label, 'AI is writing the ' + label),
           Lx('ตรวจว่าคำตอบของคุณอยู่ใน JD ครบ', 'Check that every answer is in the JD'), Lx('บันทึก JD', 'Save the JD')],
